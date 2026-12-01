@@ -1,0 +1,20 @@
+{
+  "name": "Carousel: content slide",
+  "description": "Middle slide of a social carousel: number, tag, title, photo card, text, feature chips and a price pill. Without a photo, the text uses the free space.",
+  "format": "4:5",
+  "category": "carousel",
+  "tags": ["instagram", "carousel", "list", "product", "tips"],
+  "params": [
+    { "key": "index", "label": "Slide number", "example": "2", "max": 2 },
+    { "key": "total", "label": "Number of slides in the carousel", "example": "5", "max": 2 },
+    { "key": "tag", "label": "Tag at the top", "example": "BEST SELLER", "max": 20 },
+    { "key": "title", "label": "Title (*word* = accent color, | = new line)", "example": "The *lightest* one", "max": 40 },
+    { "key": "image", "label": "Photo", "type": "image", "example": "" },
+    { "key": "text", "label": "Text (*word* = accent color, | = new line)", "example": "Only 380 g and it holds a 15 inch laptop.", "max": 160 },
+    { "key": "chips", "label": "Feature chips, separated by |", "example": "Waterproof|2 year warranty", "max": 80 },
+    { "key": "pill", "label": "Price or main fact", "example": "29,99 €", "max": 14 },
+    { "key": "oldPrice", "label": "Old price (crossed out)", "example": "49,99 €", "max": 14 },
+    { "key": "brand", "label": "Brand text (default: the skin)", "example": "@yourbrand", "max": 28 },
+    { "key": "brandLogo", "label": "Round brand logo (default: the skin)", "type": "image", "example": "" }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "name": "Cover (horizontal)",
+  "description": "YouTube cover or web banner: kicker pill, very large title with one word in the accent color, subtitle, tilted photo card on the right, optional stamp and brand at the bottom.",
+  "format": "16:9",
+  "category": "cover",
+  "tags": ["youtube", "thumbnail", "banner", "title"],
+  "params": [
+    { "key": "kicker", "label": "Kicker pill above the title", "example": "NEW", "max": 18 },
+    { "key": "title", "label": "Title (*word* = accent color, | = new line)", "example": "Only *1 in 10*|gets this right", "max": 48 },
+    { "key": "sub", "label": "Subtitle", "example": "10 questions, how many can you answer?", "max": 60 },
+    { "key": "image", "label": "Photo on the right", "type": "image", "example": "" },
+    { "key": "stamp", "label": "Stamp at the top right", "example": "FREE", "max": 10 },
+    { "key": "brand", "label": "Brand text (default: the skin)", "example": "@yourbrand", "max": 28 },
+    { "key": "brandLogo", "label": "Round brand logo (default: the skin)", "type": "image", "example": "" }
+  ]
+}

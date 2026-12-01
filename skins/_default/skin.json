@@ -1,0 +1,17 @@
+{
+  "name": "Default",
+  "handle": "",
+  "sector": "general",
+  "colors": {
+    "primary": "#1a1a1a",
+    "accent": "#ff5722",
+    "background": "#0b0d18",
+    "text": "#ffffff"
+  },
+  "fonts": {
+    "heading": "Outfit",
+    "body": "Outfit"
+  },
+  "logo": "",
+  "formats": ["4:5", "9:16", "1:1", "16:9"]
+}

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@600;800;900&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 1920px; height: 1080px; overflow: hidden; color: var(--pp-text, #fff);
+    font-family: var(--pp-font-body, 'Outfit', system-ui, sans-serif);
+    --accent: var(--pp-accent, #22d3ee);
+    background:
+      radial-gradient(55% 75% at 76% 50%, color-mix(in srgb, var(--accent) 38%, transparent) 0%, transparent 70%),
+      linear-gradient(160deg, var(--pp-bg, #0b1020) 0%, #111833 60%, #070b17 100%);
+  }
+  .stripes {
+    position: absolute; inset: 0; opacity: .07;
+    background: repeating-linear-gradient(-35deg, #fff 0 2px, transparent 2px 38px);
+  }
+  .wrap { position: absolute; left: 110px; top: 0; bottom: 0; width: 1000px; display: flex; flex-direction: column; justify-content: center; gap: 34px; }
+  .kicker {
+    align-self: flex-start; background: var(--accent); color: #07101f;
+    border-radius: 999px; padding: 14px 34px; font-size: 40px; font-weight: 900; letter-spacing: 2px; text-transform: uppercase;
+  }
+  .title {
+    font-family: var(--pp-font-heading, 'Outfit', system-ui, sans-serif);
+    font-size: 132px; font-weight: 900; line-height: .98; letter-spacing: -3px;
+    text-shadow: 0 12px 40px rgba(0,0,0,.6);
+  }
+  .title em { font-style: normal; color: var(--accent); }
+  .sub { font-size: 46px; font-weight: 600; color: rgba(255,255,255,.82); }
+  .shot {
+    position: absolute; right: 120px; top: 170px; width: 640px; height: 740px;
+    background: #fff; border-radius: 48px; padding: 36px; rotate: 4deg;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 40px 100px rgba(0,0,0,.6), 0 0 0 8px color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+  .shot:has(img[src=""]) { display: none; }
+  .shot img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 20px; }
+  .stamp {
+    position: absolute; right: 90px; top: 110px; z-index: 5; rotate: -12deg;
+    background: #fff; color: #07101f; border-radius: 22px; padding: 16px 32px;
+    font-size: 48px; font-weight: 900; letter-spacing: 1px; box-shadow: 0 18px 44px rgba(0,0,0,.5);
+  }
+  .brand {
+    position: absolute; left: 110px; bottom: 70px; display: flex; align-items: center; gap: 16px;
+    font-size: 36px; font-weight: 800; color: rgba(255,255,255,.75);
+  }
+  .brand img { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
+  .kicker:empty, .sub:empty, .stamp:empty, .title:empty { display: none; }
+  .brand:has(span:empty):has(img[src=""]) { display: none; }
+</style>
+</head>
+<body>
+  <div class="stripes"></div>
+  <div class="wrap">
+    <div class="kicker" data-layer-id="kicker" data-layer-name="Kicker">{{kicker}}</div>
+    <div class="title" data-layer-id="title" data-layer-name="Title">{{title|rich}}</div>
+    <div class="sub" data-layer-id="subtitle" data-layer-name="Subtitle">{{sub}}</div>
+  </div>
+  <div class="shot" data-layer-id="photo" data-layer-name="Photo"><img src="{{image}}" alt=""></div>
+  <div class="stamp" data-layer-id="stamp" data-layer-name="Stamp">{{stamp}}</div>
+  <div class="brand" data-layer-id="brand" data-layer-name="Brand"><img src="{{brandLogo}}" alt=""><span>{{brand}}</span></div>
+</body>
+</html>

@@ -1,0 +1,10 @@
+node_modules/
+# Your own work stays on your computer: campaigns, renders and your brand skins.
+workspace/
+skins/*
+!skins/_default/
+*.log
+.env
+.env.*
+.DS_Store
+Thumbs.db

@@ -1,0 +1,140 @@
+// Slide → one complete HTML document, ready for the browser. No browser here:
+// this part is pure and fast to test.
+//
+// A slide is:
+// {
+//   component: "carousel-hook-4x5",      // folder in components/
+//   props: { title: "…", image: "C:/photos/flat.jpg" },
+//   format: "4:5",                        // optional, else the component's format
+//   background: "#101010" | "C:/bg.jpg" | "https://…",   // optional
+//   backgroundTint: "rgba(0,0,0,.4)",     // optional, darkens a photo background
+//   adjust: { "title": { x: 0, y: -40, scale: 1.1, rotate: 0, opacity: 1, hidden: false } },
+//   images: [{ src, x, y, w, h?, fit?, radius?, shadow?, rotate?, opacity? }],
+//   css: "…"                              // optional extra rules
+// }
+// `adjust` keys are the data-layer-id values of the component. They are what the
+// visual editor moves and scales.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { fillTemplate, getComponent, BUILTIN_DIR } from './components.js';
+
+export const FORMATS = {
+  '9:16': { w: 1080, h: 1920, label: 'Vertical: story, reel, status' },
+  '4:5': { w: 1080, h: 1350, label: 'Instagram post and carousel' },
+  '1:1': { w: 1080, h: 1080, label: 'Square post' },
+  '16:9': { w: 1920, h: 1080, label: 'Horizontal: YouTube cover, web banner' },
+};
+
+export function formatSize(format) {
+  const f = FORMATS[String(format)];
+  if (!f) throw new Error(`Unknown format "${format}". Use one of: ${Object.keys(FORMATS).join(', ')}`);
+  return f;
+}
+
+const IMAGE_MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.avif': 'image/avif', '.svg': 'image/svg+xml' };
+
+// The browser page cannot open local files (that is on purpose), so a local
+// image goes inside the page as a data: URI. Only image files: a value can
+// never make the page read another type of file.
+export function imageToDataUri(value) {
+  const v = String(value == null ? '' : value).trim();
+  if (!v || /^(https:|data:image\/)/i.test(v)) return v;
+  // Another URL (http:, ftp:…) is not a local file: the page blocks it.
+  if (/^[a-z][a-z0-9+.-]+:/i.test(v) && !/^(file:|[a-z]:[\\/])/i.test(v)) return v;
+  const file = /^file:/i.test(v) ? fileURLToPath(v) : v;
+  const mime = IMAGE_MIME[path.extname(file).toLowerCase()];
+  if (!mime) return v;    // ordinary text, not an image
+  if (!fs.existsSync(file)) throw new Error(`Image not found: ${file}`);
+  return `data:${mime};base64,${fs.readFileSync(file).toString('base64')}`;
+}
+
+const LAYER_ID = /^[A-Za-z][\w-]{0,63}$/;
+const num = (v, d) => (Number.isFinite(Number(v)) ? Math.round(Number(v) * 100) / 100 : d);
+// Text that goes into a <style> or an attribute must not close it.
+const safeCss = (s) => String(s || '').replace(/<\/?\s*style/gi, '').replace(/</g, '');
+const safeValue = (s) => String(s || '').replace(/[;{}<>"]/g, '');
+
+export function skinCss(skin = {}) {
+  const c = skin.colors || {};
+  const f = skin.fonts || {};
+  const vars = {
+    '--pp-primary': c.primary, '--pp-accent': c.accent, '--pp-bg': c.background, '--pp-text': c.text,
+    '--pp-font-heading': f.heading && `'${safeValue(f.heading)}', system-ui, sans-serif`,
+    '--pp-font-body': f.body && `'${safeValue(f.body)}', system-ui, sans-serif`,
+  };
+  const body = Object.entries(vars).filter(([, v]) => v).map(([k, v]) => `${k}: ${safeValue(v)};`).join(' ');
+  const fonts = [f.heading, f.body].filter(Boolean).map((n) => `family=${encodeURIComponent(n)}:wght@400;700;900`);
+  const fontImport = fonts.length ? `@import url('https://fonts.googleapis.com/css2?${[...new Set(fonts)].join('&')}&display=swap');` : '';
+  return `${fontImport}\n:root { ${body} }`;
+}
+
+export function adjustCss(adjust) {
+  if (!adjust || typeof adjust !== 'object') return '';
+  return Object.entries(adjust).filter(([id, a]) => LAYER_ID.test(id) && a).map(([id, a]) => {
+    const rules = [
+      `translate: ${num(a.x, 0)}px ${num(a.y, 0)}px !important`,
+      `scale: ${num(a.scale, 1) > 0 ? num(a.scale, 1) : 1} !important`,
+      num(a.rotate, 0) ? `rotate: ${num(a.rotate, 0)}deg !important` : '',
+      a.opacity != null ? `opacity: ${Math.min(1, Math.max(0, num(a.opacity, 1)))} !important` : '',
+      a.hidden ? 'display: none !important' : '',
+    ].filter(Boolean);
+    return `[data-layer-id="${id}"] { ${rules.join('; ')}; }`;
+  }).join('\n');
+}
+
+export function imagesHtml(images) {
+  if (!Array.isArray(images)) return '';
+  return images.filter((l) => l && typeof l.src === 'string' && l.src.trim()).map((l, i) => {
+    const style = [
+      'position:absolute', `left:${num(l.x, 0)}px`, `top:${num(l.y, 0)}px`, `width:${Math.max(4, num(l.w, 300))}px`,
+      Number(l.h) > 0 ? `height:${num(l.h)}px` : 'height:auto',
+      `object-fit:${l.fit === 'cover' ? 'cover' : 'contain'}`, `border-radius:${Math.max(0, num(l.radius, 0))}px`,
+      `opacity:${Math.min(1, Math.max(0, num(l.opacity, 1)))}`, 'z-index:50',
+      num(l.rotate, 0) ? `rotate:${num(l.rotate, 0)}deg` : '',
+      l.shadow ? 'box-shadow:0 18px 40px rgba(0,0,0,.45)' : '',
+    ].filter(Boolean).join(';');
+    return `<img data-layer-id="image-${i + 1}" data-layer-name="Image ${i + 1}" src="${imageToDataUri(l.src).replace(/"/g, '%22')}" style="${style}">`;
+  }).join('\n');
+}
+
+function backgroundCss(bg, tint) {
+  if (bg == null || bg === '') return '';
+  const raw = String(bg).trim();
+  const uri = imageToDataUri(raw);
+  const isImage = /^(https:|data:image\/)/i.test(uri);
+  if (!isImage) return `html, body { background: ${safeValue(raw)} !important; }`;
+  const scrim = tint ? `linear-gradient(${safeValue(tint)}, ${safeValue(tint)}), ` : '';
+  return `html, body { background: ${scrim}url("${uri.replace(/"/g, '%22')}") center/cover no-repeat, #000 !important; }`;
+}
+
+// Fields that come from the skin when the slide does not give them.
+function skinProps(skin = {}) {
+  return { brand: skin.handle || skin.name || '', brandLogo: skin.logo || '' };
+}
+
+export function composeSlide(slide, { skin, componentDirs = [BUILTIN_DIR] } = {}) {
+  if (!slide || !slide.component) throw new Error('The slide needs a "component" id');
+  const comp = getComponent(slide.component, componentDirs);
+  const format = slide.format || comp.format;
+  const { w, h } = formatSize(format);
+
+  const props = { ...skinProps(skin), ...(slide.props || {}) };
+  for (const p of comp.params) {
+    if (p.type === 'image' && props[p.key]) props[p.key] = imageToDataUri(props[p.key]);
+  }
+
+  const style = `<style id="promptpaint">
+${skinCss(skin)}
+html, body { width: ${w}px; height: ${h}px; margin: 0; overflow: hidden; }
+img[src=""], img:not([src]) { display: none !important; }
+${backgroundCss(slide.background, slide.backgroundTint)}
+${adjustCss(slide.adjust)}
+${safeCss(slide.css)}
+</style>`;
+  let html = fillTemplate(comp.html, props);
+  html = html.includes('</head>') ? html.replace('</head>', `${style}\n</head>`) : style + html;
+  const extra = imagesHtml(slide.images);
+  if (extra) html = html.includes('</body>') ? html.replace(/<\/body>(?![\s\S]*<\/body>)/, `${extra}\n</body>`) : html + extra;
+  return { html, width: w, height: h, format, component: comp };
+}

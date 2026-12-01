@@ -1,0 +1,15 @@
+{
+  "name": "Carousel: last slide",
+  "description": "Last slide of a social carousel: kicker, centered title with an accent word, action boxes (save, share, follow), link pill and brand with a round logo.",
+  "format": "4:5",
+  "category": "carousel",
+  "tags": ["instagram", "carousel", "call-to-action", "follow"],
+  "params": [
+    { "key": "kicker", "label": "Kicker pill", "example": "DID YOU LIKE IT?", "max": 22 },
+    { "key": "title", "label": "Title (*word* = accent color, | = new line)", "example": "*Save* it|for later", "max": 40 },
+    { "key": "actions", "label": "Action boxes, separated by |", "example": "🔖 Save|📤 Share|➕ Follow", "max": 80 },
+    { "key": "link", "label": "Link pill", "example": "Link in bio", "max": 34 },
+    { "key": "brand", "label": "Brand text (default: the skin)", "example": "@yourbrand", "max": 28 },
+    { "key": "brandLogo", "label": "Round brand logo (default: the skin)", "type": "image", "example": "" }
+  ]
+}

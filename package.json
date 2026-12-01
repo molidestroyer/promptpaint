@@ -1,0 +1,20 @@
+{
+  "name": "promptpaint",
+  "version": "0.1.0",
+  "description": "Make social media images by chatting with Claude or any MCP client. HTML components rendered to PNG on your own computer.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Miguel Molina",
+  "repository": { "type": "git", "url": "git+https://github.com/molidestroyer/promptpaint.git" },
+  "funding": "https://buymeacoffee.com/molidestroyer",
+  "engines": { "node": ">=20" },
+  "bin": { "promptpaint": "bin/promptpaint.js" },
+  "files": ["bin", "src", "components", "skins", "assets"],
+  "scripts": {
+    "test": "node --test",
+    "scan": "node scripts/scan-secrets.js"
+  },
+  "dependencies": {
+    "puppeteer-core": "^25.3.0"
+  }
+}

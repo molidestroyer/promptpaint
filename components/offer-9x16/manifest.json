@@ -1,0 +1,19 @@
+{
+  "name": "Offer (vertical)",
+  "description": "Vertical offer for a story or status: brand pill, badge, product photo on a white card, discount stamp, name, prices, call to action and small print.",
+  "format": "9:16",
+  "category": "offer",
+  "tags": ["product", "price", "discount", "story", "shop"],
+  "params": [
+    { "key": "badge", "label": "Badge at the top right", "example": "OFFER", "max": 14 },
+    { "key": "image", "label": "Product photo", "type": "image", "example": "" },
+    { "key": "discount", "label": "Discount stamp", "example": "-23%", "max": 6 },
+    { "key": "name", "label": "Product name (*word* = accent color, | = new line)", "example": "Wireless *headphones*", "max": 40 },
+    { "key": "price", "label": "Price now, with currency", "example": "24,99 €", "max": 10 },
+    { "key": "oldPrice", "label": "Old price (crossed out)", "example": "32,26 €", "max": 10 },
+    { "key": "cta", "label": "Call to action or short link", "example": "Link in bio", "max": 34 },
+    { "key": "footnote", "label": "Small print", "example": "Price seen today, it can change", "max": 40 },
+    { "key": "brand", "label": "Brand text (default: the skin)", "example": "@yourbrand", "max": 28 },
+    { "key": "brandLogo", "label": "Round brand logo (default: the skin)", "type": "image", "example": "" }
+  ]
+}
