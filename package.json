@@ -1,6 +1,6 @@
 {
   "name": "promptpaint",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Make social media images by chatting with Claude or any MCP client. HTML components rendered to PNG on your own computer.",
   "type": "module",
   "license": "MIT",
