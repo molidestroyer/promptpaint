@@ -17,8 +17,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run typecheck
       - run: npm run scan
       # The runner has Google Chrome. Its sandbox needs kernel options that the runner does not give.
       - run: npm test
         env:
           PROMPTPAINT_NO_SANDBOX: '1'
+      - run: npm run pack:mcpb

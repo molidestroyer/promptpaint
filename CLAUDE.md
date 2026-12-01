@@ -1,39 +1,53 @@
 # promptpaint
 
-Image engine for social media pieces: HTML/CSS components → PNG with the Chrome or Edge of the computer.
-Public repository. Node.js 20+ (ESM, plain JavaScript). Only dependency: `puppeteer-core`.
+MCP server + local visual editor + image engine: HTML/CSS components → PNG with the Chrome or Edge of the computer.
+Public repository. TypeScript (strict, `noUncheckedIndexedAccess`), Node.js 20+, ESM. Runtime packages: `puppeteer-core`, `@modelcontextprotocol/sdk`, `zod`.
 
 ## Commands
 
 ```bash
-npm test                                   # node --test: engine rules + one real render of each component (about 15 s)
-npm run scan                               # secrets and personal data in the files that git tracks; must give 0 findings
-node bin/promptpaint.js list | samples <dir> | render <slide.json> <out.png> [--skin <dir>]
+npm install                 # installs and builds (prepare = tsc) to dist/
+npm run typecheck
+npm test                    # tsc + node --test dist/test/*.test.js: engine, MCP via in-memory client, editor server, gallery (~15 s, real renders)
+npm run scan                # secrets and personal data in the files that git tracks; must give 0 findings
+npm run pack:mcpb           # release/promptpaint-<version>.mcpb (Claude Desktop installer)
+node bin/promptpaint.js mcp | editor | list | samples <dir> | render <slide.json> <out.png> | validate <dirs> | index <dir> <rawBase> <out>
 ```
+
+Release: same version in `package.json` and `manifest.json`, then push tag `v<version>`. `.github/workflows/release.yml` tests, packs and publishes the `.mcpb`.
 
 ## Structure
 
-- `src/engine/browser.js`: one shared browser for all renders, found on the computer (`PROMPTPAINT_CHROME` to change it). One retry when Chromium stops ("Target closed").
-- `src/engine/components.js`: reads `components/<id>/{manifest.json,template.html}` and fills `{{field}}`, `{{field|rich}}`, `{{field|list:class}}`.
-- `src/engine/compose.js`: slide → full HTML: format size, skin CSS variables (`--pp-*`), `adjust` (by `data-layer-id`), extra `images`, background. Pure, no browser.
-- `src/engine/render.js`: `renderSlide` (PNG, optional JPEG thumbnail for the AI) and `inspectLayers` (boxes of each `data-layer-id`).
-- `src/engine/index.js`: the only public API. The MCP server and the editor import only this file.
-- `skins/_default/`: `skin.json` (colors, fonts, logo) is the template for the first-time interview. User skins in `skins/<name>/` are ignored by git.
-- `workspace/`: campaigns and renders of the user. Ignored by git.
+- `src/engine/`: pure engine. `browser.ts` (one shared browser), `components.ts` (templates), `compose.ts` (slide → HTML), `render.ts` (PNG, thumbnail, `inspectLayers`), `validate.ts` (component rules + leak rules, shared with the scanner and the gallery CI). `index.ts` is the only public API.
+- `src/store.ts`: user data as plain files in `PROMPTPAINT_HOME` (default `~/promptpaint`): config, skins (`skin.json`, `BRAND.md`, `LEARNINGS.md`, `playbooks/`), user components, campaigns (`campaign.json`, `renders/`, `summary.md`).
+- `src/designs.ts`: save/render designs, `patchSlide` (merge `adjust` per layer; source `editor` sets `manualEditAt`), layers.
+- `src/mcp/server.ts`: 19 tools + prompts (`new-campaign`, one `playbook-<id>` per playbook). `AGENTS.md` is sent as the server `instructions`.
+- `src/web/`: editor. `server.ts` (node:http on 127.0.0.1), `editor.html`, `client/editor.ts` (browser code, compiled by tsc, type imports only).
+- `src/gallery.ts`: search the gallery index, install, `templateFromSlide`, `shareComponent` (gh fork + branch + PR).
+- `src/paths.ts`: package root found from the file (works from `src/` and `dist/`).
+- `scripts/`: `scan-secrets.ts`, `pack-mcpb.ts`. `manifest.json` = MCPB manifest.
 
 ## Rules
 
-- **Components have no JavaScript.** The render page runs with JavaScript off and can load only `https:` and `data:`. A test fails on `<script` or `on…=` in a template. Reason: components come from other people.
-- **No raw HTML field.** Every value is escaped. `rich` and `list` escape first and then add only `<em>`, `<br>` and `<span>`.
-- **A missing field is empty, never the manifest example.** Reason: an example price must not go into a real post.
-- Values that go into CSS (`skin`, `adjust`, `background`, `css`) are cleaned so that they cannot close a rule or the `<style>` tag. Layer ids must match `^[A-Za-z][\w-]{0,63}$`.
-- Local images become `data:` URIs (only image extensions). Other URL schemes stay as they are, and the page blocks them.
-- Chromium sandbox stays on. `PROMPTPAINT_NO_SANDBOX=1` only in CI or in a Linux container that runs as root.
-- No secrets, emails, personal folder paths or client data in the repository. `npm run scan` and CI check this.
-- Wait for `load` and then `document.fonts.ready`, not `networkidle0`: about 0.6 s instead of 2.4 s for each image.
+- **Components have no JavaScript.** Render pages run with JavaScript off and load only `https:` and `data:`. `validateComponent` refuses scripts, event attributes, other URL schemes, unknown fields and personal data.
+- **No raw HTML field.** Every value is escaped; `rich` and `list` add only `<em>`, `<br>`, `<span>`. A missing field is empty, never the manifest example.
+- Values that go into CSS are cleaned so that they cannot close a rule or the `<style>` tag. Layer ids: `^[A-Za-z][\w-]{0,63}$`.
+- **Editor safety:** 127.0.0.1 only, Host header check (DNS rebinding), random token on every `/api` call, `frame-ancestors 'none'`, slide preview with CSP `sandbox`. The in-app browser of Claude Desktop blocks the preview iframe (ERR_BLOCKED_BY_CLIENT); check the editor in real Chrome.
+- **The onboarding gate is in the server**, not only in `AGENTS.md`: `create_campaign`, `render_design` and `edit_slide` fail until `save_skin`.
+- Tool results: short text, paths and at most 4 JPEG thumbnails (384 px). Never a full PNG or a big HTML.
+- A closed campaign cannot get new designs; a new campaign references it (`references`), and gets its `summary.md`.
+- Unset MCPB `user_config` values arrive as the text `${user_config.x}`: `envValue()` and `findBrowser()` ignore them.
+- The MCP server writes nothing to stdout (it is the protocol channel).
+- Wait for `load` + `document.fonts.ready`, not `networkidle0` (0.6 s instead of 2.4 s per image).
+- Chromium sandbox stays on. `PROMPTPAINT_NO_SANDBOX=1` only in CI or a Linux container that runs as root.
+- No secrets, emails, personal folder paths or client data in the repository. Tests that need such strings build them from parts.
+- Support reminder: after 20 renders, at most once in 30 days (editor banner, or one line in a tool result).
+
+## Gallery
+
+Repository `molidestroyer/promptpaint-gallery`. Pull request check: `promptpaint validate`, `thumb.jpg` < 300 KB, only `components/` changed.
+On merge: `promptpaint index` → `index.json` on GitHub Pages (`https://molidestroyer.github.io/promptpaint-gallery/index.json`, override with `PROMPTPAINT_GALLERY_INDEX`). File URLs are pinned to the commit SHA; `installComponent` accepts only raw URLs of that repository.
 
 ## Origin
 
-The engine comes from the Image Studio of the private `jsontovideo` repository, with these changes: shared browser,
-`data-layer-id` instead of CSS-selector nudges, script-free components, blocked local requests, and no hidden AI call
-(the connected AI client does the planning through MCP tools).
+The engine comes from the Image Studio of the private `jsontovideo` repository, reviewed and rewritten: shared browser, `data-layer-id` instead of CSS-selector nudges, script-free components, blocked local requests, no hidden AI call (the connected client plans through MCP tools).

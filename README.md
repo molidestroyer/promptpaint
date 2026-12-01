@@ -1,36 +1,57 @@
 # promptpaint
 
 Make images for social media by chatting with an AI.
-You tell the AI what you want. promptpaint makes the image on your own computer.
+You tell Claude what you want. promptpaint makes the image on your own computer, in the colors, fonts and logo of your brand.
 
-> **Status: early work.** The image engine works now. The AI connection (MCP server), the visual editor and the
-> one-click installer come next. See [Roadmap](#roadmap).
+- **Offers, covers and carousels** in 4 formats: story (9:16), post (4:5), square (1:1) and cover (16:9).
+- **Your brand first.** The first chat asks you about your business and makes your brand file. After that, every image uses it.
+- **A visual editor.** Move and scale the parts of an image with the mouse. The AI sees your changes.
+- **Memory.** Say "always put the logo at the top left" once. promptpaint remembers it in the next chats.
+- **Recurring campaigns.** Save the posts that you make every week as a *playbook* and start them with one click.
+- **Community gallery.** Find designs made by other people, and share yours with one pull request.
+- **Private.** Images are made with the Chrome or Edge of your computer. Nothing goes to a server.
 
-## What it does
+## Install: people who do not use a terminal
 
-- It makes images from **components**. A component is a design made with HTML and CSS: an offer, a cover, the slides of a carousel.
-- The AI fills in the texts and photos. Your **skin** (your colors, fonts and logo) is applied to every image.
-- It makes the image with the Chrome or Edge that is already on your computer. Nothing goes to a server.
+You need [Claude Desktop](https://claude.ai/download) and Google Chrome or Microsoft Edge.
 
-| Format | Size (px) | Use |
-|---|---|---|
-| `9:16` | 1080 × 1920 | Story, reel, status |
-| `4:5` | 1080 × 1350 | Instagram post and carousel |
-| `1:1` | 1080 × 1080 | Square post |
-| `16:9` | 1920 × 1080 | YouTube cover, web banner |
+1. Open the [latest release](https://github.com/molidestroyer/promptpaint/releases/latest) and download the `promptpaint-….mcpb` file.
+2. Double-click the file. Claude Desktop opens and asks you to install promptpaint. Click **Install**.
+3. Start a new chat in Claude and write: **"Make me a post with promptpaint"**.
 
-## Start (people who use a terminal)
+Claude asks you some questions about your brand the first time. Your work is saved in the `promptpaint` folder in your user folder.
 
-You need [Node.js](https://nodejs.org) 20 or newer and Google Chrome or Microsoft Edge.
+## Install: people who use a terminal
+
+You need [Node.js](https://nodejs.org) 20 or newer, and Google Chrome or Microsoft Edge.
 
 ```bash
 git clone https://github.com/molidestroyer/promptpaint.git
 cd promptpaint
-npm install
-npm test                                   # checks the engine and makes one image of each component
-node bin/promptpaint.js list               # shows the components and their fields
-node bin/promptpaint.js samples out        # makes one sample image of each component in the folder "out"
-node bin/promptpaint.js render slide.json out/my-image.png
+npm install                      # also builds the TypeScript
+npm test
+```
+
+Connect it to your AI as an MCP server with the command `node <folder>/bin/promptpaint.js mcp`:
+
+```bash
+claude mcp add promptpaint -- node /full/path/to/promptpaint/bin/promptpaint.js mcp     # Claude Code
+```
+
+For other MCP clients (Cursor, VS Code, Gemini CLI, Claude Desktop by hand), add this to the MCP configuration of the client:
+
+```json
+{ "mcpServers": { "promptpaint": { "command": "node", "args": ["/full/path/to/promptpaint/bin/promptpaint.js", "mcp"] } } }
+```
+
+### Commands
+
+```bash
+node bin/promptpaint.js editor                     # open the visual editor
+node bin/promptpaint.js list                       # components and their fields
+node bin/promptpaint.js samples out                # one sample image of each component in the folder "out"
+node bin/promptpaint.js render slide.json out.png  # one image from a slide file
+node bin/promptpaint.js validate components/*/     # the gallery checks
 ```
 
 A `slide.json` file:
@@ -43,33 +64,34 @@ A `slide.json` file:
 }
 ```
 
-- `*word*` shows the word in the accent color. `|` starts a new line.
-- `adjust` moves, scales, turns or hides a part of the design. The names of the parts are the `data-layer-id` values of the component.
-- A field that you do not give stays empty. The example text of a component never goes into your image.
+`*word*` shows the word in the accent color. `|` starts a new line. `adjust` moves, scales, turns or hides a part.
 
-If promptpaint does not find your browser, set the `PROMPTPAINT_CHROME` variable to the full path of `chrome.exe` or `msedge.exe`.
+### Settings
+
+| Variable | Use |
+|---|---|
+| `PROMPTPAINT_HOME` | Folder for your brand, campaigns and images. Default: `promptpaint` in your user folder. |
+| `PROMPTPAINT_CHROME` | Full path of `chrome.exe` or `msedge.exe`, if promptpaint does not find it. |
+| `PROMPTPAINT_PORT` | Port of the visual editor. Default: 4747 (or a free port). |
 
 ## Make a component
 
-A component is a folder in `components/` with two files:
+A component is a folder with two files:
 
-- `manifest.json`: the name, the description, the format, the category, the tags and the fields.
+- `manifest.json`: name, description, format, category, tags and fields.
 - `template.html`: HTML and CSS only. Each field is `{{name}}`. Use `{{name|rich}}` for text with `*accent*` and `|`, and `{{name|list:chip}}` for a list separated by `|`.
 
-Rules (the tests check them):
+Rules (`promptpaint validate` checks them, and the gallery uses the same checks):
 
-- **No JavaScript.** The page is made with JavaScript off.
+- **No JavaScript.** Images are made with JavaScript off.
+- Only `https:` and `data:` addresses. The page cannot open files of your computer or local servers.
 - Give each part that a person can move a `data-layer-id` and a `data-layer-name`.
-- Use the skin variables: `var(--pp-accent)`, `var(--pp-primary)`, `var(--pp-bg)`, `var(--pp-text)`, `var(--pp-font-heading)`, `var(--pp-font-body)`. Always give a default value.
-- The page can load only `https:` and `data:` addresses. It cannot open files on your computer or local servers.
+- Use the brand variables with a default: `var(--pp-accent, #ff5722)`, `--pp-primary`, `--pp-bg`, `--pp-text`, `--pp-font-heading`, `--pp-font-body`.
+- Categories: `offer`, `cover`, `carousel`, `announcement`, `event`, `quote`, `real-estate`, `food`, `education`, `other`.
+- No personal data: no names, phones, emails or local paths.
 
-## Roadmap
-
-1. **Engine** (done): components, skins, formats, layers, render to PNG.
-2. **MCP server**: connect Claude Desktop, Claude Code or another MCP client. A first-time interview makes your skin.
-3. **Visual editor**: move and scale the parts of an image with the mouse. The AI sees your changes.
-4. **Installer**: a `.mcpb` file for Claude Desktop. Double-click it, and that is all. No git and no terminal.
-5. **Gallery and playbooks**: find and share components (with categories and tags), and save the campaigns that you do each week.
+To share a component, ask the AI: *"share this design with the community"*. It needs the [GitHub CLI](https://cli.github.com) (`gh auth login --web`). Your token stays in `gh`. promptpaint never reads it.
+The gallery is [promptpaint-gallery](https://github.com/molidestroyer/promptpaint-gallery).
 
 ## Support
 

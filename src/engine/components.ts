@@ -8,45 +8,48 @@
 // There is no raw HTML field: a value can never add tags or scripts.
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { BUILTIN_COMPONENTS } from '../paths.js';
+import type { Component, ComponentManifest } from '../types.js';
 
-export const BUILTIN_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../components');
+export const BUILTIN_DIR = BUILTIN_COMPONENTS;
 const ID = /^[a-z0-9][a-z0-9-]{1,63}$/;
 
-export function escapeHtml(s) {
+export function escapeHtml(s: unknown): string {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-const FILTERS = {
+const FILTERS: Record<string, (v: string, arg?: string) => string> = {
   rich: (v) => escapeHtml(v).replace(/\*([^*]+)\*/g, '<em>$1</em>').replace(/\s*\|\s*/g, '<br>'),
-  list: (v, cls) => String(v).split('|').map((x) => x.trim()).filter(Boolean)
+  list: (v, cls) => v.split('|').map((x) => x.trim()).filter(Boolean)
     .map((x) => `<span class="${escapeHtml(cls || 'item')}">${escapeHtml(x)}</span>`).join(''),
 };
 
 // A field that is not given is EMPTY, never the example: an example price
 // ("29,99 €") must not end up in a real post.
-export function fillTemplate(html, props = {}) {
-  return String(html).replace(/\{\{\s*([\w.-]+)\s*(?:\|\s*(\w+)(?::([\w-]+))?\s*)?\}\}/g, (_, key, filter, arg) => {
-    const v = props[key] == null ? '' : String(props[key]);
+export function fillTemplate(html: string, props: Record<string, string | number | undefined> = {}): string {
+  return html.replace(/\{\{\s*([\w.-]+)\s*(?:\|\s*(\w+)(?::([\w-]+))?\s*)?\}\}/g, (_m, key: string, filter?: string, arg?: string) => {
+    const raw = props[key];
+    const v = raw == null ? '' : String(raw);
     if (!filter) return escapeHtml(v);
-    if (!FILTERS[filter]) throw new Error(`Unknown template filter "${filter}" in {{${key}|${filter}}}`);
-    return FILTERS[filter](v, arg);
+    const f = FILTERS[filter];
+    if (!f) throw new Error(`Unknown template filter "${filter}" in {{${key}|${filter}}}`);
+    return f(v, arg);
   });
 }
 
-function readComponent(dir, id) {
+function readComponent(dir: string, id: string): Component | null {
   const folder = path.join(dir, id);
   const manifestFile = path.join(folder, 'manifest.json');
   const templateFile = path.join(folder, 'template.html');
   if (!fs.existsSync(manifestFile) || !fs.existsSync(templateFile)) return null;
-  const m = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+  const m = JSON.parse(fs.readFileSync(manifestFile, 'utf8')) as Partial<ComponentManifest>;
   return {
     id,
     name: m.name || id,
     description: m.description || '',
     format: m.format || '1:1',
-    category: m.category || 'general',
+    category: m.category || 'other',
     tags: Array.isArray(m.tags) ? m.tags : [],
     params: Array.isArray(m.params) ? m.params : [],
     html: fs.readFileSync(templateFile, 'utf8'),
@@ -54,9 +57,9 @@ function readComponent(dir, id) {
   };
 }
 
-// `dirs`: later folders win (the user's own components can replace a built-in one).
-export function listComponents(dirs = [BUILTIN_DIR]) {
-  const byId = new Map();
+/** `dirs`: later folders win (the user's own components can replace a built-in one). */
+export function listComponents(dirs: string[] = [BUILTIN_DIR]): Component[] {
+  const byId = new Map<string, Component>();
   for (const dir of dirs) {
     if (!dir || !fs.existsSync(dir)) continue;
     for (const id of fs.readdirSync(dir)) {
@@ -66,17 +69,17 @@ export function listComponents(dirs = [BUILTIN_DIR]) {
         if (c) byId.set(id, c);
       } catch (e) {
         // A broken folder must not break the list.
-        process.emitWarning(`promptpaint: component ${id} skipped: ${e.message}`);
+        process.emitWarning(`promptpaint: component ${id} skipped: ${(e as Error).message}`);
       }
     }
   }
   return [...byId.values()];
 }
 
-export function getComponent(id, dirs = [BUILTIN_DIR]) {
+export function getComponent(id: string, dirs: string[] = [BUILTIN_DIR]): Component {
   if (!ID.test(String(id))) throw new Error(`Bad component id "${id}"`);
   for (const dir of [...dirs].reverse()) {
-    const c = dir && readComponent(dir, id);
+    const c = dir ? readComponent(dir, id) : null;
     if (c) return c;
   }
   throw new Error(`Component "${id}" not found. Use list_components to see the ids.`);

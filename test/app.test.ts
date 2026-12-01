@@ -1,0 +1,183 @@
+// The app around the engine: data folder, MCP tools (through a real MCP client), editor server, gallery.
+// Every test uses a new temporary PROMPTPAINT_HOME.
+import { test, after, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { closeBrowser, findBrowser, validateComponent } from '../src/engine/index.js';
+import { createServer } from '../src/mcp/server.js';
+import { searchEntries, templateFromSlide } from '../src/gallery.js';
+import { startEditor } from '../src/web/server.js';
+import * as store from '../src/store.js';
+import type { GalleryEntry } from '../src/types.js';
+
+let hasBrowser = true;
+try { findBrowser(); } catch { hasBrowser = false; }
+const needsBrowser = { skip: !hasBrowser && 'no Chrome or Edge' };
+
+beforeEach(() => { process.env.PROMPTPAINT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'promptpaint-home-')); });
+after(closeBrowser);
+
+async function connect(): Promise<Client> {
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: 'test', version: '1' });
+  await Promise.all([createServer().connect(a), client.connect(b)]);
+  return client;
+}
+async function call(client: Client, name: string, args: Record<string, unknown> = {}): Promise<CallToolResult> {
+  return (await client.callTool({ name, arguments: args })) as CallToolResult;
+}
+const textOf = (r: CallToolResult): string => r.content.filter((c) => c.type === 'text').map((c) => (c as { text: string }).text).join('\n');
+const SKIN = { name: 'Valles Homes', handle: '@valleshomes', colors: { accent: '#0ea5e9' }, fonts: { heading: 'Outfit' } };
+
+test('learnings: replace a rule with the same start, keep max 40', () => {
+  store.saveSkin('test', SKIN, '# Brand');
+  store.addLearning('Logo always at the top left');
+  store.addLearning('Logo always at the top left corner, small');
+  const text = fs.readFileSync(path.join(store.home(), 'skins', 'test', 'LEARNINGS.md'), 'utf8');
+  assert.equal(text.match(/^- /gm)?.length, 1);
+  for (let i = 0; i < 50; i++) store.addLearning(`Rule number ${i} about something`);
+  assert.equal(store.addLearning('Last rule').rules, store.LEARNINGS_MAX);
+});
+
+test('support reminder: after 20 images, once in 30 days', () => {
+  assert.equal(store.supportDue(), false);
+  store.setConfig({ renders: 20 });
+  assert.equal(store.supportDue(), true);
+  store.markSupportShown();
+  assert.equal(store.supportDue(), false);
+  assert.equal(store.supportDue(Date.now() + 31 * 86400e3), true);
+});
+
+test('slugs and bad names are refused', () => {
+  assert.equal(store.slugify('Campaña Verano 2026!'), 'campana-verano-2026');
+  assert.throws(() => store.getCampaign('../x'), /Bad campaign/);
+  assert.throws(() => store.saveSkin('ok', { name: 'x', colors: { accent: 'red;}' } }, ''), /hex color/);
+});
+
+test('MCP: the server blocks images until the first-time interview is done', async () => {
+  const client = await connect();
+  const state = JSON.parse(textOf(await call(client, 'get_state'))) as { onboardingCompleted: boolean; skinTemplate: unknown };
+  assert.equal(state.onboardingCompleted, false);
+  assert.ok(state.skinTemplate);
+  const r = await call(client, 'create_campaign', { title: 'x' });
+  assert.equal(r.isError, true);
+  assert.match(textOf(r), /first-time interview/);
+  const tools = (await client.listTools()).tools.map((t) => t.name);
+  for (const t of ['get_state', 'save_skin', 'render_design', 'edit_slide', 'open_editor', 'share_component']) assert.ok(tools.includes(t), t);
+  assert.match(client.getInstructions() ?? '', /Rule 0/);
+});
+
+test('MCP: interview → campaign → design → edit → close → reference', needsBrowser, async () => {
+  const client = await connect();
+  assert.ok(!(await call(client, 'save_skin', { slug: 'valles', skin: SKIN, brand_md: '# Valles Homes\nCalm luxury.' })).isError);
+  assert.match(textOf(await call(client, 'create_campaign', { title: 'Summer sale' })), /summer-sale/);
+
+  const r = await call(client, 'render_design', {
+    campaign: 'summer-sale',
+    slides: [{ component: 'carousel-hook-4x5', props: { title: 'Big *sale*', total: '2' } }, { component: 'carousel-end-4x5', props: { title: 'Bye' } }],
+  });
+  assert.ok(!r.isError, textOf(r));
+  assert.equal(r.content.filter((c) => c.type === 'image').length, 2, 'two thumbnails for the AI');
+  assert.ok(fs.existsSync(store.renderFile('summer-sale', 'v1', 2)));
+
+  const bad = await call(client, 'render_design', { campaign: 'summer-sale', slides: [{ component: 'cover-16x9', props: { nope: 'x' } }] });
+  assert.match(textOf(bad), /has no field "nope"/);
+
+  const e = await call(client, 'edit_slide', { campaign: 'summer-sale', design: 'v1', slide: 1, adjust: { title: { y: -30 } }, props: { kicker: 'NEW' } });
+  assert.ok(!e.isError, textOf(e));
+  const d = store.getDesign('summer-sale', 'v1').design;
+  assert.deepEqual(d.slides[0]?.adjust?.title, { y: -30 });
+  assert.equal(d.slides[0]?.props?.kicker, 'NEW');
+  assert.equal(d.manualEditAt, undefined, 'an AI edit is not a manual edit');
+
+  const layers = JSON.parse(textOf(await call(client, 'inspect_layers', { campaign: 'summer-sale', design: 'v1', slide: 1 }))) as { layers: { id: string }[] };
+  assert.ok(layers.layers.some((l) => l.id === 'title'));
+
+  await call(client, 'close_campaign', { campaign: 'summer-sale', summary: 'Blue accent worked.' });
+  assert.match(textOf(await call(client, 'render_design', { campaign: 'summer-sale', slides: [{ component: 'cover-16x9' }] })), /closed/);
+  assert.match(textOf(await call(client, 'create_campaign', { title: 'Autumn', references: ['summer-sale'] })), /Blue accent worked/);
+});
+
+test('MCP: playbooks become prompts', async () => {
+  const client = await connect();
+  await call(client, 'save_skin', { slug: 'valles', skin: SKIN, brand_md: '# B' });
+  const r = await call(client, 'save_playbook', { title: 'New flat', inputs: [{ label: 'Price' }, { label: 'Main photo' }], component: 'offer-9x16', format: '9:16' });
+  assert.ok(!r.isError, textOf(r));
+  const prompts = (await client.listPrompts()).prompts.map((p) => p.name);
+  assert.ok(prompts.includes('playbook-new-flat'));
+  const p = await client.getPrompt({ name: 'playbook-new-flat' });
+  assert.match(JSON.stringify(p.messages), /Price; Main photo/);
+});
+
+test('editor server: host check, token and sandboxed preview', needsBrowser, async () => {
+  store.saveSkin('valles', SKIN, '# B');
+  const c = store.createCampaign({ title: 'Ed' });
+  c.designs.v1 = { slides: [{ component: 'cover-16x9', props: { title: 'Hi' } }], createdAt: new Date().toISOString() };
+  store.saveCampaign(c);
+  const ed = await startEditor();
+  try {
+    const page = await (await fetch(ed.url)).text();
+    const token = /name="pp-token" content="([^"]+)"/.exec(page)?.[1] ?? '';
+    assert.ok(token.length > 10);
+    assert.equal((await fetch(`${ed.url}api/campaigns`)).status, 403, 'no token');
+    // fetch() cannot change the Host header, so use http.get (a DNS rebinding attack sends another host name).
+    const rebound = await new Promise<number>((resolve, reject) => {
+      http.get({ host: '127.0.0.1', port: ed.port, path: '/api/campaigns', headers: { Host: 'evil.example', 'X-PP-Token': token } }, (res) => {
+        res.resume();
+        resolve(res.statusCode ?? 0);
+      }).on('error', reject);
+    });
+    assert.equal(rebound, 421, 'DNS rebinding');
+    const list = (await (await fetch(`${ed.url}api/campaigns`, { headers: { 'X-PP-Token': token } })).json()) as { campaigns: { slug: string }[] };
+    assert.equal(list.campaigns[0]?.slug, 'ed');
+    const prev = await fetch(`${ed.url}api/preview/ed/v1/1?t=${token}`);
+    assert.match(prev.headers.get('content-security-policy') ?? '', /^sandbox;/);
+    const adj = await fetch(`${ed.url}api/adjust/ed/v1/1`, { method: 'POST', headers: { 'X-PP-Token': token }, body: JSON.stringify({ adjust: { title: { x: 12 } } }) });
+    assert.equal(adj.status, 200);
+    assert.ok(store.getDesign('ed', 'v1').design.manualEditAt, 'editor change is marked as manual');
+  } finally {
+    await ed.close();
+  }
+});
+
+test('gallery: search is deterministic, templateFromSlide keeps manual moves', () => {
+  const e = (id: string, name: string, tags: string[], category = 'offer'): GalleryEntry => ({
+    id, name, description: `${name} description`, format: '4:5', category, tags, author: 'a', thumbnail: '', manifestUrl: '', templateUrl: '',
+  });
+  const list = [e('a', 'Flat for sale', ['real-estate']), e('b', 'Pizza night', ['food'], 'food'), e('c', 'Sale banner', ['sale'])];
+  assert.deepEqual(searchEntries(list, { query: 'sale' }).map((x) => x.id), ['c', 'a'], 'name + tag beats name only');
+  assert.deepEqual(searchEntries(list, { category: 'food' }).map((x) => x.id), ['b']);
+  assert.deepEqual(searchEntries(list, { query: 'sale', tag: 'sale' }).map((x) => x.id), ['c']);
+
+  const html = templateFromSlide({ component: 'cover-16x9', adjust: { title: { x: 10, scale: 1.2 } } });
+  assert.match(html, /\[data-layer-id="title"\] \{ translate: 10px 0px; scale: 1.2; \}/);
+  const manifest = { name: 'Cover moved', description: 'The cover with the title moved right', format: '16:9', category: 'cover', tags: ['youtube'],
+    params: [{ key: 'kicker', label: 'k' }, { key: 'title', label: 't' }, { key: 'sub', label: 's' }, { key: 'image', label: 'i', type: 'image' }, { key: 'stamp', label: 's' }] };
+  assert.deepEqual(validateComponent(manifest, html, { id: 'cover-moved' }), []);
+});
+
+test('CLI: validate and index build the gallery files', async () => {
+  const { cli } = await import('../src/cli.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'promptpaint-gallery-'));
+  const comp = path.join(dir, 'components', 'cover-copy');
+  fs.mkdirSync(comp, { recursive: true });
+  fs.cpSync(path.join('components', 'cover-16x9'), comp, { recursive: true });
+  const log = console.log;
+  console.log = () => {};
+  try {
+    assert.equal(await cli(['validate', comp]), 0);
+    assert.equal(await cli(['index', path.join(dir, 'components'), 'https://raw.githubusercontent.com/o/r/abc', path.join(dir, 'index.json')]), 0);
+    fs.writeFileSync(path.join(comp, 'template.html'), '<script>1</script>');
+    assert.equal(await cli(['validate', comp]), 1);
+  } finally {
+    console.log = log;
+  }
+  const index = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8')) as { components: GalleryEntry[] };
+  assert.equal(index.components[0]?.templateUrl, 'https://raw.githubusercontent.com/o/r/abc/components/cover-copy/template.html');
+});

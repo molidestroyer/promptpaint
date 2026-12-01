@@ -1,0 +1,145 @@
+// Shared data shapes. Everything that is saved to disk or crosses the MCP boundary is typed here.
+
+export type FormatId = '9:16' | '4:5' | '1:1' | '16:9';
+
+export interface Skin {
+  name: string;
+  handle?: string;
+  sector?: string;
+  colors?: { primary?: string; accent?: string; background?: string; text?: string };
+  fonts?: { heading?: string; body?: string };
+  /** Path relative to the skin folder, absolute path, https: or data: URI. */
+  logo?: string;
+  formats?: FormatId[];
+}
+
+/** Move, scale, turn, fade or hide one data-layer-id part. Values in canvas px. */
+export interface LayerAdjust {
+  x?: number;
+  y?: number;
+  scale?: number;
+  rotate?: number;
+  opacity?: number;
+  hidden?: boolean;
+}
+
+/** An extra picture on top of the component (a logo, a sticker). */
+export interface ExtraImage {
+  src: string;
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
+  fit?: 'contain' | 'cover';
+  radius?: number;
+  shadow?: boolean;
+  rotate?: number;
+  opacity?: number;
+}
+
+export interface Slide {
+  component: string;
+  props?: Record<string, string>;
+  format?: FormatId;
+  background?: string;
+  backgroundTint?: string;
+  adjust?: Record<string, LayerAdjust>;
+  images?: ExtraImage[];
+  css?: string;
+}
+
+export interface ComponentParam {
+  key: string;
+  label: string;
+  type?: 'text' | 'image';
+  example?: string;
+  max?: number;
+}
+
+export interface ComponentManifest {
+  name: string;
+  description: string;
+  format: FormatId;
+  category: string;
+  tags: string[];
+  params: ComponentParam[];
+}
+
+export interface Component extends ComponentManifest {
+  id: string;
+  html: string;
+  dir: string;
+}
+
+export interface LayerInfo {
+  id: string;
+  name: string;
+  type: 'image' | 'text';
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  visible: boolean;
+  text?: string;
+}
+
+export interface RenderResult {
+  file: string;
+  width: number;
+  height: number;
+  format: FormatId;
+  bytes: number;
+  thumbnail?: string;
+}
+
+export interface Design {
+  slides: Slide[];
+  note?: string;
+  createdAt: string;
+  updatedAt?: string;
+  /** Set by the visual editor: the AI must keep these manual changes. */
+  manualEditAt?: string;
+}
+
+export interface Campaign {
+  slug: string;
+  title: string;
+  playbook: string | null;
+  references: string[];
+  archived: boolean;
+  renders: number;
+  createdAt: string;
+  updatedAt?: string;
+  designs: Record<string, Design>;
+}
+
+export interface Playbook {
+  id: string;
+  title: string;
+  description: string;
+  component: string | null;
+  format: FormatId | null;
+  inputs: { key: string; label: string }[];
+  instructions: string;
+}
+
+export interface Config {
+  onboardingCompleted: boolean;
+  activeSkin: string | null;
+  renders: number;
+  supportShownAt: string | null;
+}
+
+/** One entry of the gallery index (index.json on GitHub Pages). */
+export interface GalleryEntry {
+  id: string;
+  name: string;
+  description: string;
+  format: FormatId;
+  category: string;
+  tags: string[];
+  author: string;
+  thumbnail: string;
+  manifestUrl: string;
+  templateUrl: string;
+}

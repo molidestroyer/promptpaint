@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="pp-token" content="__TOKEN__">
+<title>promptpaint</title>
+<style>
+  :root { --bg: #0e1016; --panel: #161a23; --line: #262c3a; --text: #e8eaf0; --muted: #8b93a7; --accent: #ff5722; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: grid; grid-template-columns: 260px 1fr 260px; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }
+  aside, .layers { background: var(--panel); border-right: 1px solid var(--line); overflow: auto; padding: 14px; }
+  .layers { border-right: 0; border-left: 1px solid var(--line); }
+  h1 { font-size: 18px; margin: 0 0 14px; } h1 span { color: var(--accent); }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 18px 0 8px; }
+  button { background: #222838; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; cursor: pointer; font: inherit; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .item { display: block; width: 100%; text-align: left; margin-bottom: 4px; }
+  .item.active { border-color: var(--accent); }
+  .item small { display: block; color: var(--muted); }
+  main { display: flex; flex-direction: column; min-width: 0; }
+  .bar { display: flex; gap: 8px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .bar .spacer { flex: 1; }
+  .stage { flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 20px; }
+  .canvas { position: relative; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+  .canvas iframe { border: 0; transform-origin: 0 0; position: absolute; left: 0; top: 0; pointer-events: none; background: #000; }
+  .box { position: absolute; border: 1px dashed rgba(255,255,255,.35); cursor: move; }
+  .box:hover, .box.sel { border: 2px solid var(--accent); background: rgba(255,87,34,.08); }
+  .box .tag { position: absolute; top: -20px; left: -2px; background: var(--accent); color: #fff; font-size: 11px; padding: 1px 6px; border-radius: 4px; display: none; white-space: nowrap; }
+  .box:hover .tag, .box.sel .tag { display: block; }
+  .layer { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+  .layer button:first-child { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .layer.sel button:first-child { border-color: var(--accent); }
+  .muted { color: var(--muted); }
+  .empty { color: var(--muted); padding: 40px; text-align: center; max-width: 460px; }
+  .support { position: fixed; right: 18px; bottom: 18px; width: 300px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: none; gap: 12px; align-items: center; box-shadow: 0 12px 40px rgba(0,0,0,.5); }
+  .support.show { display: flex; }
+  .support img { width: 84px; }
+  .support a { color: var(--accent); font-weight: 600; }
+  .help { font-size: 12px; color: var(--muted); margin-top: 14px; }
+</style>
+</head>
+<body>
+  <aside>
+    <h1>prompt<span>paint</span></h1>
+    <div id="skin" class="muted"></div>
+    <h2 data-i18n="campaigns">Campaigns</h2>
+    <div id="campaigns"></div>
+    <h2 data-i18n="archived">Archived</h2>
+    <div id="archived"></div>
+  </aside>
+  <main>
+    <div class="bar">
+      <div id="designs"></div>
+      <div id="slides"></div>
+      <span class="spacer"></span>
+      <button id="reset" data-i18n="reset">Reset slide</button>
+      <button id="render" class="primary" data-i18n="render">Make PNG</button>
+      <a id="download" hidden><button data-i18n="download">Download</button></a>
+    </div>
+    <div class="stage" id="stage"><div class="empty" id="empty" data-i18n="empty">Ask the AI for a design. It shows here.</div></div>
+  </main>
+  <div class="layers">
+    <h2 data-i18n="layers">Layers</h2>
+    <div id="layers"></div>
+    <p class="help" data-i18n="help">Drag a box to move it. Mouse wheel on a box to scale it. Arrow keys move the selected layer (Shift = 10 px). The AI sees your changes.</p>
+  </div>
+  <div class="support" id="support">
+    <img src="/support.webp" alt="">
+    <div>
+      <div data-i18n="supportText">promptpaint is free. Your coffee keeps it alive.</div>
+      <p><a id="supportLink" target="_blank" rel="noopener">☕ Buy me a coffee</a></p>
+      <button id="supportClose" data-i18n="close">Close</button>
+    </div>
+  </div>
+  <script type="module" src="/editor.js"></script>
+</body>
+</html>

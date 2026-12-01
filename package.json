@@ -1,20 +1,46 @@
 {
   "name": "promptpaint",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Make social media images by chatting with Claude or any MCP client. HTML components rendered to PNG on your own computer.",
   "type": "module",
   "license": "MIT",
   "author": "Miguel Molina",
-  "repository": { "type": "git", "url": "git+https://github.com/molidestroyer/promptpaint.git" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molidestroyer/promptpaint.git"
+  },
   "funding": "https://buymeacoffee.com/molidestroyer",
-  "engines": { "node": ">=20" },
-  "bin": { "promptpaint": "bin/promptpaint.js" },
-  "files": ["bin", "src", "components", "skins", "assets"],
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "promptpaint": "bin/promptpaint.js"
+  },
+  "files": [
+    "bin",
+    "dist/src",
+    "src/web/editor.html",
+    "components",
+    "skins",
+    "assets",
+    "AGENTS.md"
+  ],
   "scripts": {
-    "test": "node --test",
-    "scan": "node scripts/scan-secrets.js"
+    "build": "tsc -p .",
+    "prepare": "tsc -p .",
+    "typecheck": "tsc -p . --noEmit",
+    "test": "tsc -p . && node --test \"dist/test/*.test.js\"",
+    "scan": "tsc -p . && node dist/scripts/scan-secrets.js",
+    "pack:mcpb": "tsc -p . && node dist/scripts/pack-mcpb.js"
   },
   "dependencies": {
-    "puppeteer-core": "^25.3.0"
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "puppeteer-core": "^25.3.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@anthropic-ai/mcpb": "^2.1.2",
+    "@types/node": "^24.19.4",
+    "typescript": "^5.9.3"
   }
 }

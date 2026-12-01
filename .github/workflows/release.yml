@@ -1,0 +1,37 @@
+name: Release
+# Push a tag like v0.2.0 (the same version as package.json and manifest.json).
+# The workflow tests, builds promptpaint-<version>.mcpb and attaches it to a GitHub release.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Tag and versions are the same
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          test "$v" = "$(node -p "require('./package.json').version")"
+          test "$v" = "$(node -p "require('./manifest.json').version")"
+      - run: npm run scan
+      - run: npm test
+        env:
+          PROMPTPAINT_NO_SANDBOX: '1'
+      - run: npm run pack:mcpb
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/*.mcpb \
+            --title "promptpaint $GITHUB_REF_NAME" \
+            --notes "Double-click **promptpaint-${GITHUB_REF_NAME#v}.mcpb** to install it in Claude Desktop. Then start a new chat and say: *make me a post*."
