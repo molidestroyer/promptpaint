@@ -21,6 +21,9 @@ You need [Claude Desktop](https://claude.ai/download) and Google Chrome or Micro
 
 Claude asks you some questions about your brand the first time. Your work is saved in the `promptpaint` folder in your user folder.
 
+If the double-click does nothing, open Claude Desktop, go to **Settings → Extensions**, and drag the `.mcpb` file into that window.
+If that also does not work, use the terminal install below and then run `node bin/promptpaint.js install-claude`.
+
 ## Install: people who use a terminal
 
 You need [Node.js](https://nodejs.org) 20 or newer, and Google Chrome or Microsoft Edge.
@@ -35,6 +38,7 @@ npm test
 Connect it to your AI as an MCP server with the command `node <folder>/bin/promptpaint.js mcp`:
 
 ```bash
+node bin/promptpaint.js install-claude     # Claude Desktop: adds it to claude_desktop_config.json (with a backup). Then restart Claude Desktop.
 claude mcp add promptpaint -- node /full/path/to/promptpaint/bin/promptpaint.js mcp     # Claude Code
 ```
 

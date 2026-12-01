@@ -11,7 +11,7 @@ npm run typecheck
 npm test                    # tsc + node --test dist/test/*.test.js: engine, MCP via in-memory client, editor server, gallery (~15 s, real renders)
 npm run scan                # secrets and personal data in the files that git tracks; must give 0 findings
 npm run pack:mcpb           # release/promptpaint-<version>.mcpb (Claude Desktop installer)
-node bin/promptpaint.js mcp | editor | list | samples <dir> | render <slide.json> <out.png> | validate <dirs> | index <dir> <rawBase> <out>
+node bin/promptpaint.js install-claude | uninstall-claude | mcp | editor | list | samples <dir> | render <slide.json> <out.png> | validate <dirs> | index <dir> <rawBase> <out>
 ```
 
 Release: same version in `package.json` and `manifest.json`, then push tag `v<version>`. `.github/workflows/release.yml` tests, packs and publishes the `.mcpb`.
@@ -26,6 +26,7 @@ Release: same version in `package.json` and `manifest.json`, then push tag `v<ve
 - `src/gallery.ts`: search the gallery index, install, `templateFromSlide`, `shareComponent` (gh fork + branch + PR).
 - `src/paths.ts`: package root found from the file (works from `src/` and `dist/`).
 - `scripts/`: `scan-secrets.ts`, `pack-mcpb.ts`. `manifest.json` = MCPB manifest.
+- `src/install.ts`: `install-claude` writes `mcpServers.promptpaint` into `claude_desktop_config.json` (backup first, other keys kept, absolute `process.execPath`). Plan B when the `.mcpb` double-click does nothing: Windows has no file association for `.mcpb`.
 
 ## Rules
 

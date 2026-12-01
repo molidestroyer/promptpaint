@@ -181,3 +181,25 @@ test('CLI: validate and index build the gallery files', async () => {
   const index = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8')) as { components: GalleryEntry[] };
   assert.equal(index.components[0]?.templateUrl, 'https://raw.githubusercontent.com/o/r/abc/components/cover-copy/template.html');
 });
+
+test('install-claude keeps other settings, makes a backup and can be undone', async () => {
+  const { installClaude, uninstallClaude } = await import('../src/install.js');
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'promptpaint-claude-')), 'claude_desktop_config.json');
+  process.env.PROMPTPAINT_CLAUDE_CONFIG = file;
+  try {
+    fs.writeFileSync(file, '﻿{"preferences":{"x":1},"mcpServers":{"other":{"command":"a"}}}');
+    const r = installClaude();
+    assert.ok(r.backup && fs.existsSync(r.backup));
+    const cfg = JSON.parse(fs.readFileSync(file, 'utf8')) as { preferences: unknown; mcpServers: Record<string, { command: string; args: string[] }> };
+    assert.deepEqual(cfg.preferences, { x: 1 });
+    assert.equal(cfg.mcpServers.other?.command, 'a');
+    assert.equal(cfg.mcpServers.promptpaint?.command, process.execPath);
+    assert.equal(cfg.mcpServers.promptpaint?.args[1], 'mcp');
+    assert.equal(uninstallClaude().removed, true);
+    assert.equal('promptpaint' in (JSON.parse(fs.readFileSync(file, 'utf8')) as { mcpServers: object }).mcpServers, false);
+    fs.writeFileSync(file, '{ not json');
+    assert.throws(() => installClaude(), /not valid JSON/);
+  } finally {
+    delete process.env.PROMPTPAINT_CLAUDE_CONFIG;
+  }
+});

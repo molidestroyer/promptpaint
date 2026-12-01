@@ -12,6 +12,8 @@ import { closeBrowser, exampleProps, listComponents, loadSkin, renderSlide, vali
 import type { ComponentManifest, GalleryEntry, Slide } from './types.js';
 
 const USAGE = `Usage:
+  promptpaint install-claude      (add promptpaint to Claude Desktop)
+  promptpaint uninstall-claude
   promptpaint mcp
   promptpaint editor
   promptpaint list
@@ -41,6 +43,18 @@ export async function cli(argv: string[]): Promise<number> {
       console.log(`promptpaint editor: ${e.url}  (Ctrl+C to stop)`);
       openInBrowser(e.url);
       return -1;
+    }
+    case 'install-claude': {
+      const { installClaude } = await import('./install.js');
+      const r = installClaude();
+      console.log(`promptpaint added to ${r.file}${r.backup ? `\nBackup: ${r.backup}` : ''}\nClose Claude Desktop completely (also from the tray icon) and open it again.`);
+      return 0;
+    }
+    case 'uninstall-claude': {
+      const { uninstallClaude } = await import('./install.js');
+      const r = uninstallClaude();
+      console.log(r.removed ? `promptpaint removed from ${r.file}` : `promptpaint was not in ${r.file}`);
+      return 0;
     }
     case 'list':
       for (const c of listComponents()) {
