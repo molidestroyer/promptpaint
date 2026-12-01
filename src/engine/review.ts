@@ -42,9 +42,12 @@ export async function reviewPage(page: Page, format: FormatId, width: number, he
       if (!el.hasAttribute('data-layer-bleed') && (r.left < -4 || r.top < -4 || r.right > W + 4 || r.bottom > H + 4)) {
         issues.push({ layer: id, kind: 'outside', message: `"${id}" goes out of the image (${Math.round(r.left)},${Math.round(r.top)} → ${Math.round(r.right)},${Math.round(r.bottom)})` });
       }
-      if (!l.hasText) continue;
-      // Text cut by its own box (overflow hidden) or by a fixed size.
-      for (const t of [el, ...el.querySelectorAll<HTMLElement>('*')]) {
+      // data-layer-decor = decoration (a repeated word on a ribbon, a big quote mark): no text checks.
+      if (!l.hasText || el.hasAttribute('data-layer-decor')) continue;
+      // Text cut by its own box (overflow hidden). Only elements that hold text themselves:
+      // a card that clips its decoration is fine.
+      const holders = [el, ...el.querySelectorAll<HTMLElement>('*')].filter((t) => [...t.childNodes].some((c) => c.nodeType === 3 && (c.textContent ?? '').trim()));
+      for (const t of holders) {
         const ov = getComputedStyle(t).overflow;
         if (ov !== 'visible' && (t.scrollWidth > t.clientWidth + 2 || t.scrollHeight > t.clientHeight + 2)) {
           issues.push({ layer: id, kind: 'cut', message: `text of "${id}" does not fit in its box: shorter text or smaller size` });
@@ -70,7 +73,7 @@ export async function reviewPage(page: Page, format: FormatId, width: number, he
     }
 
     // Overlaps between text parts (not parent and child).
-    const texts = layers.filter((l) => l.hasText);
+    const texts = layers.filter((l) => l.hasText && !l.el.hasAttribute('data-layer-decor'));
     for (let i = 0; i < texts.length; i++) {
       for (let j = i + 1; j < texts.length; j++) {
         const a = texts[i], b = texts[j];

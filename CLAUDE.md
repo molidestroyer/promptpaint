@@ -26,6 +26,9 @@ Release: same version in `package.json` and `manifest.json`, then push tag `v<ve
 - `src/gallery.ts`: search the gallery index, install, `templateFromSlide`, `shareComponent` (gh fork + branch + PR).
 - `src/paths.ts`: package root found from the file (works from `src/` and `dist/`).
 - `scripts/`: `scan-secrets.ts`, `pack-mcpb.ts`. `manifest.json` = MCPB manifest.
+- `docs/`: landing page (EN/ES), published by `.github/workflows/pages.yml` to https://molidestroyer.github.io/promptpaint/. Images in `docs/img/`.
+- `src/engine/theme.ts`: skin → full `--pp-*` variable set with WCAG contrast guarantees (text, muted, on-accent, accent-text, soft tint, surface, shadows, light/dark). Components use only these variables, never fallbacks or `!important` patches.
+- `src/engine/review.ts` + `png.ts`: automatic design review after each render (cut text, outside canvas, 9:16 app-UI zones top 180 / bottom 250 px, overlaps, tiny text, empty bands, contrast on the real pixels with all text hidden). `data-layer-bleed` = part leaves the edge on purpose; `data-layer-decor` = decorative text, no text checks.
 - `src/install.ts`: `install-claude` writes `mcpServers.promptpaint` into every `claude_desktop_config.json` that exists (backup first, other keys kept, absolute `process.execPath`). Windows: the new Microsoft Store app reads `%LOCALAPPDATA%Claude-Dataaude_<id>`, NOT `%APPDATA%Claude`; older Store builds read `PackagesClaude_<id>ocalcacheroamingclaude`. run it with claude desktop closed (a running app can write the file again). plan b when the `.mcpb` double-click does nothing (no `.mcpb` file association on windows).
 
 ## Rules

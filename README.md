@@ -3,9 +3,12 @@
 Make images for social media by chatting with an AI.
 You tell Claude what you want. promptpaint makes the image on your own computer, in the colors, fonts and logo of your brand.
 
+**Website:** https://molidestroyer.github.io/promptpaint/
+
 - **Offers, covers and carousels** in 4 formats: story (9:16), post (4:5), square (1:1) and cover (16:9).
 - **Your brand first.** The first chat asks you about your business and makes your brand file. After that, every image uses it.
-- **A visual editor.** Move and scale the parts of an image with the mouse. The AI sees your changes.
+- **Automatic design review.** After each image, promptpaint measures cut text, contrast on the real pixels, overlaps and empty areas. The AI fixes them before you see the image.
+- **A visual editor.** Every result in the chat has a link to it. Move and scale the parts of an image with the mouse. The AI sees your changes.
 - **Memory.** Say "always put the logo at the top left" once. promptpaint remembers it in the next chats.
 - **Recurring campaigns.** Save the posts that you make every week as a *playbook* and start them with one click.
 - **Community gallery.** Find designs made by other people, and share yours with one pull request.
