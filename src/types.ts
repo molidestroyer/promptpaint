@@ -90,6 +90,7 @@ export interface RenderResult {
   format: FormatId;
   bytes: number;
   thumbnail?: string;
+  review?: { layer: string; kind: string; message: string }[];
 }
 
 export interface Design {

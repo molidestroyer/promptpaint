@@ -3,15 +3,65 @@
   "description": "First slide of a social carousel: kicker, big title with an accent word, subtitle, a photo that peeks in from the right, swipe pill, brand and slide count.",
   "format": "4:5",
   "category": "carousel",
-  "tags": ["instagram", "carousel", "hook", "title"],
+  "tags": [
+    "instagram",
+    "carousel",
+    "hook",
+    "title"
+  ],
   "params": [
-    { "key": "kicker", "label": "Kicker pill", "example": "BACK TO SCHOOL", "max": 22 },
-    { "key": "title", "label": "Title (*word* = accent color, | = new line)", "example": "Big price drop|on *backpacks*", "max": 48 },
-    { "key": "sub", "label": "Subtitle", "example": "The 5 best deals this week", "max": 60 },
-    { "key": "image", "label": "Photo that peeks in from the right", "type": "image", "example": "" },
-    { "key": "swipe", "label": "Swipe pill text", "example": "Swipe", "max": 16 },
-    { "key": "total", "label": "Number of slides in the carousel", "example": "5", "max": 2 },
-    { "key": "brand", "label": "Brand text (default: the skin)", "example": "@yourbrand", "max": 28 },
-    { "key": "brandLogo", "label": "Round brand logo (default: the skin)", "type": "image", "example": "" }
+    {
+      "key": "kicker",
+      "label": "Kicker pill",
+      "example": "BACK TO SCHOOL",
+      "max": 22
+    },
+    {
+      "key": "title",
+      "label": "Title (*word* = accent color, | = new line)",
+      "example": "Big price drop|on *backpacks*",
+      "max": 48
+    },
+    {
+      "key": "sub",
+      "label": "Subtitle",
+      "example": "The 5 best deals this week",
+      "max": 60
+    },
+    {
+      "key": "image",
+      "label": "Photo that peeks in from the right (NOT the logo)",
+      "type": "image",
+      "example": ""
+    },
+    {
+      "key": "photoFit",
+      "label": "contain = show the full product (cut-out products); empty = photo fills the box",
+      "example": ""
+    },
+    {
+      "key": "swipe",
+      "label": "Swipe pill text",
+      "example": "Swipe",
+      "max": 16
+    },
+    {
+      "key": "total",
+      "label": "Number of slides in the carousel",
+      "example": "5",
+      "max": 2
+    },
+    {
+      "key": "brand",
+      "label": "Brand text (default: the skin)",
+      "example": "@yourbrand",
+      "max": 28
+    },
+    {
+      "key": "brandLogo",
+      "label": "Round brand logo (default: the skin)",
+      "type": "image",
+      "example": ""
+    }
   ]
 }

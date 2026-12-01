@@ -35,6 +35,7 @@ export async function renderDesign(campaign: string, design: string, { thumbnail
     const r = await renderSlide(slide, {
       skin, componentDirs: componentDirs(), outFile: renderFile(campaign, design, n),
       thumbnail: thumbnails ? { file: thumbFile(campaign, design, n) } : undefined,
+      review: true,
     });
     out.push({ ...r, slide: n });
   }

@@ -7,6 +7,7 @@ import path from 'node:path';
 import type { Page } from 'puppeteer-core';
 import { withPage } from './browser.js';
 import { composeSlide, type ComposeOptions, type ComposedSlide } from './compose.js';
+import { reviewPage } from './review.js';
 import type { FormatId, LayerInfo, RenderResult, Slide } from '../types.js';
 
 const ALLOWED = /^(data:|https:)/i;
@@ -30,6 +31,8 @@ export interface RenderOptions extends ComposeOptions {
   outFile: string;
   /** Small JPEG so that the AI can LOOK at its result for a few tokens. */
   thumbnail?: { file: string; width?: number } | undefined;
+  /** Run the automatic design review (review.ts) on the page. */
+  review?: boolean | undefined;
 }
 
 export async function renderSlide(slide: Slide, opts: RenderOptions): Promise<RenderResult> {
@@ -43,6 +46,7 @@ export async function renderSlide(slide: Slide, opts: RenderOptions): Promise<Re
       file: opts.outFile, width: doc.width, height: doc.height, format: doc.format,
       bytes: fs.statSync(opts.outFile).size,
     };
+    if (opts.review) out.review = await reviewPage(page, doc.format, doc.width, doc.height);
     if (opts.thumbnail?.file) {
       const tw = opts.thumbnail.width ?? 384;
       await page.setViewport({ width: doc.width, height: doc.height, deviceScaleFactor: tw / doc.width });

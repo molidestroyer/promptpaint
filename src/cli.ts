@@ -39,7 +39,7 @@ export async function cli(argv: string[]): Promise<number> {
     }
     case 'editor': {
       const { startEditor, openInBrowser } = await import('./web/server.js');
-      const e = await startEditor();
+      const e = await startEditor({ keepAlive: true });
       console.log(`promptpaint editor: ${e.url}  (Ctrl+C to stop)`);
       openInBrowser(e.url);
       return -1;

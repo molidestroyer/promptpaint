@@ -52,7 +52,8 @@ test('composeSlide: size, skin colors, adjust and images, and no CSS break-out',
   assert.equal(doc.height, 1920);
   assert.match(doc.html, /\[data-layer-id="name"\] \{ translate: 10px -20px !important; scale: 1.2/);
   assert.doesNotMatch(doc.html, /bad"/);
-  assert.match(doc.html, /--pp-accent: #00ff00bodyx:y;/, 'skin values cannot close the CSS rule');
+  assert.doesNotMatch(doc.html, /\}body\{/, 'skin values cannot close the CSS rule');
+  assert.match(doc.html, /--pp-accent: #ff5722;/, 'a bad color falls back to the default');
   assert.match(doc.html, /data-layer-id="image-1"/);
   assert.equal((doc.html.match(/<script/g) ?? []).length, 0);
 });
@@ -102,4 +103,27 @@ test('the page cannot load local files or local servers', { skip: !hasBrowser &&
     css: 'body { background: url("file:///C:/Windows/win.ini") }',
   }, { outFile: path.join(dir, 'blocked.png') });
   assert.ok(r.bytes > 0, 'render still works, the blocked requests are only skipped');
+});
+
+test('theme: text and accent stay readable on light and dark brands', async () => {
+  const { themeFromSkin, contrast, parseHex } = await import('../src/engine/index.js');
+  for (const background of ['#ffffff', '#0b0d18', '#f5e6c8', '#00a3e0']) {
+    const t = themeFromSkin({ name: 'x', colors: { background, accent: '#00a3e0', text: background } });
+    const v = (k: string) => parseHex(t.vars[k]) ?? [0, 0, 0];
+    assert.ok(contrast(v('--pp-text') as never, v('--pp-bg') as never) >= 4.5, `text on ${background}`);
+    assert.ok(contrast(v('--pp-accent-text') as never, v('--pp-accent-soft') as never) >= 4.5, `accent text on soft, ${background}`);
+    assert.ok(contrast(v('--pp-on-accent') as never, v('--pp-accent') as never) >= 2.5, `text on accent, ${background}`);
+  }
+});
+
+test('review finds cut text, overlaps and low contrast', { skip: !hasBrowser && 'no Chrome or Edge' }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'promptpaint-test-'));
+  const css = '[data-layer-id="title"] { color: #f4f4f4 !important; } [data-layer-id="subtitle"] { translate: 0 -160px !important; }';
+  const r = await renderSlide({ component: 'cover-16x9', props: { title: 'A very long title', sub: 'Overlapping line' }, css },
+    { skin: { name: 's', colors: { background: '#ffffff' } }, outFile: path.join(dir, 'bad.png'), review: true });
+  const kinds = new Set((r.review ?? []).map((i) => i.kind));
+  assert.ok(kinds.has('contrast'), JSON.stringify(r.review));
+  assert.ok(kinds.has('overlap'), JSON.stringify(r.review));
+  const ok = await renderSlide({ component: 'cover-16x9', props: { kicker: 'NEW', title: 'Only *1 in 10*|gets this right', sub: '10 questions, how many can you answer?' } }, { outFile: path.join(dir, 'ok.png'), review: true });
+  assert.deepEqual(ok.review, []);
 });

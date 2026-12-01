@@ -3,58 +3,41 @@
 <head>
 <meta charset="utf-8">
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@600;800;900&display=swap');
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body {
-    width: 1080px; height: 1350px; overflow: hidden; color: var(--pp-text, #fff);
-    font-family: var(--pp-font-body, 'Outfit', system-ui, sans-serif);
-    --accent: var(--pp-accent, #a855f7);
+  html, body { width: 1080px; height: 1350px; overflow: hidden; }
+  body {
+    font-family: var(--pp-font-body); color: var(--pp-text);
     background:
-      radial-gradient(80% 45% at 80% 12%, color-mix(in srgb, var(--accent) 30%, transparent) 0%, transparent 62%),
-      linear-gradient(175deg, var(--pp-bg, #0b0a1c) 0%, #14112e 58%, #07061a 100%);
+      radial-gradient(80% 45% at 85% 10%, var(--pp-accent-soft) 0%, transparent 62%),
+      linear-gradient(175deg, var(--pp-bg) 0%, var(--pp-bg-2) 100%);
+    padding: 72px 84px 72px; display: flex; flex-direction: column; gap: 36px;
   }
-  .head { position: absolute; top: 64px; left: 84px; right: 84px; display: flex; align-items: center; gap: 20px; }
+  .head { display: flex; align-items: center; gap: 20px; }
   .num {
-    width: 84px; height: 84px; border-radius: 24px; flex: none; background: var(--accent);
-    display: flex; align-items: center; justify-content: center; font-size: 46px; font-weight: 900;
-    box-shadow: 0 14px 38px color-mix(in srgb, var(--accent) 50%, transparent);
+    width: 88px; height: 88px; border-radius: 26px; flex: none; background: var(--pp-accent); color: var(--pp-on-accent);
+    display: flex; align-items: center; justify-content: center; font-family: var(--pp-font-heading); font-size: 48px; font-weight: 900;
   }
-  .tag {
-    background: color-mix(in srgb, var(--accent) 22%, transparent); border: 2px solid var(--accent);
-    border-radius: 999px; padding: 10px 24px; font-size: 26px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase;
-  }
-  .count { margin-left: auto; font-size: 32px; font-weight: 800; color: rgba(255,255,255,.55); letter-spacing: 2px; }
-  .title {
-    position: absolute; top: 176px; left: 84px; right: 84px;
-    font-family: var(--pp-font-heading, 'Outfit', system-ui, sans-serif);
-    font-size: 78px; font-weight: 900; line-height: 1.04; letter-spacing: -2px;
-  }
-  .title em { font-style: normal; color: var(--accent); }
-  .shot {
-    position: absolute; top: 400px; left: 84px; width: 912px; height: 470px;
-    background: #fff; border-radius: 40px; padding: 28px;
-    display: flex; align-items: center; justify-content: center;
-    box-shadow: 0 28px 70px rgba(0,0,0,.6), 0 0 0 5px color-mix(in srgb, var(--accent) 60%, transparent);
-  }
-  .shot img { max-width: 100%; max-height: 100%; object-fit: contain; }
-  .content { position: absolute; top: 920px; left: 84px; right: 84px; display: flex; flex-direction: column; gap: 26px; }
-  /* No photo: the text moves up into the free space. */
+  .tag { background: var(--pp-accent-soft); color: var(--pp-accent-text); border-radius: 999px; padding: 10px 24px; font-size: 26px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; }
+  .count { margin-left: auto; font-size: 30px; font-weight: 700; color: var(--pp-muted); letter-spacing: 2px; }
+  .title { font-family: var(--pp-font-heading); font-size: 80px; font-weight: 900; line-height: 1.03; letter-spacing: -2px; }
+  .title em { font-style: normal; color: var(--pp-accent-text); }
+  .shot { flex: 1 1 0; min-height: 360px; border-radius: 40px; overflow: hidden; background: var(--pp-surface); box-shadow: var(--pp-shadow); }
+  .shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .shot.fit-contain img { object-fit: contain; padding: 28px; }
   body:has(.shot img[src=""]) .shot { display: none; }
-  body:has(.shot img[src=""]) .content { top: 420px; }
-  body:has(.shot img[src=""]) .text { font-size: 52px; }
-  .text { font-size: 40px; font-weight: 700; line-height: 1.3; color: rgba(255,255,255,.92); }
+  .content { display: flex; flex-direction: column; gap: 24px; }
+  body:has(.shot img[src=""]) .content { flex: 1; justify-content: center; gap: 36px; }
+  .text { font-size: 40px; font-weight: 500; line-height: 1.32; }
+  body:has(.shot img[src=""]) .text { font-size: 62px; font-weight: 600; }
+  body:has(.shot img[src=""]) .title { font-size: 104px; }
+  body:has(.shot img[src=""]) .pill { font-size: 72px; }
+  .text em { font-style: normal; color: var(--pp-accent-text); font-weight: 800; }
   .chips { display: flex; flex-wrap: wrap; gap: 12px; }
-  .chip {
-    background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.25);
-    border-radius: 999px; padding: 10px 24px; font-size: 28px; font-weight: 800;
-  }
-  .pills { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
-  .pill {
-    background: #fff; color: #0b0a1c; border-radius: 999px; padding: 16px 46px;
-    font-size: 50px; font-weight: 900; box-shadow: 0 18px 45px rgba(0,0,0,.55);
-  }
-  .note { font-size: 32px; font-weight: 800; color: rgba(255,255,255,.7); text-decoration: line-through; }
-  .brand { position: absolute; left: 84px; bottom: 60px; display: flex; align-items: center; gap: 14px; font-size: 30px; font-weight: 800; color: rgba(255,255,255,.7); }
+  .chip { background: var(--pp-surface); color: var(--pp-on-surface); border: 2px solid var(--pp-line); border-radius: 999px; padding: 10px 24px; font-size: 28px; font-weight: 700; }
+  .pills { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
+  .pill { background: var(--pp-primary); color: var(--pp-on-primary); border-radius: 999px; padding: 16px 46px; font-family: var(--pp-font-heading); font-size: 54px; font-weight: 900; }
+  .note { font-size: 34px; font-weight: 700; color: var(--pp-muted); text-decoration: line-through; }
+  .brand { display: flex; align-items: center; gap: 14px; font-size: 28px; font-weight: 700; color: var(--pp-muted); }
   .brand img { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
   .num:empty, .tag:empty, .title:empty, .text:empty, .chips:empty, .pill:empty, .note:empty { display: none; }
   .count:has(span:empty) { display: none; }
@@ -69,7 +52,7 @@
     <div class="count" data-layer-id="count" data-layer-name="Slide count">{{index}} / <span>{{total}}</span></div>
   </div>
   <div class="title" data-layer-id="title" data-layer-name="Title">{{title|rich}}</div>
-  <div class="shot" data-layer-id="photo" data-layer-name="Photo"><img src="{{image}}" alt=""></div>
+  <div class="shot fit-{{photoFit}}" data-layer-id="photo" data-layer-name="Photo"><img src="{{image}}" alt=""></div>
   <div class="content">
     <div class="text" data-layer-id="text" data-layer-name="Text">{{text|rich}}</div>
     <div class="chips" data-layer-id="chips" data-layer-name="Chips">{{chips|list:chip}}</div>

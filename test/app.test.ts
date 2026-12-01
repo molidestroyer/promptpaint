@@ -158,7 +158,7 @@ test('gallery: search is deterministic, templateFromSlide keeps manual moves', (
   const html = templateFromSlide({ component: 'cover-16x9', adjust: { title: { x: 10, scale: 1.2 } } });
   assert.match(html, /\[data-layer-id="title"\] \{ translate: 10px 0px; scale: 1.2; \}/);
   const manifest = { name: 'Cover moved', description: 'The cover with the title moved right', format: '16:9', category: 'cover', tags: ['youtube'],
-    params: [{ key: 'kicker', label: 'k' }, { key: 'title', label: 't' }, { key: 'sub', label: 's' }, { key: 'image', label: 'i', type: 'image' }, { key: 'stamp', label: 's' }] };
+    params: [{ key: 'kicker', label: 'k' }, { key: 'title', label: 't' }, { key: 'sub', label: 's' }, { key: 'image', label: 'i', type: 'image' }, { key: 'photoFit', label: 'f' }, { key: 'stamp', label: 's' }] };
   assert.deepEqual(validateComponent(manifest, html, { id: 'cover-moved' }), []);
 });
 

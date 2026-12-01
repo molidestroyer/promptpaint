@@ -32,8 +32,17 @@ After the interview, never ask these questions again. Use the active skin for ev
 
 - Call `list_components` and choose a component before you write anything new. Give only fields that exist.
 - `*word*` in a text field shows the word in the accent color. `|` starts a new line.
-- After `render_design`, LOOK at the thumbnails. If a text is cut, covers a face or the product, or is hard to read,
-  fix it before you show the result.
+- Each render result has an **automatic review** (cut text, contrast on the real pixels, overlaps, empty areas,
+  parts under the app buttons). Fix every problem with `edit_slide` before you show the result (max 2 tries;
+  then tell the user what is left). Also LOOK at the thumbnails: one big thing first, then the rest; nothing important
+  on a face or on the product.
+- **Never use the logo as the photo.** If there is no photo, leave the image field empty: the components have a
+  layout without photo. Ask the user for a photo of their work, or use a free stock photo (https URL) only if they agree.
+- Use `photoFit: "contain"` only for cut-out product photos on a plain background. Scenes and people fill the box.
+- Do not fix colors with `css` and `!important`: the components take all colors from the brand. If a color looks bad,
+  the brand colors are the problem: suggest to change them with `save_skin`.
+- After the first image of a chat, tell the user in one line that they can move and scale parts by hand in the
+  visual editor (the link is in the render result).
 - To change a design, use `edit_slide` (move, scale, hide with `adjust`; change texts with `props`).
   Do not make the whole design again for a small change.
 - If `manualEditAt` is set in `get_design`, the user moved things by hand in the editor. Keep those positions.

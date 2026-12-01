@@ -130,7 +130,8 @@ function listen(server: http.Server, port: number): Promise<number> {
 }
 
 /** Start the editor once per process. A second call gives the same URL. */
-export async function startEditor(): Promise<EditorServer> {
+/** keepAlive=false (MCP server, tests): the editor does not keep the process running by itself. */
+export async function startEditor({ keepAlive = false }: { keepAlive?: boolean } = {}): Promise<EditorServer> {
   if (running) return running;
   const token = crypto.randomBytes(18).toString('base64url');
   let port = PREFERRED_PORT;
@@ -142,6 +143,7 @@ export async function startEditor(): Promise<EditorServer> {
     port = await listen(server, 0);   // 4747 is in use: any free port
   }
   server.on('request', handler(token, port));
+  if (!keepAlive) server.unref();
   running = {
     url: `http://127.0.0.1:${port}/`,
     port,

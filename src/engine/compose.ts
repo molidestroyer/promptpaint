@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fillTemplate, getComponent, BUILTIN_DIR } from './components.js';
+import { themeCss } from './theme.js';
 import type { Component, ExtraImage, FormatId, LayerAdjust, Skin, Slide } from '../types.js';
 
 export const FORMATS: Record<FormatId, { w: number; h: number; label: string }> = {
@@ -53,19 +54,9 @@ const clamp01 = (v: unknown): number => Math.min(1, Math.max(0, num(v, 1)));
 const safeCss = (s: unknown): string => String(s ?? '').replace(/<\/?\s*style/gi, '').replace(/</g, '');
 const safeValue = (s: unknown): string => String(s ?? '').replace(/[;{}<>"]/g, '');
 
-export function skinCss(skin: Skin = { name: '' }): string {
-  const c = skin.colors ?? {};
-  const f = skin.fonts ?? {};
-  const vars: Record<string, string | undefined> = {
-    '--pp-primary': c.primary, '--pp-accent': c.accent, '--pp-bg': c.background, '--pp-text': c.text,
-    '--pp-font-heading': f.heading && `'${safeValue(f.heading)}', system-ui, sans-serif`,
-    '--pp-font-body': f.body && `'${safeValue(f.body)}', system-ui, sans-serif`,
-  };
-  const body = Object.entries(vars).filter(([, v]) => v).map(([k, v]) => `${k}: ${safeValue(v)};`).join(' ');
-  const fonts = [f.heading, f.body].filter((n): n is string => !!n).map((n) => `family=${encodeURIComponent(n)}:wght@400;700;900`);
-  const fontImport = fonts.length ? `@import url('https://fonts.googleapis.com/css2?${[...new Set(fonts)].join('&')}&display=swap');` : '';
-  return `${fontImport}\n:root { ${body} }`;
-}
+// The skin becomes the full --pp-* variable set (see theme.ts). Only parsed hex colors and
+// plain font names get in, so a skin value can never close the CSS rule.
+export const skinCss = (skin?: Skin): string => themeCss(skin);
 
 export function adjustCss(adjust: Record<string, LayerAdjust> | undefined): string {
   if (!adjust || typeof adjust !== 'object') return '';

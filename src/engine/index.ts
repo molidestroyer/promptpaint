@@ -7,6 +7,8 @@ export { FORMATS, formatSize, isFormat, composeSlide, LAYER_ID } from './compose
 export { listComponents, getComponent, fillTemplate, escapeHtml, BUILTIN_DIR } from './components.js';
 export { renderSlide, inspectLayers, type LayerReport } from './render.js';
 export { closeBrowser, findBrowser } from './browser.js';
+export { themeFromSkin, contrast, parseHex } from './theme.js';
+export type { ReviewIssue } from './review.js';
 export { validateComponent, validateComponentDir, CATEGORIES, COMPONENT_ID, findLeaks } from './validate.js';
 
 // A skin folder has skin.json (colors, fonts, logo) and BRAND.md (tone, rules).

@@ -41,12 +41,18 @@ function notes(campaign: string): string[] {
   return out;
 }
 
-/** Text + up to 4 thumbnails, so that the AI can check its own work. */
-function renderResult(campaign: string, design: string, renders: RenderedSlide[], extra: string[] = []): CallToolResult {
+/** Text + review warnings + editor link + up to 4 thumbnails, so that the AI can check its own work. */
+async function renderResult(campaign: string, design: string, renders: RenderedSlide[], extra: string[] = []): Promise<CallToolResult> {
+  const review = renders.flatMap((r) => (r.review ?? []).map((i) => `- slide ${r.slide}: ${i.message}`));
+  const editor = await startEditor().then((e) => editorLink(e, campaign)).catch(() => null);
   const lines = [
     `Design ${design} of campaign ${campaign}: ${renders.length} image(s).`,
     ...renders.map((r) => `- slide ${r.slide}: ${r.file} (${r.width}x${r.height}, ${Math.round(r.bytes / 1024)} KB)`),
-    'Look at the thumbnails below. Fix cut or hidden text with edit_slide before you show the result.',
+    review.length
+      ? `Automatic review found ${review.length} problem(s). Fix them with edit_slide before you show the result (max 2 tries):\n${review.join('\n')}`
+      : 'Automatic review: no problems found (cut text, contrast, overlaps, empty areas, app buttons).',
+    'Also LOOK at the thumbnails below: balance, photo crop, hierarchy (one big thing, then the rest).',
+    ...(editor ? [`Visual editor (tell the user once per chat that they can move and scale parts by hand here): ${editor}`] : []),
     ...extra,
     ...notes(campaign),
   ];
@@ -167,7 +173,7 @@ export function createServer(): McpServer {
   }, async ({ campaign, slides, design, note }) => {
     needOnboarding();
     const r = await saveAndRender(campaign, slides, { design, note });
-    return renderResult(campaign, r.design, r.renders);
+    return await renderResult(campaign, r.design, r.renders);
   });
 
   server.registerTool('edit_slide', {
@@ -182,7 +188,7 @@ export function createServer(): McpServer {
   }, async ({ campaign, design, slide, adjust, props, images, css, background }) => {
     needOnboarding();
     patchSlide(campaign, design, slide, { adjust, props, images, css, background }, 'ai');
-    return renderResult(campaign, design, await renderDesign(campaign, design));
+    return await renderResult(campaign, design, await renderDesign(campaign, design));
   });
 
   server.registerTool('inspect_layers', {
