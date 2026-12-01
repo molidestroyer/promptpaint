@@ -26,7 +26,7 @@ Release: same version in `package.json` and `manifest.json`, then push tag `v<ve
 - `src/gallery.ts`: search the gallery index, install, `templateFromSlide`, `shareComponent` (gh fork + branch + PR).
 - `src/paths.ts`: package root found from the file (works from `src/` and `dist/`).
 - `scripts/`: `scan-secrets.ts`, `pack-mcpb.ts`. `manifest.json` = MCPB manifest.
-- `src/install.ts`: `install-claude` writes `mcpServers.promptpaint` into `claude_desktop_config.json` (backup first, other keys kept, absolute `process.execPath`). Plan B when the `.mcpb` double-click does nothing: Windows has no file association for `.mcpb`.
+- `src/install.ts`: `install-claude` writes `mcpServers.promptpaint` into every `claude_desktop_config.json` that exists (backup first, other keys kept, absolute `process.execPath`). Windows: the new Microsoft Store app reads `%LOCALAPPDATA%Claude-Dataaude_<id>`, NOT `%APPDATA%Claude`; older Store builds read `PackagesClaude_<id>ocalcacheroamingclaude`. run it with claude desktop closed (a running app can write the file again). plan b when the `.mcpb` double-click does nothing (no `.mcpb` file association on windows).
 
 ## Rules
 

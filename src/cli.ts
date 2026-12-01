@@ -46,14 +46,13 @@ export async function cli(argv: string[]): Promise<number> {
     }
     case 'install-claude': {
       const { installClaude } = await import('./install.js');
-      const r = installClaude();
-      console.log(`promptpaint added to ${r.file}${r.backup ? `\nBackup: ${r.backup}` : ''}\nClose Claude Desktop completely (also from the tray icon) and open it again.`);
+      for (const r of installClaude()) console.log(`promptpaint added to ${r.file}${r.backup ? `  (backup: ${path.basename(r.backup)})` : ''}`);
+      console.log('Open Claude Desktop again. If it was open while you ran this, close it completely (also from the tray icon), run this again, and open it.');
       return 0;
     }
     case 'uninstall-claude': {
       const { uninstallClaude } = await import('./install.js');
-      const r = uninstallClaude();
-      console.log(r.removed ? `promptpaint removed from ${r.file}` : `promptpaint was not in ${r.file}`);
+      for (const r of uninstallClaude()) console.log(r.removed ? `promptpaint removed from ${r.file}` : `promptpaint was not in ${r.file}`);
       return 0;
     }
     case 'list':

@@ -188,14 +188,14 @@ test('install-claude keeps other settings, makes a backup and can be undone', as
   process.env.PROMPTPAINT_CLAUDE_CONFIG = file;
   try {
     fs.writeFileSync(file, '﻿{"preferences":{"x":1},"mcpServers":{"other":{"command":"a"}}}');
-    const r = installClaude();
-    assert.ok(r.backup && fs.existsSync(r.backup));
+    const [r] = installClaude();
+    assert.ok(r?.backup && fs.existsSync(r.backup));
     const cfg = JSON.parse(fs.readFileSync(file, 'utf8')) as { preferences: unknown; mcpServers: Record<string, { command: string; args: string[] }> };
     assert.deepEqual(cfg.preferences, { x: 1 });
     assert.equal(cfg.mcpServers.other?.command, 'a');
     assert.equal(cfg.mcpServers.promptpaint?.command, process.execPath);
     assert.equal(cfg.mcpServers.promptpaint?.args[1], 'mcp');
-    assert.equal(uninstallClaude().removed, true);
+    assert.equal(uninstallClaude()[0]?.removed, true);
     assert.equal('promptpaint' in (JSON.parse(fs.readFileSync(file, 'utf8')) as { mcpServers: object }).mcpServers, false);
     fs.writeFileSync(file, '{ not json');
     assert.throws(() => installClaude(), /not valid JSON/);
