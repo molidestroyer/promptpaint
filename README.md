@@ -22,7 +22,41 @@ You need [Claude Desktop](https://claude.ai/download) and Google Chrome or Micro
 Claude asks you some questions about your brand the first time. Your work is saved in the `promptpaint` folder in your user folder.
 
 If the double-click does nothing, open Claude Desktop, go to **Settings → Extensions**, and drag the `.mcpb` file into that window.
-If that also does not work, use the terminal install below and then run `node bin/promptpaint.js install-claude`.
+If that also does not work, use the Windows install below.
+
+## Install on Windows with one command (recommended on Windows)
+
+On some Windows computers the `.mcpb` file does not open with Claude Desktop (Windows does not know the file type).
+This install always works. You need [Node.js](https://nodejs.org) 20 or newer, [Git](https://git-scm.com), and Google Chrome or Microsoft Edge.
+
+1. **Quit Claude Desktop completely.** Right-click the Claude icon near the clock and click **Quit**.
+   If Claude Desktop is open during step 3, it can write its settings file again and remove the change.
+2. Open **PowerShell** and run:
+
+   ```powershell
+   git clone https://github.com/molidestroyer/promptpaint.git $HOME\promptpaint-app
+   cd $HOME\promptpaint-app
+   npm install
+   node bin\promptpaint.js install-claude
+   ```
+
+3. Open Claude Desktop. Start a new chat. In the **+** menu → **Connectors**, you see **promptpaint**.
+4. Write: **"Make me a post with promptpaint"**.
+
+`install-claude` adds promptpaint to every Claude Desktop settings file on the computer, and makes a backup of each file first
+(`claude_desktop_config.json.<date>.bak`). It keeps all your other settings. To remove it: `node bin\promptpaint.js uninstall-claude`.
+
+Where Claude Desktop keeps its settings on Windows (`install-claude` finds them for you):
+
+| Claude Desktop | Settings file |
+|---|---|
+| Microsoft Store app (new versions) | `%LOCALAPPDATA%\Claude-Data\claude_<id>\claude_desktop_config.json` |
+| Microsoft Store app (old versions) | `%LOCALAPPDATA%\Packages\Claude_<id>\LocalCache\Roaming\Claude\claude_desktop_config.json` |
+| Installer from claude.ai | `%APPDATA%\Claude\claude_desktop_config.json` |
+
+The Microsoft Store app does **not** read `%APPDATA%\Claude`. If you edit the file by hand, edit the one in `Claude-Data`.
+
+To update later: quit Claude Desktop, then run `git pull` and `npm install` in the same folder, and open Claude Desktop again.
 
 ## Install: people who use a terminal
 
