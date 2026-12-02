@@ -189,6 +189,18 @@ export interface Design {
   review?: Record<string, { layer: string; kind: string; message: string }[]>;
   /** This design was made from another one in a new format. */
   variantOf?: string;
+  /** Saved as a new version of this design in the editor ("Save version"). */
+  copyOf?: string;
+  /** Who made it: the AI, the person (a saved version), a format variant or a gallery template. */
+  origin?: DesignOrigin;
+  /** Name that the person gave this version in the editor. */
+  label?: string;
+  /** Hidden from the version tabs (kept in the campaign). */
+  archived?: boolean;
+  /** In the bin since this date: the editor deletes it for good after 30 days. */
+  trashedAt?: string;
+  /** Content fingerprint of each slide ("1", "2"…) at its last PNG: a different one = the PNG is out of date. */
+  png?: Record<string, string>;
   createdAt: string;
   updatedAt?: string;
   /** Set by the visual editor: the AI must keep these manual changes. */
@@ -197,12 +209,18 @@ export interface Design {
   pendingManual?: Record<string, ManualEdit>;
 }
 
+export type DesignOrigin = 'ai' | 'manual' | 'variant' | 'gallery';
+
 export interface Campaign {
   slug: string;
   title: string;
+  /** One or two lines about the campaign (from the first request, editable in the editor). */
+  description?: string;
   playbook: string | null;
   references: string[];
   archived: boolean;
+  /** In the bin since this date: the editor deletes it for good after 30 days. */
+  trashedAt?: string;
   renders: number;
   createdAt: string;
   updatedAt?: string;
@@ -229,6 +247,8 @@ export interface Config {
   /** Last check of GitHub releases (ISO date) and the newest version seen. */
   updateCheckedAt?: string | null;
   latestVersion?: string | null;
+  /** Campaigns archived in the editor: the AI reads them once (get_state), writes a summary and learns from them. */
+  archivedInEditor?: string[];
 }
 
 /** One entry of the gallery index (index.json on GitHub Pages). */

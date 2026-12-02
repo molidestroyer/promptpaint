@@ -4,15 +4,18 @@
 // How it stays fast: the slide preview is an <iframe> that can run no code (sandbox without scripts).
 // The editor reaches into it (same origin) to measure the parts, to draw moves, styles and brand colors
 // live with the same CSS functions as the PNG, and to edit a text in place. The server only saves:
-// there is no headless-browser round trip while you edit. "Make PNG" renders the real images.
+// there is no headless-browser round trip while you edit. "Export PNG" renders the real images.
 import type { Campaign, Design, ExtraText, FieldStyle, LayerAdjust, Skin, Slide, ThemeOverride } from '../../types.js';
 import { adjustCss, fieldStyleCss, fontImportCss, mergeTheme, usedFonts, COLOR_TOKENS } from '../../engine/style.js';
 import { contrast, parseHex, themeFromSkin } from '../../engine/theme.js';
 import { History } from './history.js';
 import { snapAngle, snapMove, snapTargets, type Rect } from './snap.js';
 import { charsLeft, htmlToValue } from './rich.js';
+import { contentSummary, day, designTag, fieldLabel, formatName, layerLabel, clock } from './labels.js';
+import type { DesignRow, LibraryRow as CampaignRow } from '../../library.js';
 
-interface CampaignRow { slug: string; title: string; archived: boolean; designs: number; renders: number }
+/** A campaign as the editor server sends it: plus the slides whose PNG is out of date, per design. */
+type CampaignView = Campaign & { stale?: Record<string, number[]> };
 interface Brand { name: string; colors: NonNullable<Skin['colors']>; fonts: NonNullable<Skin['fonts']>; logo?: string }
 interface State {
   campaigns: CampaignRow[]; skin: string | null; brand: Brand; fonts: string[]; support: { url: string } | null;
@@ -27,7 +30,7 @@ type Scope = 'slide' | 'design' | 'brand';
 
 const TEXT: Record<string, Record<string, string>> = {
   en: {
-    campaigns: 'Campaigns', archived: 'Archived', reset: 'Reset slide', render: 'Make PNG', download: 'Download PNG',
+    campaigns: 'Campaigns', archived: 'Archived', reset: 'Reset slide', download: 'Download PNG',
     empty: 'Ask the AI for a design. It shows here.', close: 'Close', share: 'Share', caption: 'Post text',
     supportText: 'promptpaint is free. Your coffee keeps it alive.', skin: 'Brand', none: 'none yet', hidden: 'hidden',
     rendered: 'PNG ready', copyImg: 'Copy image', phone: 'To my phone', cloud: 'To my cloud',
@@ -51,18 +54,29 @@ const TEXT: Record<string, Record<string, string>> = {
     noLayers: 'This slide has no movable parts.', layersHelp: 'Click to select. 👁 shows or hides, ↺ puts it back.',
     uploaded: 'Photo changed', dropHere: 'Drop the photo', aiChanged: 'The AI changed the design (Ctrl+Z goes back)', undone: 'Undone', redone: 'Redone',
     keysTitle: 'Keyboard shortcuts', kUndo: 'Undo / redo', kMove: 'Move 1 px (Shift: 10 px)', kEdit: 'Write on the selected text', kHide: 'Hide the selected part',
-    kEsc: 'Done / deselect', kTab: 'Next part', kDup: 'Duplicate the slide', kPng: 'Make PNG', kSlides: 'Previous / next slide', kAlt: 'Drag without guides',
+    kEsc: 'Done / deselect', kTab: 'Next part', kDup: 'Duplicate the slide', kPng: 'Export PNG', kSlides: 'Previous / next slide', kAlt: 'Drag without guides',
     kShift: 'Turn in 15° steps', kWheel: 'Scale the part under the mouse', kPaste: 'Paste a photo into the selected part',
     tokenHint: 'Brand colors follow your brand when it changes.', custom: 'Other color', clear: 'None',
     front: 'Bring to front', back: 'Send to back', lock: 'Lock / unlock (the AI will not move it either)', remove: 'Delete',
     addText: '+ Text', addLogo: '+ Logo', addImage: '+ Image', newText: 'New text', noLogo: 'Your brand has no logo yet.',
     extraText: 'Extra text', formats: 'Formats', formatsTitle: 'Same design in another format', formatsHelp: 'A new design with the same texts, photos and colors, in a template of the same kind.',
     noTemplate: 'no template of this kind in this format: ask the AI', variantDone: 'New design {d} ready',
-    review: 'Automatic review', reviewOk: 'No problems in the last PNG.', reviewOld: 'From the last PNG: press Make PNG to check again.',
+    review: 'Automatic review', reviewOk: 'No problems in the last PNG.', reviewOld: 'From the last PNG: press Export PNG to check again.',
     f916: 'Story / reel', f45: 'Post / carousel', f11: 'Square', f169: 'Banner / cover', locked: 'locked',
+    versions: 'Versions', resetHelp: 'Reset this slide: undo every move, style and color of it', saveVersion: '+ Save version', saveVersionHelp: 'Keep this version as it is and go on in a copy (v2, v3…): try things without fear.',
+    savingHelp: 'Every change is saved on your computer at once.', savedLong: 'Changes saved', render: 'Export PNG',
+    renderHelp: 'Make the final image in high quality and download it', staleHelp: 'The PNG is older than what you see: export again.',
+    versionSaved: 'Version {d} saved: you are now working on it', binHelp: 'Deleted things wait here 30 days, then go for good.',
+    bin: 'Bin', menu: 'More actions', rename: 'Rename', renameDesc: 'Name and description', duplicateCampaign: 'Duplicate',
+    archive: 'Archive', unarchive: 'Restore', toBin: 'Delete', restore: 'Restore', deleteForever: 'Delete for good',
+    confirmBin: 'Move "{n}" to the bin? You can restore it there for 30 days.', confirmForever: 'Delete "{n}" for good? This cannot be undone.',
+    nameLabel: 'Name', descLabel: 'Description (1-2 lines)', cancel: 'Cancel', ok: 'OK', archivedTag: 'archived',
+    archiveHelp: 'Archive "{n}"? It leaves the list (you can restore it). The AI writes its summary and learns from it in your next chat.',
+    versionName: 'Name of this version', slidesN: '{n} slides', slidesShort: '{n} slides', slide1: '1 slide', copyOf: 'copy of {d}', formatOfDesign: '{f}',
+    archivedDone: 'Archived', restoredDone: 'Restored', binDone: 'Moved to the bin', deletedDone: 'Deleted', copyDone: 'Copy ready',
   },
   es: {
-    campaigns: 'Campañas', archived: 'Archivadas', reset: 'Restablecer', render: 'Hacer PNG', download: 'Descargar PNG',
+    campaigns: 'Campañas', archived: 'Archivadas', reset: 'Restablecer', download: 'Descargar PNG',
     empty: 'Pide un diseño a la IA. Aparece aquí.', close: 'Cerrar', share: 'Compartir', caption: 'Texto del post',
     supportText: 'promptpaint es gratis. Tu café lo mantiene vivo.', skin: 'Marca', none: 'todavía ninguna', hidden: 'oculta',
     rendered: 'PNG listo', copyImg: 'Copiar imagen', phone: 'Al móvil', cloud: 'A mi nube',
@@ -86,18 +100,29 @@ const TEXT: Record<string, Record<string, string>> = {
     noLayers: 'Esta diapositiva no tiene partes movibles.', layersHelp: 'Clic para elegir. 👁 muestra u oculta, ↺ la devuelve a su sitio.',
     uploaded: 'Foto cambiada', dropHere: 'Suelta la foto', aiChanged: 'La IA ha cambiado el diseño (Ctrl+Z lo deshace)', undone: 'Deshecho', redone: 'Rehecho',
     keysTitle: 'Atajos de teclado', kUndo: 'Deshacer / rehacer', kMove: 'Mover 1 px (Mayús: 10 px)', kEdit: 'Escribir en el texto elegido', kHide: 'Ocultar la parte elegida',
-    kEsc: 'Terminar / soltar', kTab: 'Siguiente parte', kDup: 'Duplicar la diapositiva', kPng: 'Hacer PNG', kSlides: 'Diapositiva anterior / siguiente', kAlt: 'Arrastrar sin guías',
+    kEsc: 'Terminar / soltar', kTab: 'Siguiente parte', kDup: 'Duplicar la diapositiva', kPng: 'Exportar PNG', kSlides: 'Diapositiva anterior / siguiente', kAlt: 'Arrastrar sin guías',
     kShift: 'Girar de 15° en 15°', kWheel: 'Escalar la parte bajo el ratón', kPaste: 'Pegar una foto en la parte elegida',
     tokenHint: 'Los colores de marca cambian solos si cambias la marca.', custom: 'Otro color', clear: 'Ninguno',
     front: 'Traer al frente', back: 'Enviar al fondo', lock: 'Bloquear / desbloquear (la IA tampoco la moverá)', remove: 'Borrar',
     addText: '+ Texto', addLogo: '+ Logo', addImage: '+ Imagen', newText: 'Texto nuevo', noLogo: 'Tu marca todavía no tiene logo.',
     extraText: 'Texto añadido', formats: 'Formatos', formatsTitle: 'El mismo diseño en otro formato', formatsHelp: 'Un diseño nuevo con los mismos textos, fotos y colores, en una plantilla del mismo tipo.',
     noTemplate: 'no hay plantilla de este tipo en este formato: pídeselo a la IA', variantDone: 'Diseño nuevo {d} listo',
-    review: 'Revisión automática', reviewOk: 'Sin problemas en el último PNG.', reviewOld: 'Del último PNG: pulsa Hacer PNG para revisar otra vez.',
+    review: 'Revisión automática', reviewOk: 'Sin problemas en el último PNG.', reviewOld: 'Del último PNG: pulsa Exportar PNG para revisar otra vez.',
     f916: 'Story / reel', f45: 'Post / carrusel', f11: 'Cuadrado', f169: 'Banner / portada', locked: 'bloqueada',
+    versions: 'Versiones', resetHelp: 'Restablecer esta diapositiva: quita sus movimientos, estilos y colores', saveVersion: '+ Guardar versión', saveVersionHelp: 'Guarda esta versión tal cual y sigue en una copia (v2, v3…): prueba cosas sin miedo.',
+    savingHelp: 'Se guarda automáticamente en tu disco con cada cambio.', savedLong: 'Cambios guardados', render: 'Exportar PNG',
+    renderHelp: 'Genera y descarga la imagen final en alta calidad', staleHelp: 'El PNG es más antiguo que lo que ves: vuelve a exportar.',
+    versionSaved: 'Versión {d} guardada: ahora trabajas en ella', binHelp: 'Lo que borras espera aquí 30 días y después se elimina.',
+    bin: 'Papelera', menu: 'Más acciones', rename: 'Renombrar', renameDesc: 'Nombre y descripción', duplicateCampaign: 'Duplicar',
+    archive: 'Archivar', unarchive: 'Restaurar', toBin: 'Eliminar', restore: 'Restaurar', deleteForever: 'Eliminar definitivamente',
+    confirmBin: '¿Mover «{n}» a la papelera? Puedes restaurarlo ahí durante 30 días.', confirmForever: '¿Eliminar «{n}» definitivamente? No se puede deshacer.',
+    nameLabel: 'Nombre', descLabel: 'Descripción (1-2 líneas)', cancel: 'Cancelar', ok: 'Aceptar', archivedTag: 'archivado',
+    archiveHelp: '¿Archivar «{n}»? Sale de la lista (puedes restaurarla). En tu próximo chat la IA escribe su resumen y aprende de ella.',
+    versionName: 'Nombre de esta versión', slidesN: '{n} diapositivas', slidesShort: '{n} diap.', slide1: '1 diapositiva', copyOf: 'copia de {d}', formatOfDesign: '{f}',
+    archivedDone: 'Archivado', restoredDone: 'Restaurado', binDone: 'Movido a la papelera', deletedDone: 'Eliminado', copyDone: 'Copia lista',
   },
 };
-const lang = navigator.language.toLowerCase().startsWith('es') ? 'es' : 'en';
+const lang: 'es' | 'en' = navigator.language.toLowerCase().startsWith('es') ? 'es' : 'en';
 const t = (k: string): string => TEXT[lang]?.[k] ?? TEXT.en?.[k] ?? k;
 
 const SIZES: Record<string, [number, number]> = { '9:16': [1080, 1920], '4:5': [1080, 1350], '1:1': [1080, 1080], '16:9': [1920, 1080] };
@@ -119,7 +144,7 @@ async function api<T>(url: string, init: RequestInit = {}): Promise<T> {
 // ---------- state ----------
 let state: State | null = null;
 let comps: Record<string, CompInfo> = {};
-let campaign: Campaign | null = null;
+let campaign: CampaignView | null = null;
 let designId: string | null = null;
 let slideNo = 1;
 let lastUpdated = '';
@@ -159,7 +184,17 @@ const isImageField = (e: Element): boolean => e.getAttribute('data-pp-kind') ===
 const extraIndex = (e: Element): number | null => (e.hasAttribute('data-pp-extra') ? Number(e.getAttribute('data-pp-extra')) : null);
 const issuesOf = (): { layer: string; kind: string; message: string }[] => design()?.review?.[String(slideNo)] ?? [];
 /** Manifest labels carry hints for the AI in brackets: the person sees only the name. */
-const shortLabel = (p: Param | undefined, fallback: string): string => (p?.label.split('(')[0]?.trim() || fallback);
+const shortLabel = (p: Param | undefined, fallback: string): string => fieldLabel(p?.key ?? fallback, p?.label, lang);
+const rowOf = (slug: string | undefined): CampaignRow | undefined => state?.campaigns.find((c) => c.slug === slug);
+const designRow = (id: string | null): DesignRow | undefined => rowOf(campaign?.slug)?.items.find((d) => d.id === id);
+const visibleDesigns = (c: Campaign): string[] => Object.keys(c.designs).filter((id) => !c.designs[id]?.trashedAt && (!c.designs[id]?.archived || id === designId));
+/** "v2 · Manual 15:20" */
+function versionName(id: string, c: Campaign | null = campaign): string {
+  const d = c?.designs[id];
+  if (!d) return id;
+  const fmt = (c?.slug === campaign?.slug ? designRow(id)?.format : undefined) ?? d.slides[0]?.format ?? comps[d.slides[0]?.component ?? '']?.format ?? '';
+  return `${id} · ${designTag(d, fmt, lang)}`;
+}
 
 // ---------- small DOM helpers ----------
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, children: (Node | string)[] = []): HTMLElementTagNameMap[K] {
@@ -200,7 +235,7 @@ function range(value: number, min: number, max: number, step: number, onLive: (v
 // ---------- saving ----------
 function setSaving(on: boolean): void {
   pending += on ? 1 : -1;
-  $('saving').textContent = pending > 0 ? t('saving') : t('savedShort');
+  $('saving').textContent = pending > 0 ? t('saving') : `✓ ${t('savedLong')}`;
 }
 
 /** Send a change after the ones before it (they must reach the server in order). */
@@ -225,9 +260,18 @@ async function sendPatch(patch: Record<string, unknown>, reload: boolean): Promi
   drawPanels();
 }
 
-function takeCampaign(c: Campaign): void {
+function takeCampaign(c: CampaignView): void {
   campaign = c;
   lastUpdated = c.updatedAt ?? '';
+  drawExport();
+}
+
+/** "Export PNG" shows a dot when the PNG is older than what you see. */
+function drawExport(): void {
+  const stale = !!designId && (campaign?.stale?.[designId]?.length ?? 0) > 0;
+  const b = $('render');
+  b.classList.toggle('stale', stale);
+  b.title = stale ? `${t('renderHelp')}. ${t('staleHelp')}` : t('renderHelp');
 }
 
 /** Draw a change before it is saved (sliders, drags). The first one keeps the state for undo. */
@@ -300,14 +344,7 @@ function drawUndo(): void {
 // ---------- campaigns ----------
 async function loadState(): Promise<void> {
   state = await api<State>('/api/campaigns');
-  $('skin').textContent = `${t('skin')}: ${state.skin ?? t('none')}`;
-  for (const [box, archived] of [['campaigns', false], ['archived', true]] as const) {
-    $(box).replaceChildren(...state.campaigns.filter((c) => c.archived === archived).map((c) => {
-      const b = el('button', { className: `item${campaign?.slug === c.slug ? ' active' : ''}` }, [c.title, el('small', { textContent: `${c.designs} · ${c.renders} PNG` })]);
-      b.onclick = () => void openCampaign(c.slug);
-      return b;
-    }));
-  }
+  drawLibrary();
   if (state.support) {
     $<HTMLAnchorElement>('supportLink').href = state.support.url;
     $('support').classList.add('show');
@@ -321,12 +358,184 @@ async function loadState(): Promise<void> {
   $('cloud').hidden = !state.cloud;
 }
 
+// ---------- library: campaigns → designs, archive, bin ----------
+/** A small menu next to a "…" button. */
+function popMenu(anchor: HTMLElement, items: [string, () => void, boolean?][]): void {
+  document.querySelector('.menu')?.remove();
+  const m = el('div', { className: 'menu' }, items.map(([text, fn, danger]) => {
+    const b = button(text, () => { m.remove(); fn(); }, { className: danger ? 'danger' : '' });
+    return b;
+  }));
+  const r = anchor.getBoundingClientRect();
+  m.style.left = `${Math.min(r.left, innerWidth - 200)}px`;
+  m.style.top = `${Math.min(r.bottom + 4, innerHeight - 40 * items.length - 10)}px`;
+  document.body.append(m);
+  setTimeout(() => document.addEventListener('pointerdown', function off(e) {
+    if (!m.contains(e.target as Node)) { m.remove(); document.removeEventListener('pointerdown', off); }
+  }), 0);
+}
+const dots = (fn: (b: HTMLElement) => void): HTMLButtonElement => {
+  const b = el('button', { className: 'dots', textContent: '⋯', title: t('menu') });
+  b.onclick = (e) => { e.stopPropagation(); fn(b); };
+  return b;
+};
+
+/** A question in the page (never a browser dialog): resolves true on OK. */
+function ask(text: string, okText: string, danger = false): Promise<boolean> {
+  return new Promise((resolve) => {
+    const done = (v: boolean): void => { $('modal').classList.remove('show'); resolve(v); };
+    $('dialog').replaceChildren(el('p', { textContent: text, className: 'ask' }),
+      el('div', { className: 'row' }, [button(t('cancel'), () => done(false)), button(okText, () => done(true), { className: `primary${danger ? ' danger' : ''}` })]));
+    $('modal').classList.add('show');
+  });
+}
+
+/** Name (and description) form. Resolves null on cancel. */
+function askName(title: string, name: string, desc?: string): Promise<{ name: string; desc: string } | null> {
+  return new Promise((resolve) => {
+    const n = el('input', { type: 'text', value: name, maxLength: 80 });
+    const d = desc === undefined ? null : el('textarea', { value: desc, maxLength: 280 });
+    const done = (ok: boolean): void => { $('modal').classList.remove('show'); resolve(ok ? { name: n.value, desc: d?.value ?? '' } : null); };
+    n.onkeydown = (e) => { if (e.key === 'Enter') done(true); };
+    $('dialog').replaceChildren(el('h2', { textContent: title }), label(t('nameLabel'), n), ...(d ? [label(t('descLabel'), d)] : []),
+      el('div', { className: 'row' }, [button(t('cancel'), () => done(false)), button(t('ok'), () => done(true), { className: 'primary' })]));
+    $('modal').classList.add('show');
+    n.focus();
+    n.select();
+  });
+}
+
+async function campaignAction(slug: string, action: string, extra: Record<string, string> = {}, msg = ''): Promise<void> {
+  try {
+    const r = await send(() => api<{ campaigns: CampaignRow[]; open: string | null }>(`/api/campaign/${enc(slug)}`, { method: 'POST', body: JSON.stringify({ action, ...extra }) }));
+    if (state) state.campaigns = r.campaigns;
+    if (msg) toast(msg);
+    if (r.open && (r.open !== slug || campaign?.slug === slug)) await openCampaign(r.open, r.open === slug);
+    else if (!r.open && campaign?.slug === slug) closeCampaignView();
+    else drawLibrary();
+  } catch (e) { toast((e as Error).message); }
+}
+
+async function designAction(id: string, action: string, extra: Record<string, string> = {}, msg = ''): Promise<void> {
+  if (!campaign) return;
+  try {
+    const r = await send(() => api<{ campaigns: CampaignRow[]; campaign: CampaignView; open: string | null }>(`/api/design/${enc(campaign?.slug ?? '')}/${enc(id)}`, { method: 'POST', body: JSON.stringify({ action, ...extra }) }));
+    if (state) state.campaigns = r.campaigns;
+    takeCampaign(r.campaign);
+    if (msg) toast(msg);
+    if (r.open && r.open !== designId) openDesign(r.open);
+    else if (!r.open && id === designId) openDesign(visibleDesigns(r.campaign).pop() ?? null);
+    else { drawTabs(); drawLibrary(); }
+  } catch (e) { toast((e as Error).message); }
+}
+
+function closeCampaignView(): void {
+  campaign = null;
+  designId = null;
+  history.clear();
+  location.hash = '';
+  drawLibrary(); drawTabs(); drawFilm(); loadFrame(); drawPanels(); drawUndo();
+}
+
+function campaignMenu(c: CampaignRow, b: HTMLElement): void {
+  const items: [string, () => void, boolean?][] = [
+    [`✎ ${t('renameDesc')}`, () => void askName(t('renameDesc'), c.title, c.description).then((v) => { if (v) void campaignAction(c.slug, 'info', { title: v.name, description: v.desc }); })],
+    [`⧉ ${t('duplicateCampaign')}`, () => void campaignAction(c.slug, 'duplicate', {}, t('copyDone'))],
+    c.archived
+      ? [`↩ ${t('unarchive')}`, () => void campaignAction(c.slug, 'unarchive', {}, t('restoredDone'))]
+      : [`🗄 ${t('archive')}`, () => void ask(t('archiveHelp').replace('{n}', c.title), t('archive')).then((ok) => { if (ok) void campaignAction(c.slug, 'archive', {}, t('archivedDone')); })],
+    [`🗑 ${t('toBin')}`, () => void ask(t('confirmBin').replace('{n}', c.title), t('toBin'), true).then((ok) => { if (ok) void campaignAction(c.slug, 'trash', {}, t('binDone')); }), true],
+  ];
+  popMenu(b, items);
+}
+
+function designMenu(d: DesignRow, b: HTMLElement): void {
+  const name = versionName(d.id);
+  popMenu(b, [
+    [`✎ ${t('rename')}`, () => void askName(t('versionName'), d.label ?? '').then((v) => { if (v) void designAction(d.id, 'rename', { label: v.name }); })],
+    [`⧉ ${t('duplicateCampaign')}`, () => void designAction(d.id, 'copy', {}, t('copyDone'))],
+    d.archived ? [`↩ ${t('unarchive')}`, () => void designAction(d.id, 'unarchive', {}, t('restoredDone'))] : [`🗄 ${t('archive')}`, () => void designAction(d.id, 'archive', {}, t('archivedDone'))],
+    [`🗑 ${t('toBin')}`, () => void ask(t('confirmBin').replace('{n}', name), t('toBin'), true).then((ok) => { if (ok) void designAction(d.id, 'trash', {}, t('binDone')); }), true],
+  ]);
+}
+
+/** Side bar: the brand, the campaigns (the open one shows its designs), archived ones and the bin. */
+function drawLibrary(): void {
+  if (!state) return;
+  const skinBox = $('skin');
+  skinBox.replaceChildren(el('span', { textContent: '🎨' }), el('b', { textContent: state.skin ? state.brand.name || state.skin : t('none') }), el('small', { className: 'muted', textContent: t('skin') }));
+  const live = state.campaigns.filter((c) => !c.trashedAt);
+  const card = (c: CampaignRow): HTMLElement => {
+    const open = campaign?.slug === c.slug;
+    const items = c.items.filter((d) => !d.trashedAt);
+    const head = el('div', { className: 'head' }, [
+      el('div', {}, [
+        el('b', { textContent: c.title }),
+        el('div', { className: 'meta', textContent: `${day(c.updatedAt, lang)} · ${contentSummary(items.filter((d) => !d.archived), lang)}` }),
+        c.description ? el('div', { className: 'desc', textContent: c.description }) : '',
+      ]),
+      dots((b) => campaignMenu(c, b)),
+    ]);
+    head.onclick = () => void openCampaign(c.slug, open);
+    const box = el('div', { className: `camp${open ? ' open' : ''}` }, [head]);
+    if (c.archived) box.append(el('div', { className: 'acts' }, [button(`↩ ${t('restore')}`, () => void campaignAction(c.slug, 'unarchive', {}, t('restoredDone')))]));
+    if (open && items.length) {
+      const v = Date.now();
+      box.append(el('div', { className: 'dlist' }, items.map((d) => {
+        let mini: HTMLElement = el('div', { className: 'mini' });
+        if (d.hasPng) {
+          const img = el('img', { className: 'mini', alt: '', src: `/api/image/${enc(c.slug)}/${enc(d.id)}/1?t=${enc(token)}&v=${v}` });
+          img.onerror = () => img.replaceWith(el('div', { className: 'mini' }));
+          mini = img;
+        }
+        const size = d.slides > 1 ? t('slidesShort').replace('{n}', String(d.slides)) : t('slide1');
+        const row = el('div', { className: `drow${d.id === designId ? ' on' : ''}${d.archived ? ' off' : ''}`, title: d.title }, [
+          mini,
+          el('div', {}, [el('b', { textContent: versionName(d.id) }), el('small', { textContent: `${formatName(d.format, lang)} ${d.format} · ${size}${d.archived ? ` · ${t('archivedTag')}` : ''}` })]),
+          dots((b) => designMenu(d, b)),
+        ]);
+        row.onclick = () => openDesign(d.id);
+        return row;
+      })));
+    }
+    return box;
+  };
+  $('campaigns').replaceChildren(...live.filter((c) => !c.archived).map(card));
+  const archived = live.filter((c) => c.archived);
+  $('archivedTitle').textContent = `${t('archived')} (${archived.length})`;
+  $('archived').replaceChildren(...archived.map(card));
+  $('archivedBox').hidden = !archived.length;
+  // Bin: whole campaigns and single designs.
+  const binRows: HTMLElement[] = [];
+  for (const c of state.campaigns) {
+    if (c.trashedAt) {
+      binRows.push(el('div', { className: 'bin' }, [el('span', { textContent: c.title, title: day(c.trashedAt, lang) }),
+        button(t('restore'), () => void campaignAction(c.slug, 'untrash', {}, t('restoredDone'))),
+        button('✕', () => void ask(t('confirmForever').replace('{n}', c.title), t('deleteForever'), true).then((ok) => { if (ok) void campaignAction(c.slug, 'delete', {}, t('deletedDone')); }), { className: 'danger', title: t('deleteForever') })]));
+      continue;
+    }
+    for (const d of c.items.filter((x) => x.trashedAt)) {
+      const name = `${c.title} › ${d.id}${d.label ? ` · ${d.label}` : ''}`;
+      const act = async (action: string, msg: string): Promise<void> => {
+        if (campaign?.slug !== c.slug) await openCampaign(c.slug);
+        await designAction(d.id, action, {}, msg);
+      };
+      binRows.push(el('div', { className: 'bin' }, [el('span', { textContent: name, title: day(d.trashedAt ?? '', lang) }),
+        button(t('restore'), () => void act('untrash', t('restoredDone'))),
+        button('✕', () => void ask(t('confirmForever').replace('{n}', name), t('deleteForever'), true).then((ok) => { if (ok) void act('delete', t('deletedDone')); }), { className: 'danger', title: t('deleteForever') })]));
+    }
+  }
+  $('binTitle').textContent = `🗑 ${t('bin')} (${binRows.length})`;
+  $('bin').replaceChildren(...binRows);
+  $('binBox').hidden = !binRows.length;
+}
+
 async function openCampaign(slug: string, keepPosition = false): Promise<void> {
   const changedCampaign = campaign?.slug !== slug;
-  takeCampaign(await api<Campaign>(`/api/campaigns/${enc(slug)}`));
+  takeCampaign(await api<CampaignView>(`/api/campaigns/${enc(slug)}`));
   location.hash = `c=${enc(slug)}`;
-  const ids = Object.keys(campaign?.designs ?? {});
-  if (!keepPosition || !designId || !campaign?.designs[designId]) designId = ids[ids.length - 1] ?? null;
+  const ids = campaign ? visibleDesigns(campaign) : [];
+  if (!keepPosition || !designId || !campaign?.designs[designId] || campaign.designs[designId]?.trashedAt) designId = ids[ids.length - 1] ?? null;
   if (!keepPosition || slideNo > (design()?.slides.length ?? 1)) slideNo = 1;
   if (changedCampaign) { history.clear(); selected = null; }
   await loadState();
@@ -339,13 +548,31 @@ async function openCampaign(slug: string, keepPosition = false): Promise<void> {
 }
 const reopen = (): Promise<void> => (campaign ? openCampaign(campaign.slug, true) : Promise.resolve());
 
+function openDesign(id: string | null): void {
+  finishEdit(true);
+  designId = id;
+  slideNo = 1;
+  selected = null;
+  cropField = null;
+  history.clear();
+  drawUndo(); drawTabs(); drawFilm(); drawCaption(); loadFrame(); drawPanels(); drawLibrary(); drawExport();
+}
+
+/** Version tabs: "v1 · IA", "v2 · Manual 15:20"; the tooltip says when and how it was made. */
 function drawTabs(): void {
-  const ids = campaign ? Object.keys(campaign.designs) : [];
+  const ids = campaign ? visibleDesigns(campaign) : [];
   $('designs').replaceChildren(...ids.map((id) => {
-    const b = el('button', { textContent: id, className: id === designId ? 'primary' : '', title: campaign?.designs[id]?.note ?? '' });
-    b.onclick = () => { designId = id; slideNo = 1; selected = null; history.clear(); drawUndo(); drawTabs(); drawFilm(); drawCaption(); loadFrame(); drawPanels(); };
+    const d = campaign?.designs[id];
+    const [vid, ...rest] = versionName(id).split(' · ');
+    const b = el('button', { className: id === designId ? 'primary' : '' }, [vid ?? id, el('small', { textContent: rest.length ? ` · ${rest.join(' · ')}` : '' })]);
+    if (d) {
+      const from = d.copyOf ? t('copyOf').replace('{d}', d.copyOf) : d.variantOf ? `${d.variantOf} →` : '';
+      b.title = [`${day(d.createdAt, lang)} ${clock(d.createdAt)}`, from, d.note ?? ''].filter(Boolean).join(' · ');
+    }
+    b.onclick = () => { if (id !== designId) openDesign(id); };
     return b;
   }));
+  $('vbar').hidden = !design();
   $('swipeBtn').hidden = (design()?.slides.length ?? 0) < 2;
 }
 
@@ -494,7 +721,7 @@ function measure(): void {
     const cs = doc?.defaultView?.getComputedStyle(e);
     const fields = [...(e.matches('[data-pp-field],[data-pp-extra]') ? [e] : []), ...e.querySelectorAll<HTMLElement>('[data-pp-field]')];
     return {
-      id: e.dataset.layerId ?? '', name: e.dataset.layerName || e.dataset.layerId || '', el: e,
+      id: e.dataset.layerId ?? '', name: layerLabel(e.dataset.layerId ?? '', e.dataset.layerName ?? '', lang), el: e,
       rect: { x: r.x, y: r.y, w: r.width, h: r.height },
       visible: !!cs && cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0,
       fields,
@@ -545,7 +772,18 @@ function layerBox(l: Layer): HTMLElement {
     startEdit(target);
   };
   box.onwheel = (w) => wheel(w, l, box, photo);
+  box.onpointerenter = () => setHover(l.id);
+  box.onpointerleave = () => setHover(null);
+  if (l.id === hovered) box.classList.add('hover');
   return box;
+}
+
+/** The part under the mouse (canvas or Layers list): a cyan frame with its name on the canvas, and its row in the list. */
+let hovered: string | null = null;
+function setHover(id: string | null): void {
+  hovered = id;
+  overlay?.querySelectorAll<HTMLElement>('.box').forEach((b) => b.classList.toggle('hover', b.dataset.id === id && !b.classList.contains('sel')));
+  document.querySelectorAll<HTMLElement>('.layer[data-layer]').forEach((r) => r.classList.toggle('hover', r.dataset.layer === id));
 }
 
 /** The field element under the mouse inside a part (or its first field). */
@@ -1223,7 +1461,11 @@ function drawLayers(): void {
     undoB.onclick = () => { commit({ adjust: { [l.id]: null } }, { mutate: (s) => setAdjust(l.id, null, s) }); setTimeout(drawLayers, 30); };
     const up = button('⬆', () => { restack(l.id, true); setTimeout(drawLayers, 30); }, { className: 'icon', title: t('front') });
     const lock = button(a.locked ? '🔒' : '🔓', () => { adjustChange(l.id, { locked: !a.locked }, ''); setTimeout(drawLayers, 30); }, { className: `icon${a.locked ? ' on' : ''}`, title: t('lock') });
-    return el('div', { className: `layer${l.id === selected ? ' sel' : ''}${l.visible ? '' : ' off'}` }, [pick, up, lock, eye, undoB]);
+    const row = el('div', { className: `layer${l.id === selected ? ' sel' : ''}${l.visible ? '' : ' off'}${l.id === hovered ? ' hover' : ''}` }, [pick, up, lock, eye, undoB]);
+    row.dataset.layer = l.id;
+    row.onmouseenter = () => setHover(l.id);
+    row.onmouseleave = () => setHover(null);
+    return row;
   }));
 }
 
@@ -1243,14 +1485,11 @@ async function showFormats(): Promise<void> {
     const ok = r.formats[f] && f !== cur;
     const b = el('button', { className: 'item', disabled: !ok }, [`${f} · ${names[f] ?? ''}`, el('small', { textContent: f === cur ? '✓' : ok ? '' : t('noTemplate') })]);
     b.onclick = () => void busy(b, async () => {
-      const v = await send(() => api<{ design: string; campaign: Campaign }>(`/api/variant/${basePath()}`, { method: 'POST', body: JSON.stringify({ format: f }) }));
+      const v = await send(() => api<{ design: string; campaign: CampaignView }>(`/api/variant/${basePath()}`, { method: 'POST', body: JSON.stringify({ format: f }) }));
       takeCampaign(v.campaign);
-      designId = v.design;
-      slideNo = 1;
-      selected = null;
-      history.clear();
       $('modal').classList.remove('show');
-      drawTabs(); drawFilm(); drawCaption(); loadFrame(); drawPanels(); drawUndo();
+      await loadState();
+      openDesign(v.design);
       toast(t('variantDone').replace('{d}', v.design));
     });
     return b;
@@ -1278,13 +1517,28 @@ $('reset').onclick = () => {
   });
   drawPanels();
 };
+// Export: render the real PNG(s), then download them (one PNG, or a ZIP for a carousel).
 $<HTMLButtonElement>('render').onclick = function () {
   const btn = this as HTMLButtonElement;
   void busy(btn, async () => {
     await queue;
     await api(`/api/render/${basePath()}`, { method: 'POST' });
+    const total = design()?.slides.length ?? 1;
+    if (total > 1) {
+      const r = await api<{ download: string }>(`/api/export/${basePath()}`, { method: 'POST', body: JSON.stringify({ format: 'zip' }) });
+      location.href = `${r.download}?t=${enc(token)}`;
+    } else location.href = imgUrl(1, '&download=1');
     toast(t('rendered'));
     await reopen();   // brings the automatic review of each slide
+  });
+};
+$<HTMLButtonElement>('saveVersion').onclick = function () {
+  if (!designId) return;
+  const from = designId;
+  void busy(this as HTMLButtonElement, async () => {
+    await queue;
+    await designAction(from, 'copy');
+    toast(t('versionSaved').replace('{d}', designId ?? ''));
   });
 };
 $('undo').onclick = undo;
