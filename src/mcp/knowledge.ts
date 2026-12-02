@@ -3,6 +3,7 @@
 //   each one with the part of the guide that it needs;
 // - resources: the design guide, the workflows, the active brand and the gallery catalog.
 // The guide is the same text as the promptpaint skill (skill/promptpaint/), so there is one source.
+// Everything the AI reads is in English (it answers in the user's language); only the menu titles are translated.
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { GetPromptResult, ReadResourceResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
@@ -12,8 +13,8 @@ import { pickLang, type Lang } from '../setup.js';
 import { readSkillFile } from '../skill.js';
 import { activeSkin, getConfig } from '../store.js';
 
-export const GUIDE_DESIGN = 'references/guia-diseno.md';
-export const GUIDE_WORKFLOWS = 'references/flujos.md';
+export const GUIDE_DESIGN = 'references/design-guide.md';
+export const GUIDE_WORKFLOWS = 'references/workflows.md';
 
 export const RESOURCES = {
   design: 'promptpaint://guide/design',
@@ -38,20 +39,20 @@ export function section(md: string, heading: string): string {
 export function brandMarkdown(): string {
   const cfg = getConfig();
   if (!cfg.onboardingCompleted) {
-    return '# Marca activa\n\nTodavía no hay marca. Haz primero la entrevista de marca (prompt "brand-interview") y guárdala con `save_skin`.\n';
+    return '# Active brand\n\nNo brand yet. Do the brand interview first (prompt "brand-interview") and save it with `save_skin`.\n';
   }
   const s = activeSkin();
   return [
-    `# Marca activa: ${s.skin.name}`,
+    `# Active brand: ${s.skin.name}`,
     '',
     '## skin.json',
     '```json', JSON.stringify(s.skin, null, 2), '```',
     '',
     '## BRAND.md',
-    s.brand.trim() || '(vacío)',
+    s.brand.trim() || '(empty)',
     '',
-    '## Aprendizajes (obedece cada regla)',
-    s.learnings.trim() || '(ninguno todavía)',
+    '## Learned rules (obey every one)',
+    s.learnings.trim() || '(none yet)',
     '',
   ].join('\n');
 }
@@ -61,20 +62,20 @@ export async function galleryMarkdown(): Promise<string> {
   try {
     data = await galleryData();
   } catch (e) {
-    return `# Galería de la comunidad\n\nNo se ha podido leer el catálogo (${(e as Error).message}). Prueba más tarde con \`search_gallery\`.\n`;
+    return `# Community gallery\n\nThe catalog could not be read (${(e as Error).message}). Try again later with \`search_gallery\`.\n`;
   }
   const rows = [...data.components]
     .sort((a, b) => a.code.localeCompare(b.code))
     .map((e) => `| ${e.code} | ${e.name} | ${e.format} | ${e.category} | ${(e.sectors ?? []).join(', ')} |`);
   const packs = data.collections.map((c) => `- **${c.id}** (${c.name}): ${c.description} → ${c.codes.join(', ')}`);
   return [
-    '# Galería de la comunidad',
+    '# Community gallery',
     '',
-    'Instala una plantilla con `install_component` y su código (por ejemplo `OFR-009`). Busca con `search_gallery`.',
+    'Install a template with `install_component` and its code (for example `OFR-009`). Search with `search_gallery`.',
     '',
-    '| Código | Nombre | Formato | Categoría | Sectores |',
+    '| Code | Name | Format | Category | Sectors |',
     '|---|---|---|---|---|',
-    ...(rows.length ? rows : ['| – | (vacía) | | | |']),
+    ...(rows.length ? rows : ['| – | (empty) | | | |']),
     ...(packs.length ? ['', '## Packs', ...packs] : []),
     '',
   ].join('\n');
@@ -159,21 +160,21 @@ export function registerKnowledge(server: McpServer, lang: Lang = menuLang()): v
     `Use promptpaint to make one social media image${idea ? ` about: ${idea}` : ''}${format ? `, format ${format}` : ''}. `
       + 'Call get_state first. If there is no brand yet, do the brand interview first. Then create_campaign, choose a component and render_design. '
       + 'Fix the automatic review before you show it. If the idea is vague, propose 2 concrete options.',
-    design(), section(flows(), 'Crear un post')));
+    design(), section(flows(), 'Make a post')));
 
   server.registerPrompt('brand-interview', {
     title: t.interview[0], description: t.interview[1],
   }, () => prompt(lang,
     'Use promptpaint. Call get_state, then do the brand interview (also when a brand exists: then it is a new brand, and use_skin can switch back). '
       + 'Ask at most 2 questions per message and end with save_skin.',
-    section(flows(), 'Entrevista de marca')));
+    section(flows(), 'Brand interview')));
 
   server.registerPrompt('new-campaign', {
     title: t.campaign[0], description: t.campaign[1], argsSchema: { idea: opt(t.idea) },
   }, ({ idea }) => prompt(lang,
     `Use promptpaint. Call get_state first. Then start a new campaign${idea ? ` for: ${idea}` : ''} with create_campaign. `
       + 'If I name an old campaign, give it in references and read its summary.',
-    section(flows(), 'Campaña'), section(design(), 'Jerarquía')));
+    section(flows(), 'Campaign'), section(design(), 'Hierarchy')));
 
   server.registerPrompt('carousel', {
     title: t.carousel[0], description: t.carousel[1], argsSchema: { topic: opt(t.topic), slides: opt(t.slides) },
@@ -181,12 +182,12 @@ export function registerKnowledge(server: McpServer, lang: Lang = menuLang()): v
     `Use promptpaint to make a carousel${topic ? ` about: ${topic}` : ''}${slides ? ` with ${slides} slides` : ''}. `
       + 'Call get_state first. Propose the story as a short list (hook, ideas, call to action) and wait for my OK. '
       + 'Then render all slides in one render_design call, with a caption.',
-    section(design(), 'Carruseles'), section(design(), 'Texto'), section(flows(), 'Carrusel')));
+    section(design(), 'Carousels'), section(design(), 'Text'), section(flows(), 'Carousel')));
 
   server.registerPrompt('search-gallery', {
     title: t.gallery[0], description: t.gallery[1], argsSchema: { query: opt(t.query), sector: opt(t.sector) },
   }, ({ query, sector }) => prompt(lang,
     `Use promptpaint. Call get_state, then search_gallery${query ? ` for "${query}"` : ''}${sector ? ` in the sector ${sector}` : ' in the sector of my brand'}. `
       + 'Show me the best 3-5 templates with their codes, and install the one I choose with install_component.',
-    section(flows(), 'Galería de la comunidad')));
+    section(flows(), 'Community gallery')));
 }
