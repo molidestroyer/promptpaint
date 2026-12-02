@@ -3,7 +3,8 @@
 // a fixed dictionary by part id / field key, so a technical key never reaches the person.
 // Pure: tested in Node, used by the editor in the browser.
 
-export type Lang = 'es' | 'en';
+import type { Lang } from './i18n.js';
+export type { Lang };
 
 /** Usual part ids and field keys of the templates (built-in, gallery, the spec of the AI guide). */
 const ES: Record<string, string> = {

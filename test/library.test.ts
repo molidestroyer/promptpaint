@@ -100,7 +100,7 @@ test('campaigns: name and description, duplicate with its photos, archive for th
   patchSlide(slug, 'v1', 1, { props: { image: photo } }, 'editor');
   const copy = duplicateCampaign(slug);
   assert.notEqual(copy.slug, slug);
-  assert.match(copy.title, /\(copia\)$/);
+  assert.match(copy.title, /\(copy\)$/);
   const copied = copy.designs.v1?.slides[0]?.props?.image ?? '';
   assert.ok(copied.startsWith(store.campaignDir(copy.slug)) && fs.existsSync(copied), 'the copy has its own photo');
   assert.equal(copy.designs.v1?.pendingManual, undefined);
@@ -152,6 +152,7 @@ test('editor server: library list, campaign and design actions, PNG state', asyn
     const get = async <T>(p: string): Promise<T> => (await fetch(`${ed.url}api/${p}`, { headers: { 'X-PP-Token': token } })).json() as Promise<T>;
     const post = (p: string, body: unknown) => fetch(`${ed.url}api/${p}`, { method: 'POST', headers: { 'X-PP-Token': token }, body: JSON.stringify(body) });
 
+    for (const m of ['i18n', 'labels', 'editor']) assert.equal((await fetch(`${ed.url}src/web/client/${m}.js`)).status, 200, `${m}.js is served`);
     const state = await get<{ campaigns: { slug: string; description: string; items: { id: string; format: string; title: string }[] }[] }>('campaigns');
     assert.equal(state.campaigns[0]?.description, 'Offers for April');
     assert.deepEqual(state.campaigns[0]?.items.map((d) => [d.id, d.format, d.title]), [['v1', '9:16', 'Big deal']]);

@@ -57,7 +57,7 @@ const HTML_FILE = path.join(PKG_ROOT, 'src', 'web', 'editor.html');
 // The browser modules are compiled from src/web/client/*.ts, plus the pure CSS builders of the engine
 // (the editor draws moves, styles and brand colors live with the same code as the PNG).
 const DIST = path.join(PKG_ROOT, 'dist');
-const CLIENT_MODULE = /^\/src\/(web\/client\/[a-z-]+|engine\/(style|theme))\.js$/;
+const CLIENT_MODULE = /^\/src\/(web\/client\/[a-z0-9-]+|engine\/(style|theme))\.js$/;
 
 class HttpError extends Error {
   constructor(public status: number, message: string) { super(message); }

@@ -45,6 +45,8 @@ Release: same version in `package.json` and `manifest.json`, then push tag `v<ve
 
 ## Rules
 
+- **English is the main language of the app**; the UI is multilingual. Editor words live in `src/web/client/i18n.ts` (`TEXT.en` is the default and the fallback, `TEXT.es` a translation; `pickLang`: saved choice, then the browser languages, else English; a selector in the side bar). `test/i18n.test.ts` fails when a key or a `{placeholder}` is missing in any language, or when the editor uses a key that does not exist. Server and MCP texts are English.
+
 - **Components have no JavaScript.** Render pages run with JavaScript off and load only `https:` and `data:`. `validateComponent` refuses scripts, event attributes, other URL schemes, unknown fields and personal data.
 - **No raw HTML field.** Every value is escaped; `rich` and `list` add only `<em>`, `<br>`, `<span>`. A missing field is empty, never the manifest example.
 - Values that go into CSS are cleaned so that they cannot close a rule or the `<style>` tag. Layer ids: `^[A-Za-z][\w-]{0,63}$`.

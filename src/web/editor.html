@@ -127,6 +127,8 @@
   #render.stale::after { content: ''; position: absolute; right: -4px; top: -4px; width: 11px; height: 11px; border-radius: 50%; background: var(--warn); border: 2px solid var(--bg); }
   #saving { cursor: help; }
   .ask { max-width: 420px; font-size: 14px; }
+  .langsel { display: flex; align-items: center; gap: 6px; margin-top: 18px; color: var(--muted); font-size: 12px; }
+  .langsel select { width: auto; padding: 3px 6px; font-size: 12px; }
   .brandbox { cursor: pointer; } .brandbox:hover { border-color: var(--accent); }
   /* Formats */
   .fmts { width: min(560px, 86vw); }
@@ -198,6 +200,7 @@
     <div id="campaigns"></div>
     <details class="sect" id="archivedBox"><summary id="archivedTitle"></summary><div id="archived"></div></details>
     <details class="sect" id="binBox"><summary id="binTitle"></summary><p class="help" data-i18n="binHelp"></p><div id="bin"></div></details>
+    <label class="langsel"><span>🌐</span><select id="langSel" data-i18n-title="language"></select></label>
   </aside>
   <main>
     <div class="bar">
