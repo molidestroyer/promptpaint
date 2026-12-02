@@ -13,7 +13,9 @@ import {
 } from './engine/index.js';
 import { DEFAULT_SKIN_DIR } from './paths.js';
 import { componentDirs, home, userComponentsDir } from './store.js';
-import type { ComponentManifest, GalleryEntry, Slide } from './types.js';
+import { lintGalleryRepo, listRepoComponents, nextCode } from './gallery-repo.js';
+import type { Category } from './engine/index.js';
+import type { ComponentManifest, GalleryCollection, GalleryEntry, Slide } from './types.js';
 
 const run = promisify(execFile);
 export const GALLERY_REPO = 'molidestroyer/promptpaint-gallery';
@@ -29,16 +31,24 @@ async function fetchText(url: string, maxBytes = 512 * 1024): Promise<string> {
   return text;
 }
 
-export async function galleryIndex({ refresh = false } = {}): Promise<GalleryEntry[]> {
+export interface GalleryData { components: GalleryEntry[]; collections: GalleryCollection[] }
+
+/** The gallery index (components + collections), cached for 1 hour in the data folder. */
+export async function galleryData({ refresh = false } = {}): Promise<GalleryData> {
   const cache = path.join(home(), 'cache', 'gallery-index.json');
   if (!refresh && fs.existsSync(cache) && Date.now() - fs.statSync(cache).mtimeMs < CACHE_MS) {
-    return JSON.parse(fs.readFileSync(cache, 'utf8')) as GalleryEntry[];
+    const c = JSON.parse(fs.readFileSync(cache, 'utf8')) as Partial<GalleryData> | GalleryEntry[];
+    if (!Array.isArray(c) && Array.isArray(c.components)) return { components: c.components, collections: c.collections ?? [] };
   }
-  const data = JSON.parse(await fetchText(INDEX_URL(), 5 * 1024 * 1024)) as { components?: GalleryEntry[] };
-  const list = Array.isArray(data.components) ? data.components : [];
+  const data = JSON.parse(await fetchText(INDEX_URL(), 5 * 1024 * 1024)) as Partial<GalleryData>;
+  const out: GalleryData = { components: Array.isArray(data.components) ? data.components : [], collections: Array.isArray(data.collections) ? data.collections : [] };
   fs.mkdirSync(path.dirname(cache), { recursive: true });
-  fs.writeFileSync(cache, JSON.stringify(list));
-  return list;
+  fs.writeFileSync(cache, JSON.stringify(out));
+  return out;
+}
+
+export async function galleryIndex({ refresh = false } = {}): Promise<GalleryEntry[]> {
+  return (await galleryData({ refresh })).components;
 }
 
 export interface GalleryQuery {
@@ -46,6 +56,10 @@ export interface GalleryQuery {
   category?: string | undefined;
   format?: string | undefined;
   tag?: string | undefined;
+  sector?: string | undefined;
+  slideRole?: string | undefined;
+  /** Only the codes of this collection (pack). */
+  codes?: string[] | undefined;
   limit?: number | undefined;
 }
 
@@ -53,10 +67,13 @@ export interface GalleryQuery {
 export function searchEntries(list: GalleryEntry[], q: GalleryQuery): GalleryEntry[] {
   const words = String(q.query ?? '').toLowerCase().split(/\s+/).filter((w) => w.length > 1);
   return list
-    .filter((e) => (!q.category || e.category === q.category) && (!q.format || e.format === q.format) && (!q.tag || e.tags.includes(q.tag)))
+    .filter((e) => (!q.category || e.category === q.category) && (!q.format || e.format === q.format) && (!q.tag || e.tags.includes(q.tag))
+      && (!q.sector || (e.sectors ?? []).includes(q.sector)) && (!q.slideRole || e.slideRole === q.slideRole) && (!q.codes || q.codes.includes(e.code)))
     .map((e) => {
-      const hay = { name: e.name.toLowerCase(), tags: e.tags.join(' '), text: `${e.description} ${e.category}`.toLowerCase() };
-      const score = words.reduce((s, w) => s + (hay.name.includes(w) ? 3 : 0) + (hay.tags.includes(w) ? 2 : 0) + (hay.text.includes(w) ? 1 : 0), 0);
+      const hay = { name: e.name.toLowerCase(), tags: [...e.tags, ...(e.sectors ?? [])].join(' '), text: `${e.description} ${e.category} ${e.id}`.toLowerCase() };
+      // A code or an id written exactly wins over everything.
+      const exact = words.some((w) => w === (e.code ?? '').toLowerCase() || w === e.id) ? 100 : 0;
+      const score = exact + words.reduce((s, w) => s + (hay.name.includes(w) ? 3 : 0) + (hay.tags.includes(w) ? 2 : 0) + (hay.text.includes(w) ? 1 : 0), 0);
       return { e, score };
     })
     .filter((x) => !words.length || x.score > 0)
@@ -81,11 +98,18 @@ function assertNotBuiltin(id: string): void {
   if (fs.existsSync(path.join(BUILTIN_DIR, id))) throw new Error(`"${id}" is a built-in component. Use another id.`);
 }
 
-export async function installComponent(id: string): Promise<{ id: string; dir: string }> {
+/** Find a gallery component by its code ("OFR-003", any case) or its id. */
+export function resolveRef(list: GalleryEntry[], ref: string): GalleryEntry | undefined {
+  const r = ref.trim();
+  return list.find((e) => (e.code ?? '').toUpperCase() === r.toUpperCase()) ?? list.find((e) => e.id === r.toLowerCase());
+}
+
+export async function installComponent(ref: string): Promise<{ id: string; code: string; dir: string }> {
+  const entry = resolveRef(await galleryIndex(), ref) ?? resolveRef(await galleryIndex({ refresh: true }), ref);
+  if (!entry) throw new Error(`"${ref}" is not in the gallery (use a code like OFR-003 or an id)`);
+  const id = entry.id;
   if (!COMPONENT_ID.test(id)) throw new Error(`Bad component id "${id}"`);
   assertNotBuiltin(id);
-  const entry = (await galleryIndex()).find((e) => e.id === id) ?? (await galleryIndex({ refresh: true })).find((e) => e.id === id);
-  if (!entry) throw new Error(`"${id}" is not in the gallery`);
   // Only files of the gallery repository: the index cannot send us to another server.
   for (const u of [entry.manifestUrl, entry.templateUrl]) {
     if (!u.startsWith(RAW_PREFIX)) throw new Error(`Gallery: unexpected address ${u}`);
@@ -94,7 +118,7 @@ export async function installComponent(id: string): Promise<{ id: string; dir: s
   const html = await fetchText(entry.templateUrl);
   const errs = validateComponent(manifest, html, { id });
   if (errs.length) throw new Error(`The gallery component "${id}" does not pass the checks:\n- ${errs.join('\n- ')}`);
-  return { id, dir: writeComponent(id, manifest, html) };
+  return { id, code: entry.code, dir: writeComponent(id, manifest, html) };
 }
 
 /** Save a component that the AI wrote, or a copy of a design (base template + its adjust CSS). */
@@ -136,7 +160,15 @@ async function gh(args: string[], cwd?: string): Promise<string> {
 }
 const git = async (args: string[], cwd: string): Promise<void> => { await run('git', args, { cwd, windowsHide: true }); };
 
-export async function shareComponent(id: string, { author }: { author?: string | undefined } = {}): Promise<{ url: string; thumbnail: string }> {
+export interface ShareOptions {
+  /** Business sectors from the gallery taxonomy, e.g. ["real-estate"]. */
+  sectors: string[];
+  slideRole?: 'cover' | 'body' | 'cta' | undefined;
+}
+
+const bumpPatch = (v: string): string => v.replace(/(\d+)$/, (n) => String(Number(n) + 1));
+
+export async function shareComponent(id: string, opts: ShareOptions): Promise<{ url: string; code: string; path: string; thumbnail: string }> {
   const comp = getComponent(id, [userComponentsDir()]);
   const manifest: ComponentManifest = {
     name: comp.name, description: comp.description, format: comp.format, category: comp.category, tags: comp.tags, params: comp.params,
@@ -162,22 +194,35 @@ export async function shareComponent(id: string, { author }: { author?: string |
     await git(['fetch', '--depth', '1', 'upstream', 'main'], work);
     const branch = `component/${id}`;
     await git(['checkout', '-B', branch, 'upstream/main'], work);
-    const dest = path.join(work, 'components', id);
+    // components/<category>/<id>/, with the next free code of the category and the gallery fields.
+    const rel = `components/${comp.category}/${id}`;
+    const dest = path.join(work, rel);
+    const all = listRepoComponents(work);
+    const existing = all.find((c) => c.id === id);
+    const retired = (JSON.parse(fs.readFileSync(path.join(work, 'taxonomy.json'), 'utf8')) as { retiredCodes?: string[] }).retiredCodes ?? [];
+    const code = existing?.manifest.code ?? nextCode(comp.category as Category, [...all.map((c) => c.manifest.code ?? ''), ...retired]);
+    const full: ComponentManifest = {
+      schemaVersion: 1, code, ...manifest, sectors: opts.sectors, ...(opts.slideRole ? { slideRole: opts.slideRole } : {}),
+      author: login, version: existing?.manifest.version ? bumpPatch(existing.manifest.version) : '1.0.0', license: 'MIT',
+    };
     fs.mkdirSync(dest, { recursive: true });
-    fs.writeFileSync(path.join(dest, 'manifest.json'), JSON.stringify({ ...manifest, author: author || login }, null, 2) + '\n');
+    fs.writeFileSync(path.join(dest, 'manifest.json'), JSON.stringify(full, null, 2) + '\n');
     fs.writeFileSync(path.join(dest, 'template.html'), comp.html);
     fs.copyFileSync(thumbFile, path.join(dest, 'thumb.jpg'));
+    // The same checks as the gallery CI, before anything leaves this computer.
+    const problems = lintGalleryRepo(work, [dest]);
+    if (problems.length) throw new Error(`The gallery would refuse it:\n- ${problems.join('\n- ')}`);
     await git(['add', 'components'], work);
     await git(['-c', `user.name=${login}`, '-c', `user.email=${login}@users.noreply.github.com`, 'commit', '-m', `feat(component): add ${id}`], work);
     await git(['push', '--force', '-u', 'origin', branch], work);
-    const body = `New component **${comp.name}** (${comp.format}, ${comp.category}).\n\n${comp.description}\n\nTags: ${comp.tags.join(', ')}\n\nSent from promptpaint.`;
+    const body = `New component **${comp.name}** · ${code} (${comp.format}, ${comp.category}, sectors: ${opts.sectors.join(', ')}).\n\n${comp.description}\n\nTags: ${comp.tags.join(', ')}\n\nSent from promptpaint.`;
     const url = await gh(['pr', 'create', '--repo', GALLERY_REPO, '--head', `${login}:${branch}`, '--base', 'main', '--title', `New component: ${id}`, '--body', body], work)
       .catch(async (e: Error) => {
         // A pull request for this branch is already open: the push updated it.
         if (/already exists/i.test(e.message)) return gh(['pr', 'view', `${login}:${branch}`, '--repo', GALLERY_REPO, '--json', 'url', '--jq', '.url'], work);
         throw e;
       });
-    return { url, thumbnail: thumbFile };
+    return { url, code, path: rel, thumbnail: thumbFile };
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }

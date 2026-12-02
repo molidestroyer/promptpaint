@@ -148,13 +148,18 @@ test('editor server: host check, token and sandboxed preview', needsBrowser, asy
 });
 
 test('gallery: search is deterministic, templateFromSlide keeps manual moves', () => {
-  const e = (id: string, name: string, tags: string[], category = 'offer'): GalleryEntry => ({
-    id, name, description: `${name} description`, format: '4:5', category, tags, author: 'a', thumbnail: '', manifestUrl: '', templateUrl: '',
+  let n = 0;
+  const e = (id: string, name: string, tags: string[], category = 'offer', sectors = ['general']): GalleryEntry => ({
+    id, code: `OFR-00${++n}`, path: `components/${category}/${id}`, name, description: `${name} description`, format: '4:5', category, tags, sectors,
+    version: '1.0.0', author: 'a', thumbnail: '', manifestUrl: '', templateUrl: '',
   });
-  const list = [e('a', 'Flat for sale', ['real-estate']), e('b', 'Pizza night', ['food'], 'food'), e('c', 'Sale banner', ['sale'])];
+  const list = [e('a', 'Flat for sale', ['photo'], 'offer', ['real-estate']), e('b', 'Pizza night', ['food'], 'food', ['food']), e('c', 'Sale banner', ['sale'])];
   assert.deepEqual(searchEntries(list, { query: 'sale' }).map((x) => x.id), ['c', 'a'], 'name + tag beats name only');
   assert.deepEqual(searchEntries(list, { category: 'food' }).map((x) => x.id), ['b']);
   assert.deepEqual(searchEntries(list, { query: 'sale', tag: 'sale' }).map((x) => x.id), ['c']);
+  assert.deepEqual(searchEntries(list, { sector: 'real-estate' }).map((x) => x.id), ['a']);
+  assert.equal(searchEntries(list, { query: 'ofr-002' })[0]?.id, 'b', 'a code finds its template first');
+  assert.deepEqual(searchEntries(list, { codes: ['OFR-003'] }).map((x) => x.id), ['c'], 'a pack');
 
   const html = templateFromSlide({ component: 'cover-16x9', adjust: { title: { x: 10, scale: 1.2 } } });
   assert.match(html, /\[data-layer-id="title"\] \{ translate: 10px 0px; scale: 1.2; \}/);
@@ -163,24 +168,51 @@ test('gallery: search is deterministic, templateFromSlide keeps manual moves', (
   assert.deepEqual(validateComponent(manifest, html, { id: 'cover-moved' }), []);
 });
 
-test('CLI: validate and index build the gallery files', async () => {
+test('gallery repo: category folders, codes, taxonomy, duplicates, thumbnails and the index', async () => {
   const { cli } = await import('../src/cli.js');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'promptpaint-gallery-'));
-  const comp = path.join(dir, 'components', 'cover-copy');
-  fs.mkdirSync(comp, { recursive: true });
-  fs.cpSync(path.join('components', 'cover-16x9'), comp, { recursive: true });
+  const { lintGalleryRepo, nextCode, jpegSize } = await import('../src/gallery-repo.js');
+  const { CATEGORY_CODES } = await import('../src/engine/index.js');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'promptpaint-gallery-'));
+  const categories = Object.fromEntries(Object.entries(CATEGORY_CODES).map(([c, code]) => [c, { code, label: c, description: c }]));
+  fs.writeFileSync(path.join(root, 'taxonomy.json'), JSON.stringify({ categories, sectors: { general: { label: 'General' } }, tags: ['youtube', 'thumbnail', 'banner', 'title'] }));
+  // Smallest JPEG header that says 360 x 640.
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x02, 0x80, 0x01, 0x68, 0x03, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(jpegSize(jpeg), { w: 360, h: 640 });
+  const add = (cat: string, id: string, code: string, extra: Record<string, unknown> = {}): string => {
+    const dir = path.join(root, 'components', cat, id);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.copyFileSync(path.join('components', 'cover-16x9', 'template.html'), path.join(dir, 'template.html'));
+    const m = JSON.parse(fs.readFileSync(path.join('components', 'cover-16x9', 'manifest.json'), 'utf8')) as Record<string, unknown>;
+    fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ schemaVersion: 1, code, ...m, sectors: ['general'], author: 'someone', version: '1.0.0', license: 'MIT', ...extra }));
+    fs.writeFileSync(path.join(dir, 'thumb.jpg'), jpeg);
+    return dir;
+  };
+  const a = add('cover', 'cover-copy-16x9', 'CVR-001');
+  assert.deepEqual(lintGalleryRepo(root), []);
+  assert.equal(nextCode('cover', ['CVR-001', 'CVR-007', 'OFR-009']), 'CVR-008');
+
+  const b = add('offer', 'cover-other-16x9', 'CVR-001', { tags: ['nope'] });
+  fs.appendFileSync(path.join(b, 'template.html'), ' ');
+  const errs = lintGalleryRepo(root).join('\n');
+  assert.match(errs, /category is "cover" but the folder is "offer"/);
+  assert.match(errs, /code CVR-001 is also used/);
+  assert.match(errs, /same template as/, 'whitespace does not hide a copy');
+  assert.match(errs, /tag "nope" is not in taxonomy/);
+  assert.deepEqual(lintGalleryRepo(root, [a]).filter((e) => e.startsWith('components/offer')).filter((e) => /tag|folder/.test(e)), [], 'only changed folders get the deep checks');
+  fs.rmSync(b, { recursive: true });
+
   const log = console.log;
   console.log = () => {};
   try {
-    assert.equal(await cli(['validate', comp]), 0);
-    assert.equal(await cli(['index', path.join(dir, 'components'), 'https://raw.githubusercontent.com/o/r/abc', path.join(dir, 'index.json')]), 0);
-    fs.writeFileSync(path.join(comp, 'template.html'), '<script>1</script>');
-    assert.equal(await cli(['validate', comp]), 1);
+    assert.equal(await cli(['gallery', 'lint', root]), 0);
+    assert.equal(await cli(['gallery', 'index', root, 'https://raw.githubusercontent.com/o/r/abc', path.join(root, 'index.json')]), 0);
   } finally {
     console.log = log;
   }
-  const index = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8')) as { components: GalleryEntry[] };
-  assert.equal(index.components[0]?.templateUrl, 'https://raw.githubusercontent.com/o/r/abc/components/cover-copy/template.html');
+  const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8')) as { components: GalleryEntry[] };
+  assert.equal(index.components[0]?.code, 'CVR-001');
+  assert.equal(index.components[0]?.path, 'components/cover/cover-copy-16x9');
+  assert.equal(index.components[0]?.templateUrl, 'https://raw.githubusercontent.com/o/r/abc/components/cover/cover-copy-16x9/template.html');
 });
 
 test('install-claude keeps other settings, makes a backup and can be undone', async () => {

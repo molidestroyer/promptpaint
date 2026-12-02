@@ -89,10 +89,13 @@ or when they ask where the images are.
 
 ## Rule 9: gallery
 
-- To find more designs, call `search_gallery` and then `install_component`.
+- To find more designs, call `search_gallery` (filter by `sector` = the business of the brand, or a `collection` pack) and then
+  `install_component` with the **code** (e.g. `OFR-009`). When the user gives a code, install it directly.
+- Tell the user the code of a template that they like: they can ask for it again in any chat.
 - If the user likes a design very much, ask if they want to share it with the community.
   Only after a clear yes: make a component with `save_component` (from the design, with general example texts,
-  no names, phones, emails or prices of the user), choose a category and tags, and call `share_component`.
+  no names, phones, emails or prices of the user), choose a category, tags and 1-3 sectors, and call `share_component`.
+  It gets the next free code and goes to `components/<category>/<id>/` of the gallery.
   Sharing opens a pull request with the GitHub account of the user.
 
 ## Rule 10: support and updates
