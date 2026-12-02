@@ -267,12 +267,12 @@
   <ul class="ticks" lang="en">
     <li><b>One-click starts</b> in the <b>+</b> menu of Claude: <i>Make a post</i>, <i>Brand interview</i>, <i>New campaign</i>, <i>Carousel</i> and <i>Search the gallery</i>.</li>
     <li><b>Context you can attach:</b> the design guide, the workflows, your active brand and the gallery catalog with every code.</li>
-    <li><b>The promptpaint skill:</b> the installer adds it to Claude Code. For Claude Desktop or claude.ai, upload <a href="https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-skill.zip">promptpaint-skill.zip</a> once in <b>Customize → Skills → + → Upload a skill</b>.</li>
+    <li><b>The promptpaint skill:</b> the installer adds it to Claude Code. For Claude Desktop or claude.ai, upload <a href="https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-skill.zip">promptpaint-skill.zip</a> once: <a href="#install" data-pane-link="p5">see the 3 steps</a>.</li>
   </ul>
   <ul class="ticks" lang="es">
     <li><b>Atajos de un clic</b> en el menú <b>+</b> de Claude: <i>Crear post</i>, <i>Entrevista de marca</i>, <i>Campaña nueva</i>, <i>Carrusel</i> y <i>Buscar en la galería</i>.</li>
     <li><b>Contexto que puedes adjuntar:</b> la guía de diseño, los flujos de trabajo, tu marca activa y el catálogo de la galería con todos los códigos.</li>
-    <li><b>La skill de promptpaint:</b> el instalador la añade a Claude Code. Para Claude Desktop o claude.ai, sube <a href="https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-skill.zip">promptpaint-skill.zip</a> una vez en <b>Personalizar → Skills → + → Subir una skill</b>.</li>
+    <li><b>La skill de promptpaint:</b> el instalador la añade a Claude Code. Para Claude Desktop o claude.ai, sube <a href="https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-skill.zip">promptpaint-skill.zip</a> una vez: <a href="#install" data-pane-link="p5">mira los 3 pasos</a>.</li>
   </ul>
 </div></section>
 
@@ -288,7 +288,7 @@
   <div class="after">
     <div class="step"><h3 lang="en">Open the file</h3><h3 lang="es">Abre el archivo</h3><p lang="en">Double-click what you downloaded and click Next until it ends.</p><p lang="es">Haz doble clic en lo que has descargado y pulsa Siguiente hasta el final.</p></div>
     <div class="step"><h3 lang="en">It sets up your AI</h3><h3 lang="es">Configura tu IA</h3><p lang="en">It finds your AI apps and connects promptpaint. If Claude Desktop is open, it closes it for a moment and opens it again.</p><p lang="es">Busca tus apps de IA y conecta promptpaint. Si Claude Desktop está abierto, lo cierra un momento y lo vuelve a abrir.</p></div>
-    <div class="step"><h3 lang="en">Ask for a post</h3><h3 lang="es">Pide un post</h3><p lang="en">Start a new chat and write: <b>"Make me a post with promptpaint"</b>.</p><p lang="es">Empieza un chat nuevo y escribe: <b>«Hazme un post con promptpaint»</b>.</p></div>
+    <div class="step"><h3 lang="en">Ask for a post</h3><h3 lang="es">Pide un post</h3><p lang="en">At the end, a start guide opens with the last steps. Start a new chat and write: <b>"Make me a post with promptpaint"</b>.</p><p lang="es">Al terminar se abre una guía de inicio con los últimos pasos. Empieza un chat nuevo y escribe: <b>«Hazme un post con promptpaint»</b>.</p></div>
   </div>
   <div class="warn" lang="en"><b>Windows says "Windows protected your PC"?</b> Click <b>More info → Run anyway</b>. <b>Mac says it cannot check the developer?</b> Open <b>System Settings → Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b>. This happens because promptpaint is a free project and its installers are not signed with a paid certificate. The code is public on <a href="https://github.com/molidestroyer/promptpaint">GitHub</a> and the installers are built there.</div>
   <div class="warn" lang="es"><b>¿Windows dice «Windows protegió tu PC»?</b> Pulsa <b>Más información → Ejecutar de todas formas</b>. <b>¿El Mac dice que no puede comprobar el desarrollador?</b> Abre <b>Ajustes del Sistema → Privacidad y seguridad</b>, baja y pulsa <b>Abrir igualmente</b>. Pasa porque promptpaint es un proyecto gratuito y sus instaladores no están firmados con un certificado de pago. El código es público en <a href="https://github.com/molidestroyer/promptpaint">GitHub</a> y los instaladores se construyen allí.</div>
@@ -335,16 +335,20 @@ node bin/promptpaint.js uninstall     # remove promptpaint from every AI app
     </ol>
   </div>
   <div class="pane" id="p5">
+    <p lang="en">Only once, for Claude Desktop and claude.ai (Claude Code gets it from the installer by itself):</p>
+    <p lang="es">Solo una vez, para Claude Desktop y claude.ai (Claude Code la recibe sola con el instalador):</p>
     <ol lang="en">
-      <li>Download <a href="https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-skill.zip">promptpaint-skill.zip</a>. The installer also leaves a copy in your <code>promptpaint</code> folder.</li>
-      <li>In Claude Desktop or claude.ai, open <b>Customize → Skills</b>, click <b>+ → Upload a skill</b> and choose the ZIP. Code execution must be on (<b>Settings → Capabilities</b>).</li>
-      <li>Claude Code gets it by itself from the installer (<code>~/.claude/skills/promptpaint</code>). Developers: <code>node bin/promptpaint.js skill</code>.</li>
+      <li>Get the file <b>promptpaint-skill.zip</b>. The installer leaves it in your <code>promptpaint</code> folder and, at the end, can show it to you. Or <a href="https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-skill.zip">download it</a>.</li>
+      <li>Open <a href="https://claude.ai/customize/skills">claude.ai/customize/skills</a> with your Claude account. It is the <b>Customize → Skills</b> page of Claude.</li>
+      <li>Click <b>+</b>, then <b>Create skill → Upload a skill</b>, and choose the ZIP. Do not unzip it.</li>
     </ol>
     <ol lang="es">
-      <li>Descarga <a href="https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-skill.zip">promptpaint-skill.zip</a>. El instalador también deja una copia en tu carpeta <code>promptpaint</code>.</li>
-      <li>En Claude Desktop o claude.ai, abre <b>Personalizar → Skills</b>, pulsa <b>+ → Subir una skill</b> y elige el ZIP. La ejecución de código debe estar activada (<b>Ajustes → Capacidades</b>).</li>
-      <li>Claude Code la recibe sola con el instalador (<code>~/.claude/skills/promptpaint</code>). Desarrolladores: <code>node bin/promptpaint.js skill</code>.</li>
+      <li>Ten a mano el archivo <b>promptpaint-skill.zip</b>. El instalador lo deja en tu carpeta <code>promptpaint</code> y, al terminar, te lo puede mostrar. O <a href="https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-skill.zip">descárgalo</a>.</li>
+      <li>Abre <a href="https://claude.ai/customize/skills">claude.ai/customize/skills</a> con tu cuenta de Claude. Es la página <b>Customize → Skills</b> de Claude (con Claude en español, los nombres pueden salir traducidos).</li>
+      <li>Pulsa <b>+</b>, luego <b>Create skill → Upload a skill</b>, y elige el ZIP. No lo descomprimas.</li>
     </ol>
+    <p class="note" lang="en">No Skills page? Turn on <b>Code execution and file creation</b> in <b>Settings → Capabilities</b>. Developers: <code>node bin/promptpaint.js skill</code>.</p>
+    <p class="note" lang="es">¿No ves Skills? Activa <b>Code execution and file creation</b> (ejecución de código) en <b>Settings → Capabilities</b>. Desarrolladores: <code>node bin/promptpaint.js skill</code>.</p>
   </div>
 </div></section>
 
@@ -391,6 +395,10 @@ node bin/promptpaint.js uninstall     # remove promptpaint from every AI app
     document.querySelectorAll('.tab, .pane').forEach((x) => x.classList.remove('on'));
     t.classList.add('on'); document.getElementById(t.dataset.pane).classList.add('on');
   });
+  // "See the 3 steps" links open their tab.
+  document.querySelectorAll('[data-pane-link]').forEach((l) => l.addEventListener('click', () => {
+    document.querySelector(`.tab[data-pane="${l.dataset.paneLink}"]`)?.click();
+  }));
   // Highlight the download for this computer.
   const ua = navigator.userAgent;
   const mine = /Mac|iPhone|iPad/.test(ua) ? 'dlMac' : /Windows/.test(ua) ? 'dlWin' : '';

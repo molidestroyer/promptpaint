@@ -8,6 +8,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { findBrowser } from './engine/browser.js';
 import { CLIENTS, detectClients, install, uninstall, type ClientId, type InstallResult } from './install.js';
 import { installSkill, uninstallSkill, writeSkillZip } from './skill.js';
+import { writeWelcome } from './welcome.js';
 
 export interface Sys {
   platform: NodeJS.Platform;
@@ -133,7 +134,10 @@ const T = {
     data: 'Tus marcas, campañas e imágenes siguen en la carpeta promptpaint de tu usuario. Bórrala si ya no las quieres.',
     failed: (msg: string) => `✖ No se ha podido configurar: ${msg}`,
     skillCode: 'La skill de promptpaint (guía de diseño y flujos) está instalada en Claude Code.',
-    skillZip: (file: string) => `Para Claude Desktop o claude.ai, sube la skill en Personalizar → Skills → + → Subir una skill: ${file}`,
+    skillZip: 'Falta un paso para Claude Desktop: subir la skill de promptpaint. La guía de inicio te lo enseña.',
+    guide: (file: string) => `Guía de inicio, con los pasos y el mensaje para copiar: ${file}`,
+    openGuide: 'Abrir la guía de inicio',
+    ok: 'Listo',
   },
   en: {
     done: '✔ promptpaint is installed.',
@@ -149,7 +153,10 @@ const T = {
     data: 'Your brands, campaigns and images stay in the promptpaint folder of your user folder. Delete it if you no longer want them.',
     failed: (msg: string) => `✖ The setup failed: ${msg}`,
     skillCode: 'The promptpaint skill (design guide and workflows) is installed in Claude Code.',
-    skillZip: (file: string) => `For Claude Desktop or claude.ai, upload the skill in Customize → Skills → + → Upload a skill: ${file}`,
+    skillZip: 'One more step for Claude Desktop: upload the promptpaint skill. The start guide shows you how.',
+    guide: (file: string) => `Start guide, with the steps and the message to copy: ${file}`,
+    openGuide: 'Open the start guide',
+    ok: 'Done',
   },
 } as const;
 
@@ -161,7 +168,13 @@ export interface SetupOptions {
   sys?: Sys;
   hasBrowser?: () => boolean;
 }
-export interface SetupReport { ok: boolean; lines: string[]; results: InstallResult[] }
+export interface SetupReport {
+  ok: boolean; lines: string[]; results: InstallResult[];
+  /** The ZIP to upload in Claude Desktop / claude.ai, when it was written. */
+  skillZip?: string;
+  /** The start guide (local HTML page) that the installers open at the end. */
+  guide?: string;
+}
 
 const browserFound = (): boolean => {
   try { findBrowser(); return true; } catch { return false; }
@@ -169,15 +182,16 @@ const browserFound = (): boolean => {
 
 /** The skill: copied to Claude Code when it is there, and a ZIP to upload for Claude Desktop / claude.ai.
  *  A problem here never fails the setup: the MCP server works without the skill. */
-function skillLines(t: (typeof T)[Lang], results: InstallResult[]): string[] {
-  const out: string[] = [];
+function setupSkill(results: InstallResult[]): { claudeCode: boolean; zip?: string } {
+  let claudeCode = false;
+  let zip: string | undefined;
   try {
-    if (results.some((r) => r.client === 'claude-code')) { installSkill(); out.push(t.skillCode); }
+    if (results.some((r) => r.client === 'claude-code')) { installSkill(); claudeCode = true; }
   } catch { /* another skill with the same name: leave it */ }
   try {
-    if (results.some((r) => r.client === 'claude')) out.push(t.skillZip(writeSkillZip()));
+    if (results.some((r) => r.client === 'claude')) zip = writeSkillZip();
   } catch { /* no data folder: the ZIP can be made later with `promptpaint skill` */ }
-  return out;
+  return zip ? { claudeCode, zip } : { claudeCode };
 }
 
 export async function runSetup({ closeApps, lang, sys = realSys, hasBrowser = browserFound }: SetupOptions): Promise<SetupReport> {
@@ -203,10 +217,18 @@ export async function runSetup({ closeApps, lang, sys = realSys, hasBrowser = br
   }
   const others = results.map((r) => r.client).filter((c) => c !== 'claude');
   if (ok && others.length) lines.push(t.restartOthers(names(others)));
-  if (ok) lines.push(...skillLines(t, results));
-  if (ok) lines.push(t.next);
   if (!hasBrowser()) lines.push(t.noBrowser);
-  return { ok, lines, results };
+  if (!ok) return { ok, lines, results };
+  lines.push(t.next);
+  const skill = setupSkill(results);
+  if (skill.claudeCode) lines.push(t.skillCode);
+  if (skill.zip) lines.push(t.skillZip);
+  let guide: string | undefined;
+  try {
+    guide = writeWelcome({ lang, skillZip: skill.zip, claudeCode: skill.claudeCode, apps: names(results.map((r) => r.client)).split(', ') });
+    lines.push(t.guide(guide));
+  } catch { /* no data folder: the text above is enough */ }
+  return { ok, lines, results, ...(skill.zip ? { skillZip: skill.zip } : {}), ...(guide ? { guide } : {}) };
 }
 
 export async function runUninstall({ closeApps, lang, sys = realSys }: Omit<SetupOptions, 'hasBrowser'>): Promise<SetupReport> {
@@ -220,10 +242,27 @@ export async function runUninstall({ closeApps, lang, sys = realSys }: Omit<Setu
 }
 
 /** Show a message in a window (the installers have no console). */
-export function showDialog(text: string, sys: Sys = realSys): void {
+export interface DialogAction { label: string; /** a URL to open, or a file to show in Finder / Explorer */ open?: string; reveal?: string }
+
+/** Buttons for the end of the setup (macOS window): open the start guide, done. */
+export function setupActions(r: SetupReport, lang: Lang): DialogAction[] {
+  const t = T[lang];
+  return r.guide ? [{ label: t.ok }, { label: t.openGuide, open: r.guide }] : [];
+}
+
+/** Show a message in a window (the installers have no console). On macOS, a button can open a file or a page
+ *  (the last button is the default one). */
+export function showDialog(text: string, sys: Sys = realSys, actions: DialogAction[] = []): void {
   if (sys.platform === 'darwin') {
-    // The text goes as an argument, never inside the script.
-    sys.run('osascript', ['-e', 'on run argv', '-e', 'display dialog (item 1 of argv) with title "promptpaint" buttons {"OK"} default button 1', '-e', 'end run', text]);
+    const buttons = actions.length ? actions.map((a) => a.label) : ['OK'];
+    // The text and the labels go as arguments, never inside the script.
+    const script = ['on run argv', 'set n to count of argv', 'set b to items 2 thru n of argv',
+      'set r to display dialog (item 1 of argv) with title "promptpaint" buttons b default button (count of b)',
+      'return button returned of r', 'end run'];
+    const out = sys.run('osascript', [...script.flatMap((l) => ['-e', l]), text, ...buttons]).stdout.trim();
+    const a = actions.find((x) => x.label === out);
+    if (a?.reveal) sys.run('open', ['-R', a.reveal]);
+    else if (a?.open) sys.run('open', [a.open]);
   } else if (sys.platform === 'win32') {
     sys.run('powershell.exe', [...PS, "Add-Type -AssemblyName PresentationFramework; [void][System.Windows.MessageBox]::Show($env:PROMPTPAINT_MSG, 'promptpaint')"], { PROMPTPAINT_MSG: text });
   }

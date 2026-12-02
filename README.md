@@ -29,7 +29,7 @@ You need an AI app (Claude Desktop, Claude Code, Codex, Antigravity or Cursor) a
 | **Mac** (Apple chip or Intel) | [promptpaint-mac.pkg](https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-mac.pkg) |
 
 1. Double-click the file and click **Next** until it ends. It finds your AI apps and connects promptpaint to each one. If Claude Desktop is open, it closes it for a moment and opens it again.
-2. Start a new chat and write: **"Make me a post with promptpaint"**.
+2. A start guide opens (`promptpaint-start.html` in your `promptpaint` folder): big steps, the one-time skill upload for Claude Desktop, and the first message with a **Copy** button. Start a new chat and write: **"Make me a post with promptpaint"**.
 
 The installers are not signed yet. Windows: "Windows protected your PC" → **More info → Run anyway**. Mac: **System Settings → Privacy & Security → Open Anyway**. Details and what signing would cost: [installer/README.md](installer/README.md).
 
@@ -47,7 +47,7 @@ promptpaint brings its know-how to every new chat in two ways:
 | App | How it gets the skill |
 |---|---|
 | Claude Code | The installer (or `install`) copies it to `~/.claude/skills/promptpaint/`. |
-| Claude Desktop, claude.ai | Upload `promptpaint-skill.zip` once: **Customize → Skills → + → Upload a skill** (code execution on in **Settings → Capabilities**). The installer leaves the ZIP in your `promptpaint` folder; it is also in each [release](https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-skill.zip). |
+| Claude Desktop, claude.ai | Upload `promptpaint-skill.zip` once at [claude.ai/customize/skills](https://claude.ai/customize/skills): **+ → Create skill → Upload a skill** (code execution on: **Settings → Capabilities → Code execution and file creation**). The start guide that the installer opens at the end shows these steps with buttons. The installer leaves the ZIP in your `promptpaint` folder; it is also in each [release](https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-skill.zip). |
 | Others (Codex, Cursor, Antigravity) | They use the MCP prompts and the server instructions. |
 
 `node bin/promptpaint.js skill` copies the skill to Claude Code and writes the ZIP; `--zip <file>` chooses where, `--zip-only` skips Claude Code. The uninstall removes the Claude Code copy (only if it is ours).
