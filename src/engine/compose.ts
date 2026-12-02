@@ -6,10 +6,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fillTemplate, getComponent, BUILTIN_DIR } from './components.js';
+import { escapeHtml, fillTemplate, getComponent, BUILTIN_DIR } from './components.js';
 import { themeCss } from './theme.js';
-import { adjustCss, annotateFields, fieldStyleCss, fontImportCss, mergeTheme, usedFonts } from './style.js';
-import type { Component, ExtraImage, FormatId, Skin, Slide, ThemeOverride } from '../types.js';
+import { adjustCss, annotateFields, extraTextStyle, fieldStyleCss, fontImportCss, mergeTheme, textFonts, usedFonts } from './style.js';
+import type { Component, ExtraImage, ExtraText, FormatId, Skin, Slide, ThemeOverride } from '../types.js';
 
 export const FORMATS: Record<FormatId, { w: number; h: number; label: string }> = {
   '9:16': { w: 1080, h: 1920, label: 'Vertical: story, reel, status' },
@@ -71,6 +71,15 @@ export function imagesHtml(images: ExtraImage[] | undefined): string {
       l.shadow ? 'box-shadow:0 18px 40px rgba(0,0,0,.45)' : '',
     ].filter(Boolean).join(';');
     return `<img data-layer-id="image-${i + 1}" data-layer-name="Image ${i + 1}" src="${imageToDataUri(l.src).replace(/"/g, '%22')}" style="${style}">`;
+  }).join('\n');
+}
+
+/** Extra texts: escaped, with *accent* and | new lines like a rich field. */
+export function textsHtml(texts: ExtraText[] | undefined): string {
+  if (!Array.isArray(texts)) return '';
+  return texts.filter((t) => t && typeof t.text === 'string').map((t, i) => {
+    const body = escapeHtml(t.text).replace(/\*([^*]+)\*/g, '<em style="font-style:normal;color:var(--pp-accent-text)">$1</em>').replace(/\s*\|\s*/g, '<br>');
+    return `<div data-layer-id="text-${i + 1}" data-layer-name="Text ${i + 1}" data-pp-extra="${i}" style="${extraTextStyle(t).replace(/"/g, '')}">${body}</div>`;
   }).join('\n');
 }
 
@@ -142,7 +151,8 @@ export function composeSlide(slide: Slide, { skin: baseSkin, componentDirs = [BU
   }
   if (props.brandLogo) props.brandLogo = imageToDataUri(props.brandLogo);
 
-  const fonts = live ? '' : fontImportCss(usedFonts(slide.style).filter((f) => f !== skin?.fonts?.heading && f !== skin?.fonts?.body));
+  const extraFonts = textFonts(slide.texts);
+  const fonts = fontImportCss([...new Set([...(live ? [] : usedFonts(slide.style)), ...extraFonts])].filter((f) => f !== skin?.fonts?.heading && f !== skin?.fonts?.body));
   const style = `<style id="promptpaint">
 ${fonts}
 ${skinCss(skin)}
@@ -156,7 +166,7 @@ ${safeCss(slide.css)}
 </style>`;
   let html = fillTemplate(annotateFields(comp.html), props);
   html = html.includes('</head>') ? html.replace('</head>', `${style}\n</head>`) : style + html;
-  const extra = imagesHtml(slide.images);
+  const extra = [imagesHtml(slide.images), textsHtml(slide.texts)].filter(Boolean).join('\n');
   if (extra) html = html.includes('</body>') ? html.replace(/<\/body>(?![\s\S]*<\/body>)/, `${extra}\n</body>`) : html + extra;
   return { html, width: w, height: h, format, component: comp };
 }

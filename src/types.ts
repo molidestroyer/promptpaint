@@ -21,6 +21,10 @@ export interface LayerAdjust {
   rotate?: number;
   opacity?: number;
   hidden?: boolean;
+  /** Stacking order: higher = in front. */
+  z?: number;
+  /** Editor only: the part cannot be dragged (the AI must not move it either). */
+  locked?: boolean;
 }
 
 /** An extra picture on top of the component (a logo, a sticker). */
@@ -70,6 +74,22 @@ export interface ThemeOverride {
   fonts?: { heading?: string; body?: string };
 }
 
+/** An extra text on top of the component, added in the editor or by the AI. */
+export interface ExtraText {
+  text: string;
+  x?: number;
+  y?: number;
+  /** Width in px (the text wraps); default: as wide as the text. */
+  w?: number;
+  font?: string;
+  size?: number;
+  weight?: number;
+  color?: string;
+  fill?: string;
+  align?: 'left' | 'center' | 'right';
+  rotate?: number;
+}
+
 export interface Slide {
   component: string;
   props?: Record<string, string>;
@@ -78,6 +98,8 @@ export interface Slide {
   backgroundTint?: string;
   adjust?: Record<string, LayerAdjust>;
   images?: ExtraImage[];
+  /** Extra texts on top (a sticker text, a note, a second claim). */
+  texts?: ExtraText[];
   css?: string;
   /** Look per field (text font, size, color; photo crop), keyed by the field name. */
   style?: Record<string, FieldStyle>;
@@ -163,6 +185,10 @@ export interface Design {
   seamless?: boolean;
   /** Brand colors / fonts for all the slides of this design. */
   theme?: ThemeOverride;
+  /** Last automatic review per slide number ("1", "2"…), written by each render. */
+  review?: Record<string, { layer: string; kind: string; message: string }[]>;
+  /** This design was made from another one in a new format. */
+  variantOf?: string;
   createdAt: string;
   updatedAt?: string;
   /** Set by the visual editor: the AI must keep these manual changes. */

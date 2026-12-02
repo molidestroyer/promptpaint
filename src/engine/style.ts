@@ -6,7 +6,7 @@
 // - annotateFields: marks the element that shows {{field}} with data-pp-field, so that the
 //   editor can edit the text in place and the style can target it.
 // - mergeTheme: skin + design theme + slide theme.
-import type { FieldStyle, LayerAdjust, Skin, ThemeOverride } from '../types.js';
+import type { ExtraText, FieldStyle, LayerAdjust, Skin, ThemeOverride } from '../types.js';
 
 export const LAYER_ID = /^[A-Za-z][\w-]{0,63}$/;
 export const FIELD_KEY = /^[A-Za-z]\w{0,63}$/;
@@ -49,6 +49,7 @@ export function adjustCss(adjust: Record<string, LayerAdjust> | undefined): stri
       num(a.rotate, 0) ? `rotate: ${num(a.rotate, 0)}deg !important` : '',
       a.opacity != null ? `opacity: ${clamp(num(a.opacity, 1), 0, 1)} !important` : '',
       a.hidden ? 'display: none !important' : '',
+      a.z != null && Number.isFinite(Number(a.z)) ? `z-index: ${Math.round(clamp(num(a.z, 0), -50, 200))} !important` : '',
     ].filter(Boolean);
     return `[data-layer-id="${id}"] { ${rules.join('; ')}; }`;
   }).join('\n');
@@ -83,6 +84,45 @@ export function cleanFieldStyle(raw: unknown, field = 'field'): FieldStyle {
     }
   }
   return out;
+}
+
+/** Check an extra text (editor or AI). */
+export function cleanExtraText(raw: unknown, i = 0): ExtraText {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error(`texts[${i}] must be an object with "text"`);
+  const r = raw as Record<string, unknown>;
+  const bad = (k: string, why: string): never => { throw new Error(`texts[${i}].${k}: ${why}`); };
+  const out: ExtraText = { text: String(r.text ?? '').slice(0, 300) };
+  for (const [k, v] of Object.entries(r)) {
+    if (v === null || v === undefined || v === '' || k === 'text') continue;
+    switch (k) {
+      case 'x': case 'y': out[k] = clamp(num(v, 0), -4000, 4000); break;
+      case 'w': out.w = clamp(num(v, 400), 20, 4000); break;
+      case 'rotate': out.rotate = clamp(num(v, 0), -360, 360); break;
+      case 'size': out.size = clamp(num(v, 48), 6, 600); break;
+      case 'weight': out.weight = clamp(Math.round(num(v, 700) / 100) * 100, 100, 900); break;
+      case 'font': if (!isFont(v)) bad(k, 'a font name like "Poppins"'); out.font = String(v).trim(); break;
+      case 'color': case 'fill': if (!isColor(v)) bad(k, 'a hex color or a brand token'); out[k] = String(v).trim(); break;
+      case 'align': if (v !== 'left' && v !== 'center' && v !== 'right') bad(k, 'left, center or right'); out.align = v as ExtraText['align']; break;
+      default: bad(k, 'unknown key. Keys: text, x, y, w, font, size, weight, color, fill, align, rotate');
+    }
+  }
+  return out;
+}
+
+/** Inline style of an extra text (all values checked: numbers, hex / token colors, font names). */
+export function extraTextStyle(t: ExtraText): string {
+  const color = colorCss(t.color) ?? 'var(--pp-text)';
+  const fill = colorCss(t.fill);
+  return [
+    'position:absolute', `left:${num(t.x, 80)}px`, `top:${num(t.y, 80)}px`,
+    t.w ? `width:${clamp(num(t.w, 400), 20, 4000)}px` : 'max-width:90%',
+    `font-family:${isFont(t.font) ? `'${t.font.trim()}', ` : ''}var(--pp-font-heading)`,
+    `font-size:${clamp(num(t.size, 56), 6, 600)}px`, `font-weight:${clamp(num(t.weight, 800), 100, 900)}`,
+    `color:${color}`, fill ? `background:${fill};padding:.25em .6em;border-radius:.4em` : '',
+    `text-align:${t.align === 'center' || t.align === 'right' ? t.align : 'left'}`,
+    'line-height:1.1', 'z-index:60', 'white-space:pre-wrap',
+    num(t.rotate, 0) ? `rotate:${num(t.rotate, 0)}deg` : '',
+  ].filter(Boolean).join(';');
 }
 
 export function cleanTheme(raw: unknown): ThemeOverride {
@@ -151,6 +191,10 @@ export function usedFonts(style: Record<string, FieldStyle> | undefined, ...them
   for (const s of Object.values(style ?? {})) if (isFont(s?.font)) set.add(s.font.trim());
   for (const t of themes) for (const f of [t?.fonts?.heading, t?.fonts?.body]) if (isFont(f)) set.add(f.trim());
   return [...set];
+}
+
+export function textFonts(texts: ExtraText[] | undefined): string[] {
+  return [...new Set((texts ?? []).map((t) => t.font).filter(isFont).map((f) => f.trim()))];
 }
 
 export function fontImportCss(families: string[]): string {

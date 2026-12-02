@@ -91,6 +91,10 @@ In the editor the user can: edit texts in place (double click), change font, siz
 change the brand colors and fonts (one slide, the design, or the brand), replace and crop photos (drop or paste),
 move, scale and turn parts with guides, and undo / redo (also your changes). Call `open_editor` when the user wants
 to adjust by hand, or when they ask where the images are.
+The user can also lock a part (then `edit_slide` refuses to move it: ask the user to unlock it), change the
+stacking order, add extra texts (`texts`), logos and stickers (`images`), and make the same design in another
+format. For "the story version" or "now for LinkedIn", call `make_variant` first; use `render_design` only when
+it says there is no template for that format.
 
 ## Rule 9: gallery
 

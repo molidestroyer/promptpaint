@@ -5,7 +5,7 @@
 // The editor reaches into it (same origin) to measure the parts, to draw moves, styles and brand colors
 // live with the same CSS functions as the PNG, and to edit a text in place. The server only saves:
 // there is no headless-browser round trip while you edit. "Make PNG" renders the real images.
-import type { Campaign, Design, FieldStyle, LayerAdjust, Skin, Slide, ThemeOverride } from '../../types.js';
+import type { Campaign, Design, ExtraText, FieldStyle, LayerAdjust, Skin, Slide, ThemeOverride } from '../../types.js';
 import { adjustCss, fieldStyleCss, fontImportCss, mergeTheme, usedFonts, COLOR_TOKENS } from '../../engine/style.js';
 import { contrast, parseHex, themeFromSkin } from '../../engine/theme.js';
 import { History } from './history.js';
@@ -13,7 +13,7 @@ import { snapAngle, snapMove, snapTargets, type Rect } from './snap.js';
 import { charsLeft, htmlToValue } from './rich.js';
 
 interface CampaignRow { slug: string; title: string; archived: boolean; designs: number; renders: number }
-interface Brand { name: string; colors: NonNullable<Skin['colors']>; fonts: NonNullable<Skin['fonts']> }
+interface Brand { name: string; colors: NonNullable<Skin['colors']>; fonts: NonNullable<Skin['fonts']>; logo?: string }
 interface State {
   campaigns: CampaignRow[]; skin: string | null; brand: Brand; fonts: string[]; support: { url: string } | null;
   update: { current: string; latest: string; url: string } | null; cloud: boolean;
@@ -54,6 +54,12 @@ const TEXT: Record<string, Record<string, string>> = {
     kEsc: 'Done / deselect', kTab: 'Next part', kDup: 'Duplicate the slide', kPng: 'Make PNG', kSlides: 'Previous / next slide', kAlt: 'Drag without guides',
     kShift: 'Turn in 15° steps', kWheel: 'Scale the part under the mouse', kPaste: 'Paste a photo into the selected part',
     tokenHint: 'Brand colors follow your brand when it changes.', custom: 'Other color', clear: 'None',
+    front: 'Bring to front', back: 'Send to back', lock: 'Lock / unlock (the AI will not move it either)', remove: 'Delete',
+    addText: '+ Text', addLogo: '+ Logo', addImage: '+ Image', newText: 'New text', noLogo: 'Your brand has no logo yet.',
+    extraText: 'Extra text', formats: 'Formats', formatsTitle: 'Same design in another format', formatsHelp: 'A new design with the same texts, photos and colors, in a template of the same kind.',
+    noTemplate: 'no template of this kind in this format: ask the AI', variantDone: 'New design {d} ready',
+    review: 'Automatic review', reviewOk: 'No problems in the last PNG.', reviewOld: 'From the last PNG: press Make PNG to check again.',
+    f916: 'Story / reel', f45: 'Post / carousel', f11: 'Square', f169: 'Banner / cover', locked: 'locked',
   },
   es: {
     campaigns: 'Campañas', archived: 'Archivadas', reset: 'Restablecer', render: 'Hacer PNG', download: 'Descargar PNG',
@@ -83,6 +89,12 @@ const TEXT: Record<string, Record<string, string>> = {
     kEsc: 'Terminar / soltar', kTab: 'Siguiente parte', kDup: 'Duplicar la diapositiva', kPng: 'Hacer PNG', kSlides: 'Diapositiva anterior / siguiente', kAlt: 'Arrastrar sin guías',
     kShift: 'Girar de 15° en 15°', kWheel: 'Escalar la parte bajo el ratón', kPaste: 'Pegar una foto en la parte elegida',
     tokenHint: 'Los colores de marca cambian solos si cambias la marca.', custom: 'Otro color', clear: 'Ninguno',
+    front: 'Traer al frente', back: 'Enviar al fondo', lock: 'Bloquear / desbloquear (la IA tampoco la moverá)', remove: 'Borrar',
+    addText: '+ Texto', addLogo: '+ Logo', addImage: '+ Imagen', newText: 'Texto nuevo', noLogo: 'Tu marca todavía no tiene logo.',
+    extraText: 'Texto añadido', formats: 'Formatos', formatsTitle: 'El mismo diseño en otro formato', formatsHelp: 'Un diseño nuevo con los mismos textos, fotos y colores, en una plantilla del mismo tipo.',
+    noTemplate: 'no hay plantilla de este tipo en este formato: pídeselo a la IA', variantDone: 'Diseño nuevo {d} listo',
+    review: 'Revisión automática', reviewOk: 'Sin problemas en el último PNG.', reviewOld: 'Del último PNG: pulsa Hacer PNG para revisar otra vez.',
+    f916: 'Story / reel', f45: 'Post / carrusel', f11: 'Cuadrado', f169: 'Banner / portada', locked: 'bloqueada',
   },
 };
 const lang = navigator.language.toLowerCase().startsWith('es') ? 'es' : 'en';
@@ -130,6 +142,8 @@ let pending = 0;
 let base: Snapshot | null = null;
 const history = new History<Snapshot>();
 let queue: Promise<unknown> = Promise.resolve();
+/** After the next preview load: select this part and write on it (a text just added). */
+let editAfterLoad: string | null = null;
 
 const design = (): Design | undefined => (campaign && designId ? campaign.designs[designId] : undefined);
 const slide = (): Slide | undefined => design()?.slides[slideNo - 1];
@@ -142,6 +156,8 @@ const snap = (): Snapshot => structuredClone({ slides: design()?.slides ?? [], t
 const brandSkin = (): Skin => ({ name: state?.brand.name ?? '', colors: state?.brand.colors ?? {}, fonts: state?.brand.fonts ?? {} });
 const mergedSkin = (): Skin => mergeTheme(brandSkin(), design()?.theme, slide()?.theme);
 const isImageField = (e: Element): boolean => e.getAttribute('data-pp-kind') === 'image';
+const extraIndex = (e: Element): number | null => (e.hasAttribute('data-pp-extra') ? Number(e.getAttribute('data-pp-extra')) : null);
+const issuesOf = (): { layer: string; kind: string; message: string }[] => design()?.review?.[String(slideNo)] ?? [];
 /** Manifest labels carry hints for the AI in brackets: the person sees only the name. */
 const shortLabel = (p: Param | undefined, fallback: string): string => (p?.label.split('(')[0]?.trim() || fallback);
 
@@ -326,7 +342,7 @@ const reopen = (): Promise<void> => (campaign ? openCampaign(campaign.slug, true
 function drawTabs(): void {
   const ids = campaign ? Object.keys(campaign.designs) : [];
   $('designs').replaceChildren(...ids.map((id) => {
-    const b = el('button', { textContent: id, className: id === designId ? 'primary' : '' });
+    const b = el('button', { textContent: id, className: id === designId ? 'primary' : '', title: campaign?.designs[id]?.note ?? '' });
     b.onclick = () => { designId = id; slideNo = 1; selected = null; history.clear(); drawUndo(); drawTabs(); drawFilm(); drawCaption(); loadFrame(); drawPanels(); };
     return b;
   }));
@@ -427,6 +443,16 @@ function loadFrame(): void {
     doc = next.contentDocument;
     applyLive();
     void doc?.fonts.ready.then(() => { measure(); drawOverlay(); });
+    if (editAfterLoad) {
+      const id = editAfterLoad;
+      editAfterLoad = null;
+      setTimeout(() => {
+        const l = layers.find((x) => x.id === id);
+        const f = l?.fields[0];
+        if (l) { selected = l.id; drawOverlay(); drawPanels(); }
+        if (f) startEdit(f);
+      }, 150);
+    }
     setTimeout(() => { measure(); drawOverlay(); }, 400);
   };
   canvas.insertBefore(next, overlay);
@@ -466,7 +492,7 @@ function measure(): void {
   layers = [...doc.querySelectorAll<HTMLElement>('[data-layer-id]')].map((e) => {
     const r = e.getBoundingClientRect();
     const cs = doc?.defaultView?.getComputedStyle(e);
-    const fields = [...(e.matches('[data-pp-field]') ? [e] : []), ...e.querySelectorAll<HTMLElement>('[data-pp-field]')];
+    const fields = [...(e.matches('[data-pp-field],[data-pp-extra]') ? [e] : []), ...e.querySelectorAll<HTMLElement>('[data-pp-field]')];
     return {
       id: e.dataset.layerId ?? '', name: e.dataset.layerName || e.dataset.layerId || '', el: e,
       rect: { x: r.x, y: r.y, w: r.width, h: r.height },
@@ -485,11 +511,15 @@ function drawOverlay(): void {
 function layerBox(l: Layer): HTMLElement {
   const sel = l.id === selected;
   const photo = l.fields.find(isImageField);
-  const cls = ['box', sel ? 'sel' : '', editing && l.el.contains(editing.el) ? 'edit' : '', cropField && photo?.dataset.ppField === cropField ? 'crop' : ''];
-  const box = el('div', { className: cls.filter(Boolean).join(' ') }, [el('span', { className: 'tag', textContent: l.name })]);
+  const locked = !!adjustOf(l.id).locked;
+  const issues = issuesOf().filter((i) => i.layer.split('+').includes(l.id));
+  const cls = ['box', sel ? 'sel' : '', editing && l.el.contains(editing.el) ? 'edit' : '', cropField && photo?.dataset.ppField === cropField ? 'crop' : '',
+    locked ? 'locked' : '', issues.length ? 'issue' : ''];
+  const box = el('div', { className: cls.filter(Boolean).join(' ') }, [el('span', { className: 'tag', textContent: `${locked ? '🔒 ' : ''}${issues.length ? '⚠ ' : ''}${l.name}` })]);
+  if (issues.length) box.title = issues.map((i) => i.message).join('\n');
   box.dataset.id = l.id;
   Object.assign(box.style, { left: `${l.rect.x * scale}px`, top: `${l.rect.y * scale}px`, width: `${l.rect.w * scale}px`, height: `${l.rect.h * scale}px` });
-  if (sel && !cropField) {
+  if (sel && !cropField && !locked) {
     const sh = el('div', { className: 'h scale' });
     const rh = el('div', { className: 'h rot' });
     sh.onpointerdown = (ev) => scaleDrag(ev, l, box);
@@ -506,7 +536,7 @@ function layerBox(l: Layer): HTMLElement {
       overlay?.querySelectorAll('.box').forEach((b) => b.classList.toggle('sel', b === box));
       drawPanels();
     }
-    moveDrag(ev, l, box);
+    if (!locked) moveDrag(ev, l, box);
   };
   box.ondblclick = (ev) => {
     const target = fieldAt(l, ev.clientX, ev.clientY);
@@ -652,8 +682,9 @@ function cropDrag(ev: PointerEvent, photo: HTMLElement): void {
 function startEdit(target: HTMLElement): void {
   if (!doc || !canvas) return;
   finishEdit(true);
-  const field = target.dataset.ppField ?? '';
-  const rich = target.hasAttribute('data-pp-rich');
+  const extra = extraIndex(target);
+  const field = extra != null ? `extra:${extra}` : target.dataset.ppField ?? '';
+  const rich = extra != null || target.hasAttribute('data-pp-rich');
   editing = { el: target, field, rich, before: target.innerHTML };
   const layer = layers.find((l) => l.el.contains(target));
   if (layer) selected = layer.id;
@@ -692,14 +723,75 @@ function finishEdit(save: boolean): void {
   e.el.oninput = null;
   e.el.onblur = null;
   const value = htmlToValue(e.el.innerHTML, e.rich);
-  const old = slide()?.props?.[e.field] ?? '';
+  const xi = e.field.startsWith('extra:') ? Number(e.field.slice(6)) : null;
+  const old = xi != null ? slide()?.texts?.[xi]?.text ?? '' : slide()?.props?.[e.field] ?? '';
   if (!save || value === old) {
     e.el.innerHTML = e.before;   // our own HTML from before the edit
     drawOverlay();
     drawPanels();
     return;
   }
-  setText(e.field, value);
+  if (xi != null) setExtraText(xi, { text: value }, '');
+  else setText(e.field, value);
+}
+
+// ---------- extra texts and pictures ----------
+function setExtraText(i: number, patch: Partial<ExtraText>, key: string): void {
+  const s = slide();
+  if (!s?.texts?.[i]) return;
+  const texts = structuredClone(s.texts);
+  const cur: Record<string, unknown> = { ...texts[i] };
+  for (const [k, v] of Object.entries(patch)) { if (v === null || v === undefined || v === '') delete cur[k]; else cur[k] = v; }
+  texts[i] = cur as unknown as ExtraText;
+  commit({ texts }, { key, reload: true, mutate: (x) => { x.texts = texts; } });
+}
+
+function addText(): void {
+  const s = slide();
+  if (!s) return;
+  const texts = [...(s.texts ?? []), { text: t('newText'), x: Math.round(size[0] / 2 - 250), y: Math.round(size[1] / 2 - 40), w: 500, size: 72, align: 'center' as const }];
+  editAfterLoad = `text-${texts.length}`;
+  commit({ texts }, { reload: true, mutate: (x) => { x.texts = texts; } });
+}
+
+function addPicture(src: string): void {
+  const s = slide();
+  if (!s) return;
+  const images = [...(s.images ?? []), { src, x: Math.round(size[0] / 2 - 150), y: Math.round(size[1] / 2 - 150), w: 300, fit: 'contain' as const }];
+  editAfterLoad = null;
+  selected = `image-${images.length}`;
+  commit({ images }, { reload: true, mutate: (x) => { x.images = images; } });
+}
+
+/** Delete extra text or picture number i: the parts after it change number, so their moves follow them. */
+function removeExtra(kind: 'text' | 'image', i: number): void {
+  const s = slide();
+  if (!s) return;
+  const list = kind === 'text' ? [...(s.texts ?? [])] : [...(s.images ?? [])];
+  if (!list[i]) return;
+  list.splice(i, 1);
+  const adjust: Record<string, LayerAdjust | null> = {};
+  const n = list.length + 1;
+  for (let k = i + 1; k <= n; k++) adjust[`${kind}-${k}`] = null;
+  for (let k = i + 2; k <= n; k++) { const a = s.adjust?.[`${kind}-${k}`]; if (a) adjust[`${kind}-${k - 1}`] = a; }
+  selected = null;
+  commit({ [kind === 'text' ? 'texts' : 'images']: list, adjust }, {
+    reload: true,
+    mutate: (x) => {
+      if (kind === 'text') x.texts = list as ExtraText[]; else x.images = list as Slide['images'];
+      for (const [id, a] of Object.entries(adjust)) {
+        setAdjust(id, null, x);
+        if (a) setAdjust(id, a, x);
+      }
+    },
+  });
+}
+
+/** Front / back: one step above all the other parts, or below them. */
+function restack(id: string, front: boolean): void {
+  const zs = layers.map((l) => adjustOf(l.id).z ?? 0);
+  const z = front ? Math.max(0, ...zs) + 1 : Math.min(0, ...zs) - 1;
+  adjustChange(id, { z }, '');
 }
 
 function setText(field: string, value: string): void {
@@ -716,14 +808,16 @@ function syncFieldInput(field: string, value: string): void {
 }
 
 // ---------- photos ----------
-let photoTarget: { kind: 'field'; field: string } | { kind: 'background' } | null = null;
+type PhotoTarget = { kind: 'field'; field: string } | { kind: 'background' } | { kind: 'extra' };
+let photoTarget: PhotoTarget | null = null;
 
-async function uploadPhoto(file: Blob, target: { kind: 'field'; field: string } | { kind: 'background' }): Promise<void> {
+async function uploadPhoto(file: Blob, target: PhotoTarget): Promise<void> {
   if (!campaign) return;
   if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) { toast('PNG, JPEG, WebP, GIF'); return; }
   try {
     const r = await send(() => api<{ path: string }>(`/api/upload/${enc(campaign?.slug ?? '')}`, { method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream' } }));
-    if (target.kind === 'field') {
+    if (target.kind === 'extra') addPicture(r.path);
+    else if (target.kind === 'field') {
       const f = target.field;
       commit({ props: { [f]: r.path } }, { reload: true, mutate: (s) => { s.props = { ...(s.props ?? {}), [f]: r.path }; } });
     } else {
@@ -751,7 +845,7 @@ function photoTargetAt(clientX?: number, clientY?: number): { kind: 'field'; fie
   return first ? { kind: 'field', field: first.key } : { kind: 'background' };
 }
 
-function pickPhoto(target: { kind: 'field'; field: string } | { kind: 'background' }): void {
+function pickPhoto(target: PhotoTarget): void {
   photoTarget = target;
   const i = $<HTMLInputElement>('file');
   i.value = '';
@@ -830,6 +924,8 @@ function drawEdit(): void {
   const c = comp();
   if (!s || !c) { pane.replaceChildren(el('p', { className: 'help', textContent: t('empty') })); return; }
   const out: Node[] = [];
+  const review = design()?.review?.[String(slideNo)];
+  if (review) out.push(reviewCard(review));
   const l = layers.find((x) => x.id === selected);
   if (l) out.push(...partPanel(l));
   else out.push(el('p', { className: 'help', textContent: t('pickHint') }), ...slidePanel(s, c));
@@ -848,11 +944,19 @@ function partPanel(l: Layer): Node[] {
     label(`${t('rotate')} °`, numberInput(a.rotate ?? 0, '0', (v) => liveA({ rotate: v ?? 0 }), (v) => setA({ rotate: v ?? 0 }, `r-${l.id}`))),
   ]));
   out.push(label(`${t('opacity')} ${Math.round((a.opacity ?? 1) * 100)} %`, range(a.opacity ?? 1, 0, 1, 0.05, (v) => liveA({ opacity: v }), (v) => setA({ opacity: v }, `o-${l.id}`))));
+  const extra = /^(text|image)-(\d+)$/.exec(l.id);
+  const isExtra = !!extra && (extra[1] === 'text' ? !!slide()?.texts?.[Number(extra[2]) - 1] : !!slide()?.images?.[Number(extra[2]) - 1]);
   out.push(el('div', { className: 'row' }, [
     button(a.hidden ? `👁 ${t('show')}` : `🙈 ${t('hide')}`, () => { setA({ hidden: !a.hidden }, ''); if (!a.hidden) selected = null; drawPanels(); }),
+    button('⬆', () => restack(l.id, true), { title: t('front'), className: 'icon' }),
+    button('⬇', () => restack(l.id, false), { title: t('back'), className: 'icon' }),
+    button(a.locked ? '🔒' : '🔓', () => { setA({ locked: !a.locked }, ''); drawPanels(); }, { title: t('lock'), className: `icon${a.locked ? ' on' : ''}` }),
     button(`↺ ${t('resetPart')}`, () => commit({ adjust: { [l.id]: null } }, { mutate: (s) => setAdjust(l.id, null, s) })),
+    isExtra && extra ? button(`🗑 ${t('remove')}`, () => removeExtra(extra[1] as 'text' | 'image', Number(extra[2]) - 1)) : '',
   ]));
   for (const f of l.fields) {
+    const xi = extraIndex(f);
+    if (xi != null) { out.push(extraTextCard(xi, f)); continue; }
     const key = f.dataset.ppField ?? '';
     if (!key) continue;
     out.push(isImageField(f) ? photoCard(key) : textCard(key, f));
@@ -906,6 +1010,36 @@ function textCard(field: string, fieldEl: HTMLElement): HTMLElement {
   return card;
 }
 
+function extraTextCard(i: number, fieldEl: HTMLElement): HTMLElement {
+  const x = slide()?.texts?.[i];
+  const card = el('div', { className: 'card' });
+  if (!x) return card;
+  const set = (patch: Partial<Record<keyof ExtraText, unknown>>, key = ''): void => setExtraText(i, patch as Partial<ExtraText>, key);
+  const head = el('h3', {}, [el('span', { textContent: `${t('extraText')} ${i + 1}` })]);
+  const editBtn = button(`✎ ${t('text')}`, () => startEdit(fieldEl));
+  editBtn.style.marginLeft = 'auto';
+  head.append(editBtn);
+  const area = el('textarea', { value: x.text });
+  area.onchange = () => set({ text: area.value });
+  const weight = el('select');
+  weight.append(...['300', '400', '500', '600', '700', '800', '900'].map((w) => el('option', { value: w, textContent: w, selected: String(x.weight ?? 800) === w })));
+  weight.onchange = () => set({ weight: Number(weight.value) });
+  const alignSeg = el('div', { className: 'seg' }, (['left', 'center', 'right'] as const).map((al) =>
+    button(al === 'left' ? '⇤' : al === 'center' ? '↔' : '⇥', () => set({ align: al }), { className: (x.align ?? 'left') === al ? 'on' : '' })));
+  card.append(head, area,
+    el('div', { className: 'grid2' }, [
+      label(t('font'), fontSelect(x.font, (v) => set({ font: v }), mergedSkin().fonts?.heading ?? 'Outfit')),
+      label(t('fontSize'), numberInput(x.size, '56', () => {}, (v) => set({ size: v }, `xsize-${i}`))),
+      label(t('weight'), weight),
+      label(t('align'), alignSeg),
+      label(`${t('size')} (px)`, numberInput(x.w, '', () => {}, (v) => set({ w: v }, `xw-${i}`))),
+    ]),
+    label(t('color'), colorPicker(x.color, () => {}, (v) => set({ color: v }), x.fill, ['primary', 'accent-text', 'text', 'muted', 'bg', 'surface'])),
+    label(t('fill'), colorPicker(x.fill, () => {}, (v) => set({ fill: v }))),
+  );
+  return card;
+}
+
 function fieldInput(field: string, p: Param | undefined): HTMLElement {
   const value = slide()?.props?.[field] ?? '';
   const long = (p?.max ?? 0) > 40 || value.length > 40;
@@ -940,6 +1074,20 @@ function photoCard(field: string): HTMLElement {
       button(t(f), () => { set({ fit: f }); drawPanels(); }, { className: (st.fit ?? 'cover') === f ? 'on' : '' })))),
     el('div', { className: 'row' }, [button(`↺ ${t('resetStyle')}`, () => { commit({ style: { [field]: null } }, { mutate: (s) => setStyle(field, null, s) }); drawPanels(); })]),
   );
+  return card;
+}
+
+function reviewCard(issues: { layer: string; kind: string; message: string }[]): HTMLElement {
+  const card = el('div', { className: `card ${issues.length ? 'bad' : 'good'}` }, [el('h3', { textContent: `${issues.length ? '⚠' : '✓'} ${t('review')}` })]);
+  if (!issues.length) { card.append(el('p', { className: 'help', textContent: t('reviewOk') })); return card; }
+  for (const i of issues) {
+    const ids = i.layer.split('+');
+    const name = ids.map((id) => layers.find((x) => x.id === id)?.name ?? id).join(' + ');
+    const b = el('button', { className: 'item', textContent: `${name}: ${i.message}` });
+    b.onclick = () => { selected = layers.find((x) => ids.includes(x.id))?.id ?? null; drawOverlay(); drawPanels(); };
+    card.append(b);
+  }
+  card.append(el('p', { className: 'help', textContent: t('reviewOld') }));
   return card;
 }
 
@@ -1059,7 +1207,12 @@ function drawBrand(): void {
 function drawLayers(): void {
   const pane = $('pane-layers');
   if (!layers.length) { pane.replaceChildren(el('p', { className: 'muted', textContent: t('noLayers') })); return; }
-  pane.replaceChildren(el('p', { className: 'help', textContent: t('layersHelp') }), ...layers.map((l) => {
+  const adds = el('div', { className: 'row' }, [
+    button(t('addText'), addText),
+    button(t('addLogo'), () => { if (state?.brand.logo) addPicture(state.brand.logo); else toast(t('noLogo')); }),
+    button(t('addImage'), () => pickPhoto({ kind: 'extra' })),
+  ]);
+  pane.replaceChildren(adds, el('p', { className: 'help', textContent: t('layersHelp') }), ...[...layers].reverse().map((l) => {
     const a = adjustOf(l.id);
     const text = (l.el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 40);
     const pick = el('button', { textContent: `${l.name}${l.visible ? '' : ` (${t('hidden')})`}`, title: text || l.id });
@@ -1068,7 +1221,9 @@ function drawLayers(): void {
     eye.onclick = () => { adjustChange(l.id, { hidden: !a.hidden }, ''); setTimeout(drawLayers, 30); };
     const undoB = el('button', { className: 'icon', textContent: '↺', title: t('resetPart') });
     undoB.onclick = () => { commit({ adjust: { [l.id]: null } }, { mutate: (s) => setAdjust(l.id, null, s) }); setTimeout(drawLayers, 30); };
-    return el('div', { className: `layer${l.id === selected ? ' sel' : ''}${l.visible ? '' : ' off'}` }, [pick, eye, undoB]);
+    const up = button('⬆', () => { restack(l.id, true); setTimeout(drawLayers, 30); }, { className: 'icon', title: t('front') });
+    const lock = button(a.locked ? '🔒' : '🔓', () => { adjustChange(l.id, { locked: !a.locked }, ''); setTimeout(drawLayers, 30); }, { className: `icon${a.locked ? ' on' : ''}`, title: t('lock') });
+    return el('div', { className: `layer${l.id === selected ? ' sel' : ''}${l.visible ? '' : ' off'}` }, [pick, up, lock, eye, undoB]);
   }));
 }
 
@@ -1077,6 +1232,30 @@ function modal(children: Node[]): void {
   close.onclick = () => $('modal').classList.remove('show');
   $('dialog').replaceChildren(...children, el('div', { className: 'row' }, [close]));
   $('modal').classList.add('show');
+}
+
+async function showFormats(): Promise<void> {
+  if (!campaign || !designId) return;
+  const r = await api<{ formats: Record<string, boolean> }>(`/api/variants/${basePath()}`).catch(() => ({ formats: {} as Record<string, boolean> }));
+  const cur = slide()?.format ?? comp()?.format;
+  const names: Record<string, string> = { '9:16': t('f916'), '4:5': t('f45'), '1:1': t('f11'), '16:9': t('f169') };
+  const rows = Object.keys(SIZES).map((f) => {
+    const ok = r.formats[f] && f !== cur;
+    const b = el('button', { className: 'item', disabled: !ok }, [`${f} · ${names[f] ?? ''}`, el('small', { textContent: f === cur ? '✓' : ok ? '' : t('noTemplate') })]);
+    b.onclick = () => void busy(b, async () => {
+      const v = await send(() => api<{ design: string; campaign: Campaign }>(`/api/variant/${basePath()}`, { method: 'POST', body: JSON.stringify({ format: f }) }));
+      takeCampaign(v.campaign);
+      designId = v.design;
+      slideNo = 1;
+      selected = null;
+      history.clear();
+      $('modal').classList.remove('show');
+      drawTabs(); drawFilm(); drawCaption(); loadFrame(); drawPanels(); drawUndo();
+      toast(t('variantDone').replace('{d}', v.design));
+    });
+    return b;
+  });
+  modal([el('h2', { textContent: t('formatsTitle') }), el('p', { className: 'help', textContent: t('formatsHelp') }), ...rows]);
 }
 
 function showKeys(): void {
@@ -1105,13 +1284,14 @@ $<HTMLButtonElement>('render').onclick = function () {
     await queue;
     await api(`/api/render/${basePath()}`, { method: 'POST' });
     toast(t('rendered'));
-    drawFilm();
+    await reopen();   // brings the automatic review of each slide
   });
 };
 $('undo').onclick = undo;
 $('redo').onclick = redo;
 $('snapBtn').onclick = () => { snapOn = !snapOn; $('snapBtn').classList.toggle('on', snapOn); };
 $('keysBtn').onclick = showKeys;
+$('formatsBtn').onclick = () => void showFormats();
 document.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((b) => {
   b.onclick = () => { tab = (b.dataset.tab as Tab) ?? 'edit'; drawPanels(); };
 });

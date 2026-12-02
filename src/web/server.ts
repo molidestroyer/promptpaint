@@ -10,9 +10,10 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { composeSlide, FONT_CHOICES, listComponents } from '../engine/index.js';
+import { composeSlide, FONT_CHOICES, FORMATS, isFormat, listComponents } from '../engine/index.js';
 import {
-  duplicateSlide, layersOf, patchSlide, renderDesign, reorderSlides, restoreDesign, setCaption, setDesignTheme, type DesignSnapshot, type SlidePatch,
+  duplicateSlide, layersOf, makeVariant, patchSlide, renderDesign, reorderSlides, restoreDesign, setCaption, setDesignTheme, variantComponents,
+  type DesignSnapshot, type SlidePatch,
 } from '../designs.js';
 import { exportPdf, exportToCloud, exportZip } from '../exporter.js';
 import { checkForUpdate } from '../update.js';
@@ -104,7 +105,7 @@ function handler(token: string, port: number) {
         const update = await checkForUpdate();
         const a = activeSkin();
         return json(res, {
-          campaigns: listCampaigns(), skin: a.slug, brand: { name: a.skin.name, colors: a.skin.colors ?? {}, fonts: a.skin.fonts ?? {} }, fonts: FONT_CHOICES, support: supportDue() ? { url: SUPPORT_URL } : null,
+          campaigns: listCampaigns(), skin: a.slug, brand: { name: a.skin.name, colors: a.skin.colors ?? {}, fonts: a.skin.fonts ?? {}, logo: a.slug ? a.skin.logo ?? '' : '' }, fonts: FONT_CHOICES, support: supportDue() ? { url: SUPPORT_URL } : null,
           update: update.available ? update : null, cloud: !!getConfig().exportFolder,
         });
       }
@@ -137,11 +138,26 @@ function handler(token: string, port: number) {
         const b = (await readBody(req)) as SlidePatch;
         const props = b.props ? Object.fromEntries(Object.entries(b.props).map(([k, v]) => [k, String(v ?? '')])) : undefined;
         patchSlide(c, d, slideNo, {
-          adjust: b.adjust, props, style: b.style, theme: b.theme,
+          adjust: b.adjust, props, style: b.style, theme: b.theme, texts: b.texts, images: b.images,
           ...(typeof b.background === 'string' ? { background: b.background } : {}),
           ...(typeof b.backgroundTint === 'string' ? { backgroundTint: b.backgroundTint } : {}),
         }, 'editor');
         return json(res, getCampaign(c));
+      }
+      // Same design in another format: which formats work, and make one.
+      if (what === 'variants' && c && d && req.method === 'GET') {
+        const slides = getDesign(c, d).design.slides;
+        const formats = Object.fromEntries(Object.keys(FORMATS).map((f) => [f, slides.every((s) => {
+          try { return variantComponents(s.component, f as keyof typeof FORMATS).length > 0; } catch { return false; }
+        })]));
+        return json(res, { formats });
+      }
+      if (what === 'variant' && c && d && req.method === 'POST') {
+        const b = (await readBody(req)) as { format?: string };
+        if (!isFormat(b.format)) throw new HttpError(400, 'format: 9:16, 4:5, 1:1 or 16:9');
+        const v = makeVariant(c, d, b.format);
+        await renderDesign(c, v.design, { thumbnails: false });
+        return json(res, { design: v.design, campaign: getCampaign(c) });
       }
       if (what === 'design-theme' && c && d && req.method === 'POST') {
         const b = (await readBody(req)) as { theme?: ThemeOverride | null };

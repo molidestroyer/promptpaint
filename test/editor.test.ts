@@ -9,14 +9,15 @@ import path from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { closeBrowser, composeSlide, findBrowser, themeFromSkin } from '../src/engine/index.js';
+import { closeBrowser, composeSlide, findBrowser, themeFromSkin, BUILTIN_DIR } from '../src/engine/index.js';
 import {
-  annotateFields, cleanFieldStyle, cleanTheme, fieldStyleCss, fontImportCss, mergeTheme, usedFonts,
+  adjustCss, annotateFields, cleanExtraText, cleanFieldStyle, cleanTheme, fieldStyleCss, fontImportCss, mergeTheme, usedFonts,
 } from '../src/engine/style.js';
+import { textsHtml } from '../src/engine/compose.js';
 import { History } from '../src/web/client/history.js';
 import { snapAngle, snapMove, snapTargets } from '../src/web/client/snap.js';
 import { charsLeft, htmlToValue } from '../src/web/client/rich.js';
-import { patchSlide, restoreDesign, setDesignTheme, takeManualEdits } from '../src/designs.js';
+import { makeVariant, patchSlide, renderDesign, restoreDesign, setDesignTheme, takeManualEdits } from '../src/designs.js';
 import { createServer } from '../src/mcp/server.js';
 import { startEditor } from '../src/web/server.js';
 import * as store from '../src/store.js';
@@ -232,4 +233,50 @@ test('MCP: edit_slide sets field styles and the design theme, and sees manual te
   const d = store.getDesign(slug, 'v1').design;
   assert.deepEqual(d.slides[0]?.style, { name: { font: 'Anton', color: 'accent' } });
   assert.deepEqual(d.theme, { colors: { accent: '#16a34a' } });
+});
+
+test('layers: extra texts are escaped and checked, z order, lock stops the AI', () => {
+  assert.deepEqual(cleanExtraText({ text: 'Hi', x: '10', size: 9999, color: 'accent-text' }), { text: 'Hi', x: 10, size: 600, color: 'accent-text' });
+  assert.throws(() => cleanExtraText({ text: 'x', color: 'red;}' }, 2), /texts\[2\]\.color/);
+  assert.throws(() => cleanExtraText({ text: 'x', onclick: '1' }), /unknown key/);
+  const html = textsHtml([{ text: '<b>Only *today*</b>|now', fill: 'accent', font: 'Anton' }]);
+  assert.match(html, /data-layer-id="text-1" data-layer-name="Text 1" data-pp-extra="0"/);
+  assert.match(html, /&lt;b&gt;Only <em[^>]*>today<\/em>&lt;\/b&gt;<br>now/);
+  assert.match(html, /font-family:'Anton', var\(--pp-font-heading\);[^"]*background:var\(--pp-accent\)/);
+  assert.match(adjustCss({ a: { z: 3 } }), /z-index: 3 !important/);
+
+  const slug = campaignWith([OFFER]);
+  patchSlide(slug, 'v1', 1, { texts: [{ text: 'Sale', x: 40, y: 50 }], adjust: { name: { locked: true } } }, 'editor');
+  const told = takeManualEdits(slug).join('\n');
+  assert.match(told, /extra texts on top: text-1 "Sale" at 40,50/);
+  assert.match(told, /"name" LOCKED by the user/);
+  assert.throws(() => patchSlide(slug, 'v1', 1, { adjust: { name: { x: 10 } } }, 'ai'), /locked by the user/);
+  patchSlide(slug, 'v1', 1, { adjust: { name: { opacity: 0.5 } } }, 'ai');   // not a move: allowed
+  assert.equal(composeSlide(store.getDesign(slug, 'v1').design.slides[0] as never, { skin: SKIN }).html.includes('data-layer-id="text-1"'), true);
+});
+
+test('variants: same texts, styles and colors in a template of the same category and format', () => {
+  const slug = campaignWith([{ ...OFFER, style: { name: { color: 'accent' } }, texts: [{ text: 'Hi' }] }]);
+  assert.throws(() => makeVariant(slug, 'v1', '1:1'), /no "offer" template in 1:1/);
+  // A user component: the offer in 4:5.
+  const dir = path.join(store.home(), 'components', 'offer-4x5');
+  fs.mkdirSync(dir, { recursive: true });
+  const src = path.join(BUILTIN_DIR, 'offer-9x16');
+  fs.copyFileSync(path.join(src, 'template.html'), path.join(dir, 'template.html'));
+  fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(src, 'manifest.json'), 'utf8')), format: '4:5' }));
+  setDesignTheme(slug, 'v1', { colors: { accent: '#16a34a' } }, 'ai');
+  const v = makeVariant(slug, 'v1', '4:5');
+  const d = store.getDesign(slug, v.design).design;
+  assert.equal(d.slides[0]?.component, 'offer-4x5');
+  assert.equal(d.slides[0]?.props?.name, 'Big *deal*');
+  assert.deepEqual(d.slides[0]?.style, { name: { color: 'accent' } });
+  assert.deepEqual(d.theme, { colors: { accent: '#16a34a' } });
+  assert.equal(d.variantOf, 'v1');
+});
+
+test('review: each render keeps its automatic review for the editor', needsBrowser, async () => {
+  const slug = campaignWith([{ ...OFFER, texts: [{ text: 'Overlap!', x: 72, y: 1100, w: 900, size: 120 }] }]);
+  await renderDesign(slug, 'v1', { thumbnails: false });
+  const review = store.getDesign(slug, 'v1').design.review;
+  assert.ok(review && Array.isArray(review['1']));
 });

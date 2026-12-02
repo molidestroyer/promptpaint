@@ -8,7 +8,7 @@ export { listComponents, getComponent, fillTemplate, escapeHtml, BUILTIN_DIR } f
 export { renderSlide, inspectLayers, type LayerReport } from './render.js';
 export { closeBrowser, findBrowser } from './browser.js';
 export { themeFromSkin, contrast, parseHex } from './theme.js';
-export { cleanFieldStyle, cleanTheme, mergeTheme, fieldStyleCss, annotateFields, COLOR_TOKENS, FONT_CHOICES } from './style.js';
+export { cleanExtraText, cleanFieldStyle, cleanTheme, mergeTheme, fieldStyleCss, annotateFields, COLOR_TOKENS, FONT_CHOICES } from './style.js';
 export type { ReviewIssue } from './review.js';
 export { validateComponent, validateComponentDir, CATEGORIES, CATEGORY_CODES, CODE, COMPONENT_ID, findLeaks, type Category } from './validate.js';
 
