@@ -24,12 +24,20 @@ import { checkForUpdate } from '../update.js';
 import { shareToPhone } from './share.js';
 import { ASSETS_DIR, PKG_ROOT } from '../paths.js';
 import {
-  activeSkin, campaignDir, componentDirs, getCampaign, getConfig, getDesign, markSupportShown, MAX_UPLOAD, renderFile, saveUpload,
+  activeSkin, addBrandAsset, brandKit, campaignDir, editBrandAsset, setBrandLogo, type BrandKit, componentDirs, getCampaign, getConfig, getDesign, markSupportShown, MAX_UPLOAD, renderFile, saveUpload,
   SUPPORT_URL, supportDue, updateSkinLook,
 } from '../store.js';
 import type { Campaign, LayerAdjust, ThemeOverride } from '../types.js';
 
 /** The campaign as the editor needs it: plus the slides whose PNG is out of date, per design. */
+const IMAGE_TYPES: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.svg': 'image/svg+xml' };
+
+/** The brand kit for the editor: no local paths, only names and files to show. */
+function kitView(): Omit<BrandKit, 'logo' | 'logoLight' | 'assets'> & { logo: boolean; logoLight: boolean; assets: { id: string; name: string }[] } {
+  const k = brandKit();
+  return { name: k.name, colors: k.colors, fonts: k.fonts, logo: !!k.logo, logoLight: !!k.logoLight, assets: k.assets.map((a) => ({ id: a.id, name: a.name })) };
+}
+
 export function campaignView(slug: string): Campaign & { stale: Record<string, number[]> } {
   const c = getCampaign(slug);
   const skin = activeSkin().skin;
@@ -186,20 +194,45 @@ function handler(token: string, port: number) {
         }, 'editor');
         return json(res, campaignView(c));
       }
-      // Same design in another format: which formats work, and make one.
+      // Same design in another format: per format "template" (a template of the same kind exists) or "adapt"
+      // (only the same template on the new canvas), and make one.
       if (what === 'variants' && c && d && req.method === 'GET') {
         const slides = getDesign(c, d).design.slides;
         const formats = Object.fromEntries(Object.keys(FORMATS).map((f) => [f, slides.every((s) => {
           try { return variantComponents(s.component, f as keyof typeof FORMATS).length > 0; } catch { return false; }
-        })]));
-        return json(res, { formats });
+        }) ? 'template' : 'adapt']));
+        return json(res, { formats, sizes: FORMATS });
       }
       if (what === 'variant' && c && d && req.method === 'POST') {
-        const b = (await readBody(req)) as { format?: string };
+        const b = (await readBody(req)) as { format?: string; mode?: string };
         if (!isFormat(b.format)) throw new HttpError(400, 'format: 9:16, 4:5, 1:1 or 16:9');
-        const v = makeVariant(c, d, b.format);
+        const v = makeVariant(c, d, b.format, b.mode === 'adapt' ? 'adapt' : 'template');
         await renderDesign(c, v.design, { thumbnails: false });
-        return json(res, { design: v.design, campaign: campaignView(c) });
+        return json(res, { design: v.design, adapted: v.adapted, campaign: campaignView(c) });
+      }
+      // Brand kit: logos and the picture library. Files are read only from the brand folder.
+      if (what === 'brand-kit' && req.method === 'GET') return json(res, kitView());
+      if (what === 'brand-file' && c && req.method === 'GET') {
+        const k = brandKit();
+        const file = c === 'logo' ? k.logo : c === 'logo-light' ? k.logoLight : k.assets.find((a) => a.id === c)?.file ?? null;
+        const dir = activeSkin().dir;
+        const type = IMAGE_TYPES[path.extname(file ?? '').toLowerCase()];
+        if (!file || !type || !path.resolve(file).startsWith(path.resolve(dir) + path.sep) || !fs.existsSync(file)) throw new HttpError(404, 'Not found');
+        // An SVG logo opened on its own must not run code in this origin.
+        return send(res, 200, fs.readFileSync(file), type, { 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" });
+      }
+      if (what === 'brand-logo' && (c === 'main' || c === 'light') && req.method === 'POST') {
+        const raw = await readRaw(req, MAX_UPLOAD);
+        setBrandLogo(c, raw.length ? raw : null);
+        return json(res, kitView());
+      }
+      if (what === 'brand-asset' && req.method === 'POST') {
+        if (!c) { addBrandAsset(url.searchParams.get('name') ?? '', await readRaw(req, MAX_UPLOAD)); return json(res, kitView()); }
+        const b = (await readBody(req)) as { action?: string; name?: string };
+        if (b.action === 'remove') editBrandAsset(c, null);
+        else if (b.action === 'rename') editBrandAsset(c, { name: String(b.name ?? '') });
+        else throw new HttpError(400, 'action: rename or remove');
+        return json(res, kitView());
       }
       if (what === 'design-theme' && c && d && req.method === 'POST') {
         const b = (await readBody(req)) as { theme?: ThemeOverride | null };

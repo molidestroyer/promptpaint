@@ -75,12 +75,21 @@ export function validateSkin(skin: unknown): Skin {
     if (v && !/^[\w ]{2,40}$/.test(v)) throw new Error(`skin.fonts.${k} must be a Google Fonts family name`);
   }
   if (s.formats && !s.formats.every(isFormat)) throw new Error('skin.formats: use 9:16, 4:5, 1:1 or 16:9');
+  if (s.assets !== undefined) {
+    if (!Array.isArray(s.assets) || s.assets.some((x) => !x || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(String(x.id)) || typeof x.name !== 'string' || typeof x.file !== 'string')) {
+      throw new Error('skin.assets: a list of { id, name, file }');
+    }
+  }
   return s;
 }
 
 export function saveSkin(slug: string, skinIn: unknown, brandMd: string): string {
   let skin = validateSkin(skinIn);
   const dir = skinDir(slug);
+  // The editor keeps the light logo and the picture library in skin.json: the interview does not lose them.
+  const old = readJson<Skin | null>(path.join(dir, 'skin.json'), null);
+  if (old?.assets && !skin.assets) skin = { ...skin, assets: old.assets };
+  if (old?.logoLight && !skin.logoLight) skin = { ...skin, logoLight: old.logoLight };
   fs.mkdirSync(path.join(dir, 'playbooks'), { recursive: true });
   if (skin.logo && !/^(https:|data:)/i.test(skin.logo)) {
     // Copy the logo into the skin folder: the skin then works on any computer.
@@ -105,6 +114,83 @@ export function updateSkinLook(look: { colors?: Skin['colors']; fonts?: Skin['fo
   const next = validateSkin({ ...raw, colors: { ...(raw.colors ?? {}), ...(look.colors ?? {}) }, fonts: { ...(raw.fonts ?? {}), ...(look.fonts ?? {}) } });
   writeJson(file, next);
   return next;
+}
+
+// ── brand kit: logos and the picture library ─────────────────────────────
+export interface BrandKit {
+  name: string;
+  colors: NonNullable<Skin['colors']>;
+  fonts: NonNullable<Skin['fonts']>;
+  logo: string | null;
+  logoLight: string | null;
+  assets: { id: string; name: string; file: string }[];
+}
+
+/** The brand as the editor shows it (absolute file paths). */
+export function brandKit(): BrandKit {
+  const { skin, slug } = activeSkin();
+  return {
+    name: skin.name, colors: skin.colors ?? {}, fonts: skin.fonts ?? {}, logo: slug ? skin.logo ?? null : null,
+    logoLight: slug ? skin.logoLight ?? null : null, assets: slug ? (skin.assets ?? []).map((a) => ({ id: a.id, name: a.name, file: a.file })) : [],
+  };
+}
+
+function editSkin(fn: (raw: Skin, dir: string) => Skin): Skin {
+  const s = requireSkin();
+  const file = path.join(s.dir, 'skin.json');
+  const next = validateSkin(fn(readJson<Skin>(file, { name: s.slug }), s.dir));
+  writeJson(file, next);
+  return next;
+}
+
+function imageType(data: Buffer): string {
+  if (data.length > MAX_UPLOAD) throw new Error('The image is bigger than 20 MB');
+  const type = UPLOAD_TYPES.find((t) => t.test(data));
+  if (!type) throw new Error('Use a PNG, JPEG, WebP or GIF image');
+  return type.ext;
+}
+
+/** Main logo or the light (white) one for dark backgrounds. null removes it (the file stays: old PNGs keep it). */
+export function setBrandLogo(kind: 'main' | 'light', data: Buffer | null): Skin {
+  return editSkin((raw, dir) => {
+    const key = kind === 'main' ? 'logo' : 'logoLight';
+    if (!data) { const { [key]: _gone, ...rest } = raw; return rest; }
+    const name = `${kind === 'main' ? 'logo' : 'logo-light'}-${crypto.createHash('sha256').update(data).digest('hex').slice(0, 8)}${imageType(data)}`;
+    fs.writeFileSync(path.join(dir, name), data);
+    return { ...raw, [key]: name };
+  });
+}
+
+/** A picture for the brand library, with a short name. Its id ("foto-tienda") is what designs use: brand:foto-tienda. */
+export function addBrandAsset(name: string, data: Buffer): { id: string; name: string } {
+  const label = String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  if (!label) throw new Error('Give the picture a short name');
+  const ext = imageType(data);
+  let id = '';
+  editSkin((raw, dir) => {
+    const assets = raw.assets ?? [];
+    if (assets.length >= 60) throw new Error('Max 60 pictures in the brand library');
+    const base = slugify(label).slice(0, 32);
+    id = base === 'logo' || base === 'logo-light' ? `${base}-img` : base;
+    for (let n = 2; assets.some((a) => a.id === id); n++) id = `${base}-${n}`;
+    fs.mkdirSync(path.join(dir, 'assets'), { recursive: true });
+    const file = `assets/${id}-${crypto.createHash('sha256').update(data).digest('hex').slice(0, 8)}${ext}`;
+    fs.writeFileSync(path.join(dir, file), data);
+    return { ...raw, assets: [...assets, { id, name: label, file }] };
+  });
+  return { id, name: label };
+}
+
+/** Rename (the id stays: designs keep working) or remove a picture of the library. */
+export function editBrandAsset(id: string, change: { name?: string } | null): Skin {
+  return editSkin((raw) => {
+    const assets = raw.assets ?? [];
+    if (!assets.some((a) => a.id === id)) throw new Error(`No brand picture "${id}"`);
+    if (!change) return { ...raw, assets: assets.filter((a) => a.id !== id) };
+    const label = String(change.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!label) throw new Error('The name is empty');
+    return { ...raw, assets: assets.map((a) => (a.id === id ? { ...a, name: label } : a)) };
+  });
 }
 
 const UPLOAD_TYPES: { ext: string; test: (b: Buffer) => boolean }[] = [

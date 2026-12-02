@@ -3,7 +3,7 @@
 // A design with 2+ slides is a carousel: slides get their number automatically (index/total)
 // and can share one background photo (seamless).
 import {
-  inspectLayers, renderSlide, getComponent, isFormat, listComponents, LAYER_ID, cleanExtraText, cleanFieldStyle, cleanTheme, type LayerReport,
+  adaptBox, inspectLayers, renderSlide, getComponent, isFormat, FORMATS, listComponents, LAYER_ID, cleanExtraText, cleanFieldStyle, cleanTheme, type LayerReport,
 } from './engine/index.js';
 import {
   activeSkin, componentDirs, countRender, getCampaign, getDesign, nextDesignId, renderFile, saveCampaign, thumbFile,
@@ -301,28 +301,53 @@ export function variantComponents(component: string, format: FormatId): string[]
   return listComponents(componentDirs()).filter((c) => c.format === format && c.category === from.category).map((c) => c.id);
 }
 
+export type VariantMode = 'template' | 'adapt' | 'auto';
+
+/** Extra texts and pictures keep their place in proportion when the canvas changes size. */
+type Box = { w: number; h: number };
+function placeOnCanvas<T extends { x?: number | undefined; y?: number | undefined; w?: number | undefined }>(list: T[] | undefined, a: Box, b: Box): T[] | undefined {
+  if (!list) return undefined;
+  const k = Math.min(b.w / a.w, b.h / a.h);
+  return list.map((x) => ({
+    ...structuredClone(x),
+    ...(x.x != null ? { x: Math.round((x.x * b.w) / a.w) } : {}),
+    ...(x.y != null ? { y: Math.round((x.y * b.h) / a.h) } : {}),
+    ...(x.w != null ? { w: Math.round(x.w * k) } : {}),
+  }));
+}
+
 /**
- * The same design in another format, as a new design: for each slide, a component of the same
- * category in that format (the same component if it fits any format), with the same texts, photos,
- * field styles and colors. Moves are not kept (the layout is different). Throws when a slide has
- * no component for that format: then the AI must make it.
+ * The same design in another format, as a new design, with the same texts, photos, field styles and colors.
+ * mode "template": for each slide a component of the same category in that format (throws when there is none).
+ * mode "adapt": the same component on the new canvas (the layouts are flexible; the automatic review tells
+ * what does not fit). mode "auto": a template when there is one, else adapt. Moves are not kept.
  */
-export function makeVariant(campaign: string, design: string, format: FormatId): { design: string; slides: number } {
+export function makeVariant(campaign: string, design: string, format: FormatId, mode: VariantMode = 'template'): { design: string; slides: number; adapted: number[] } {
   if (!isFormat(format)) throw new Error('format: use 9:16, 4:5, 1:1 or 16:9');
   const c = getCampaign(campaign);
   if (c.archived) throw new Error(`Campaign "${campaign}" is closed.`);
   const d = getDesign(campaign, design).design;
+  const adapted: number[] = [];
   const slides = d.slides.map((s, i) => {
     const comp = getComponent(s.component, componentDirs());
-    const target = comp.format === format ? comp.id : variantComponents(s.component, format)[0];
-    if (!target) throw new Error(`Slide ${i + 1}: no "${comp.category}" template in ${format}. Ask the AI to make this format (or install one from the gallery).`);
-    const t = getComponent(target, componentDirs());
+    // Extra texts and pictures live in the coordinates of the page: the canvas, or the bigger one of an adapted template.
+    const space = (c: { format: FormatId }, f: FormatId): Box => (c.format === f ? FORMATS[f] : adaptBox(c.format, f));
+    const from = space(comp, s.format ?? comp.format);
+    const target = mode === 'adapt' ? undefined : comp.format === format ? comp.id : variantComponents(s.component, format)[0];
+    if (!target && mode === 'template') throw new Error(`Slide ${i + 1}: no "${comp.category}" template in ${format}. Ask the AI to make this format (or install one from the gallery).`);
+    if (!target) adapted.push(i + 1);
+    const t = target ? getComponent(target, componentDirs()) : comp;
     const keys = new Set([...t.params.map((p) => p.key), 'brand', 'brandLogo']);
     const pick = <T>(rec: Record<string, T> | undefined): Record<string, T> => Object.fromEntries(Object.entries(rec ?? {}).filter(([k]) => keys.has(k)));
-    const out: Slide = { component: target, props: pick(s.props) };
+    const out: Slide = { component: t.id, props: pick(s.props), ...(t.format !== format ? { format } : {}) };
     const style = pick(s.style);
     if (Object.keys(style).length) out.style = style;
-    for (const k of ['background', 'backgroundTint', 'theme', 'images', 'texts'] as const) if (s[k] !== undefined) (out as unknown as Record<string, unknown>)[k] = structuredClone(s[k]);
+    for (const k of ['background', 'backgroundTint', 'theme'] as const) if (s[k] !== undefined) (out as unknown as Record<string, unknown>)[k] = structuredClone(s[k]);
+    const to = space(t, format);
+    const texts = placeOnCanvas(s.texts, from, to);
+    const images = placeOnCanvas(s.images, from, to);
+    if (texts) out.texts = texts;
+    if (images) out.images = images;
     return checkSlide(out);
   });
   const id = nextDesignId(c);
@@ -332,7 +357,7 @@ export function makeVariant(campaign: string, design: string, format: FormatId):
     ...(d.caption ? { caption: d.caption } : {}), ...(d.theme ? { theme: structuredClone(d.theme) } : {}), ...(d.seamless ? { seamless: true } : {}),
   };
   saveCampaign(c);
-  return { design: id, slides: slides.length };
+  return { design: id, slides: slides.length, adapted };
 }
 
 export interface DesignSnapshot {

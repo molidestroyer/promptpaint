@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { escapeHtml, fillTemplate, getComponent, BUILTIN_DIR } from './components.js';
-import { themeCss } from './theme.js';
+import { luminance, parseHex, themeCss } from './theme.js';
 import { adjustCss, annotateFields, extraTextStyle, fieldStyleCss, fontImportCss, mergeTheme, textFonts, usedFonts } from './style.js';
 import type { Component, ExtraImage, ExtraText, FormatId, Skin, Slide, ThemeOverride } from '../types.js';
 
@@ -17,6 +17,18 @@ export const FORMATS: Record<FormatId, { w: number; h: number; label: string }> 
   '1:1': { w: 1080, h: 1080, label: 'Square post' },
   '16:9': { w: 1920, h: 1080, label: 'Horizontal: YouTube cover, web banner' },
 };
+
+/**
+ * A template made for one format, shown on another canvas ("adapt"): it is laid out on a bigger canvas with
+ * the shape of the new format that holds the whole original one, then scaled down to the real size. So
+ * nothing is cut (the template keeps its heights) and the parts reflow to the new shape.
+ * k = 1: the new canvas is already big enough (for example 4:5 → 9:16): no scaling.
+ */
+export function adaptBox(from: FormatId, to: FormatId): { w: number; h: number; k: number } {
+  const a = FORMATS[from], b = FORMATS[to];
+  const k = Math.max(1, a.w / b.w, a.h / b.h);
+  return { w: Math.round(b.w * k), h: Math.round(b.h * k), k: Math.round(k * 10000) / 10000 };
+}
 
 export function isFormat(f: unknown): f is FormatId {
   return typeof f === 'string' && Object.hasOwn(FORMATS, f);
@@ -59,9 +71,9 @@ const safeValue = (s: unknown): string => String(s ?? '').replace(/[;{}<>"]/g, '
 // plain font names get in, so a skin value can never close the CSS rule.
 export const skinCss = (skin?: Skin): string => themeCss(skin);
 
-export function imagesHtml(images: ExtraImage[] | undefined): string {
+export function imagesHtml(images: ExtraImage[] | undefined, skin?: Skin): string {
   if (!Array.isArray(images)) return '';
-  return images.filter((l) => l && typeof l.src === 'string' && l.src.trim()).map((l, i) => {
+  return images.filter((l) => l && typeof l.src === 'string' && l.src.trim()).map((l) => ({ ...l, src: resolveBrandRef(l.src.trim(), skin) })).map((l, i) => {
     const style = [
       'position:absolute', `left:${num(l.x, 0)}px`, `top:${num(l.y, 0)}px`, `width:${Math.max(4, num(l.w, 300))}px`,
       Number(l.h) > 0 ? `height:${num(l.h, 0)}px` : 'height:auto',
@@ -96,8 +108,28 @@ function backgroundCss(bg: string | undefined, tint: string | undefined, seamles
   return `html, body { background: ${scrim}url("${uri.replace(/"/g, '%22')}") ${place} no-repeat, #000 !important; }`;
 }
 
-// Fields that come from the skin when the slide does not give them.
-const skinProps = (skin?: Skin): Record<string, string> => ({ brand: skin?.handle || skin?.name || '', brandLogo: skin?.logo || '' });
+/** The background of the brand is dark: the light logo reads better there. */
+export function darkBrand(skin?: Skin): boolean {
+  const bg = parseHex(skin?.colors?.background ?? '');
+  return !!bg && luminance(bg) < 0.25;
+}
+
+/**
+ * "brand:logo", "brand:logo-light" and "brand:<asset id>" → the file of the brand. The AI and the editor use
+ * these names, so a design follows the brand (a new logo shows everywhere). Unknown name → empty (no image).
+ */
+export function resolveBrandRef(value: string, skin?: Skin): string {
+  if (!value.startsWith('brand:')) return value;
+  const id = value.slice(6).trim();
+  if (id === 'logo') return skin?.logo ?? '';
+  if (id === 'logo-light') return skin?.logoLight ?? skin?.logo ?? '';
+  return skin?.assets?.find((a) => a.id === id)?.file ?? '';
+}
+
+// Fields that come from the skin when the slide does not give them. On a dark brand background the light logo is used.
+const skinProps = (skin?: Skin): Record<string, string> => ({
+  brand: skin?.handle || skin?.name || '', brandLogo: (darkBrand(skin) && skin?.logoLight) || skin?.logo || '',
+});
 
 export interface ComposeOptions {
   skin?: Skin | undefined;
@@ -141,32 +173,37 @@ export function composeSlide(slide: Slide, { skin: baseSkin, componentDirs = [BU
   const comp = getComponent(slide.component, componentDirs);
   const format = slide.format || comp.format;
   const { w, h } = formatSize(format);
+  const box = format === comp.format ? { w, h, k: 1 } : adaptBox(comp.format, format);
 
   const skin = live ? baseSkin : mergeTheme(baseSkin, theme, slide.theme);
   const auto: Record<string, string> = position ? { index: String(position.index), total: String(position.total) } : {};
   const props: Record<string, string> = { ...skinProps(skin), ...auto, ...(slide.props ?? {}) };
   for (const p of comp.params) {
     const v = props[p.key];
-    if (p.type === 'image' && v) props[p.key] = imageToDataUri(v);
+    if (p.type === 'image' && v) props[p.key] = imageToDataUri(resolveBrandRef(v, baseSkin));
   }
-  if (props.brandLogo) props.brandLogo = imageToDataUri(props.brandLogo);
+  if (props.brandLogo) props.brandLogo = imageToDataUri(resolveBrandRef(props.brandLogo, baseSkin));
 
   const extraFonts = textFonts(slide.texts);
   const fonts = fontImportCss([...new Set([...(live ? [] : usedFonts(slide.style)), ...extraFonts])].filter((f) => f !== skin?.fonts?.heading && f !== skin?.fonts?.body));
   const style = `<style id="promptpaint">
 ${fonts}
 ${skinCss(skin)}
-html, body { width: ${w}px; height: ${h}px; margin: 0; overflow: hidden; }
+${box.k > 1
+    ? `html { width: ${w}px; height: ${h}px; margin: 0; overflow: hidden; }\nbody { width: ${box.w}px !important; height: ${box.h}px !important; margin: 0; overflow: hidden; transform: scale(${1 / box.k}); transform-origin: 0 0; }`
+    : `html, body { width: ${w}px; height: ${h}px; margin: 0; overflow: hidden; }`}
 img[src=""], img:not([src]) { display: none !important; }
 ${fitCss(props)}
-${backgroundCss(slide.background, slide.backgroundTint, position?.seamless ? { ...position, width: w } : undefined)}
+${backgroundCss(slide.background ? resolveBrandRef(slide.background, baseSkin) : slide.background, slide.backgroundTint, position?.seamless ? { ...position, width: w } : undefined)}
 ${live ? '' : adjustCss(slide.adjust)}
 ${live ? '' : fieldStyleCss(slide.style)}
 ${safeCss(slide.css)}
 </style>`;
   let html = fillTemplate(annotateFields(comp.html), props);
+  // The editor reads the scale of an adapted template, to move parts at the speed of the mouse.
+  if (box.k > 1) html = html.replace(/<html\b/i, `<html data-pp-scale="${box.k}"`);
   html = html.includes('</head>') ? html.replace('</head>', `${style}\n</head>`) : style + html;
-  const extra = [imagesHtml(slide.images), textsHtml(slide.texts)].filter(Boolean).join('\n');
+  const extra = [imagesHtml(slide.images, baseSkin), textsHtml(slide.texts)].filter(Boolean).join('\n');
   if (extra) html = html.includes('</body>') ? html.replace(/<\/body>(?![\s\S]*<\/body>)/, `${extra}\n</body>`) : html + extra;
   return { html, width: w, height: h, format, component: comp };
 }

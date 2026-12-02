@@ -16,7 +16,7 @@ import { shareToPhone } from '../web/share.js';
 import { galleryData, installComponent, saveComponent, searchEntries, shareComponent, templateFromSlide } from '../gallery.js';
 import { PKG_ROOT } from '../paths.js';
 import {
-  activeSkin, addLearning, campaignSummary, closeCampaign, componentDirs, createCampaign, getCampaign, getConfig, getDesign,
+  activeSkin, addLearning, brandKit, campaignSummary, closeCampaign, componentDirs, createCampaign, getCampaign, getConfig, getDesign,
   getPlaybook, home, listCampaigns, listPlaybooks, listSkins, markSupportShown, saveSkin, savePlaybook, setConfig, SUPPORT_URL, supportDue, useSkin,
 } from '../store.js';
 import { editorLink, openInBrowser, startEditor } from '../web/server.js';
@@ -119,6 +119,18 @@ const slideSchema = z.object({
   theme: themeSchema.optional().describe('brand colors / fonts for this slide only'),
 });
 
+/** The brand library of the editor: the AI uses these names in image fields (brand:<id>). */
+function brandPictures(): { brandPictures?: string[] } {
+  if (!getConfig().onboardingCompleted) return {};
+  const k = brandKit();
+  const list = [
+    ...(k.logo ? ['brand:logo = main logo'] : []),
+    ...(k.logoLight ? ['brand:logo-light = white logo for dark backgrounds (brandLogo picks it by itself on a dark brand)'] : []),
+    ...k.assets.map((a) => `brand:${a.id} = ${a.name}`),
+  ];
+  return list.length ? { brandPictures: list } : {};
+}
+
 /** Campaigns archived in the editor since the last chat: the AI closes them properly once. */
 function archivedNote(): { archivedInEditor?: string } {
   if (!getConfig().onboardingCompleted) return {};
@@ -151,6 +163,7 @@ export function createServer(): McpServer {
       archivedCampaigns: listCampaigns().filter((c) => c.archived && !c.trashedAt).slice(0, 10).map((c) => c.slug),
       ...archivedNote(),
       playbooks: listPlaybooks().map((p) => `${p.id}: ${p.title}`),
+      ...brandPictures(),
       formats: Object.fromEntries(Object.entries(FORMATS).map(([k, v]) => [k, `${v.w}x${v.h} ${v.label}`])),
       dataFolder: home(),
       exportFolder: cfg.exportFolder ?? undefined,
@@ -259,13 +272,14 @@ export function createServer(): McpServer {
 
   server.registerTool('make_variant', {
     title: 'Same design, other format',
-    description: 'Make the same design in another format (story 9:16, post 4:5, square 1:1, banner 16:9) as a new design: same texts, photos, styles and colors, with a template of the same category. Fails if there is no template for that format: then make it with render_design.',
+    description: 'Make the same design in another format (story 9:16, post 4:5, square 1:1, banner 16:9) as a new design: same texts, photos, styles and colors, with a template of the same category. When there is none, the same template is adapted to the new canvas: then fix what the automatic review says with edit_slide.',
     inputSchema: { campaign: z.string(), design: z.string(), format: formatEnum },
   }, async ({ campaign, design, format }) => {
     needOnboarding();
     const before = manualNote(campaign);
-    const v = makeVariant(campaign, design, format);
-    return await renderResult(campaign, v.design, await renderDesign(campaign, v.design), [`New design ${v.design}: ${format} version of ${design}.`], before);
+    const v = makeVariant(campaign, design, format, 'auto');
+    const how = v.adapted.length ? ` Slide(s) ${v.adapted.join(', ')}: no ${format} template of that kind, so the same template was adapted to the new canvas; check the review and the thumbnails.` : '';
+    return await renderResult(campaign, v.design, await renderDesign(campaign, v.design), [`New design ${v.design}: ${format} version of ${design}.${how}`], before);
   });
 
   server.registerTool('inspect_layers', {
