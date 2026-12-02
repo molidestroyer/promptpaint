@@ -8,7 +8,13 @@ on:
       tag:
         type: string
         required: true
+  # By hand: Actions → Installers → Run workflow. With a tag (for example v0.5.0) the files are added to that release.
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to add the installers to (empty = only build)'
+        type: string
+        default: ''
   pull_request:
     paths:
       - 'installer/**'
@@ -72,7 +78,9 @@ jobs:
         run: gh release upload "${{ inputs.tag }}" release/promptpaint-windows.exe --clobber
 
   macos:
-    runs-on: macos-latest
+    # Intel runner: the arm64 macOS runners often wait more than 15 minutes for capacity and GitHub
+    # cancels the job. The build makes a universal Node.js (arm64 + x64) on either kind.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
