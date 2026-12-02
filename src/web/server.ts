@@ -12,18 +12,29 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { composeSlide, FONT_CHOICES, FORMATS, isFormat, listComponents } from '../engine/index.js';
 import {
-  duplicateSlide, layersOf, makeVariant, patchSlide, renderDesign, reorderSlides, restoreDesign, setCaption, setDesignTheme, variantComponents,
+  duplicateSlide, layersOf, makeVariant, patchSlide, renderDesign, reorderSlides, restoreDesign, setCaption, setDesignTheme, staleSlides, variantComponents,
   type DesignSnapshot, type SlidePatch,
 } from '../designs.js';
+import {
+  archiveCampaign, copyDesign, deleteCampaignForever, deleteDesignForever, duplicateCampaign, emptyOldBin, library, renameDesign, setDesignArchived,
+  setDesignTrashed, trashCampaign, unarchiveCampaign, untrashCampaign, updateCampaignInfo,
+} from '../library.js';
 import { exportPdf, exportToCloud, exportZip } from '../exporter.js';
 import { checkForUpdate } from '../update.js';
 import { shareToPhone } from './share.js';
 import { ASSETS_DIR, PKG_ROOT } from '../paths.js';
 import {
-  activeSkin, campaignDir, componentDirs, getCampaign, getConfig, getDesign, listCampaigns, markSupportShown, MAX_UPLOAD, renderFile, saveUpload,
+  activeSkin, campaignDir, componentDirs, getCampaign, getConfig, getDesign, markSupportShown, MAX_UPLOAD, renderFile, saveUpload,
   SUPPORT_URL, supportDue, updateSkinLook,
 } from '../store.js';
-import type { LayerAdjust, ThemeOverride } from '../types.js';
+import type { Campaign, LayerAdjust, ThemeOverride } from '../types.js';
+
+/** The campaign as the editor needs it: plus the slides whose PNG is out of date, per design. */
+export function campaignView(slug: string): Campaign & { stale: Record<string, number[]> } {
+  const c = getCampaign(slug);
+  const skin = activeSkin().skin;
+  return { ...c, stale: Object.fromEntries(Object.entries(c.designs).map(([id, d]) => [id, staleSlides(d, skin)])) };
+}
 
 export interface EditorServer {
   url: string;
@@ -105,11 +116,42 @@ function handler(token: string, port: number) {
         const update = await checkForUpdate();
         const a = activeSkin();
         return json(res, {
-          campaigns: listCampaigns(), skin: a.slug, brand: { name: a.skin.name, colors: a.skin.colors ?? {}, fonts: a.skin.fonts ?? {}, logo: a.slug ? a.skin.logo ?? '' : '' }, fonts: FONT_CHOICES, support: supportDue() ? { url: SUPPORT_URL } : null,
+          campaigns: library(), skin: a.slug, brand: { name: a.skin.name, colors: a.skin.colors ?? {}, fonts: a.skin.fonts ?? {}, logo: a.slug ? a.skin.logo ?? '' : '' }, fonts: FONT_CHOICES, support: supportDue() ? { url: SUPPORT_URL } : null,
           update: update.available ? update : null, cloud: !!getConfig().exportFolder,
         });
       }
-      if (what === 'campaigns' && req.method === 'GET' && c) return json(res, getCampaign(c));
+      if (what === 'campaigns' && req.method === 'GET' && c) return json(res, campaignView(c));
+      // The library: rename, describe, duplicate, archive, bin. Answers the whole list (and the campaign).
+      if (what === 'campaign' && c && req.method === 'POST') {
+        const b = (await readBody(req)) as { action?: string; title?: string; description?: string };
+        let open: string | null = c;
+        switch (b.action) {
+          case 'info': updateCampaignInfo(c, { title: b.title, description: b.description }); break;
+          case 'duplicate': open = duplicateCampaign(c).slug; break;
+          case 'archive': archiveCampaign(c); break;
+          case 'unarchive': unarchiveCampaign(c); break;
+          case 'trash': trashCampaign(c); open = null; break;
+          case 'untrash': untrashCampaign(c); break;
+          case 'delete': deleteCampaignForever(c); open = null; break;
+          default: throw new HttpError(400, 'action: info, duplicate, archive, unarchive, trash, untrash or delete');
+        }
+        return json(res, { campaigns: library(), open });
+      }
+      if (what === 'design' && c && d && req.method === 'POST') {
+        const b = (await readBody(req)) as { action?: string; label?: string };
+        let open: string | null = d;
+        switch (b.action) {
+          case 'copy': open = copyDesign(c, d, b.label).design; break;
+          case 'rename': renameDesign(c, d, String(b.label ?? '')); break;
+          case 'archive': setDesignArchived(c, d, true); break;
+          case 'unarchive': setDesignArchived(c, d, false); break;
+          case 'trash': setDesignTrashed(c, d, true); open = null; break;
+          case 'untrash': setDesignTrashed(c, d, false); break;
+          case 'delete': deleteDesignForever(c, d); open = null; break;
+          default: throw new HttpError(400, 'action: copy, rename, archive, unarchive, trash, untrash or delete');
+        }
+        return json(res, { campaigns: library(), campaign: campaignView(c), open });
+      }
       if (what === 'components' && req.method === 'GET') {
         return json(res, Object.fromEntries(listComponents(componentDirs()).map((x) => [x.id, { name: x.name, format: x.format, params: x.params }])));
       }
@@ -142,7 +184,7 @@ function handler(token: string, port: number) {
           ...(typeof b.background === 'string' ? { background: b.background } : {}),
           ...(typeof b.backgroundTint === 'string' ? { backgroundTint: b.backgroundTint } : {}),
         }, 'editor');
-        return json(res, getCampaign(c));
+        return json(res, campaignView(c));
       }
       // Same design in another format: which formats work, and make one.
       if (what === 'variants' && c && d && req.method === 'GET') {
@@ -157,16 +199,16 @@ function handler(token: string, port: number) {
         if (!isFormat(b.format)) throw new HttpError(400, 'format: 9:16, 4:5, 1:1 or 16:9');
         const v = makeVariant(c, d, b.format);
         await renderDesign(c, v.design, { thumbnails: false });
-        return json(res, { design: v.design, campaign: getCampaign(c) });
+        return json(res, { design: v.design, campaign: campaignView(c) });
       }
       if (what === 'design-theme' && c && d && req.method === 'POST') {
         const b = (await readBody(req)) as { theme?: ThemeOverride | null };
         setDesignTheme(c, d, b.theme ?? null, 'editor');
-        return json(res, getCampaign(c));
+        return json(res, campaignView(c));
       }
       if (what === 'restore' && c && d && req.method === 'POST') {
         restoreDesign(c, d, (await readBody(req)) as DesignSnapshot);
-        return json(res, getCampaign(c));
+        return json(res, campaignView(c));
       }
       if (what === 'brand' && req.method === 'POST') {
         const b = (await readBody(req)) as ThemeOverride;
@@ -247,6 +289,7 @@ export async function startEditor({ keepAlive = false }: { keepAlive?: boolean }
     port = await listen(server, 0);   // 4747 is in use: any free port
   }
   server.on('request', handler(token, port));
+  try { emptyOldBin(); } catch { /* the bin is emptied next time */ }
   if (!keepAlive) server.unref();
   running = {
     url: `http://127.0.0.1:${port}/`,

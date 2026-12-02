@@ -230,12 +230,12 @@ export function getPlaybook(id: string): Playbook {
 export const campaignDir = (slug: string): string => path.join(home(), 'campaigns', checkSlug(slug, 'campaign'));
 const campaignFile = (slug: string): string => path.join(campaignDir(slug), 'campaign.json');
 
-export function createCampaign({ title, playbook, references }: { title?: string; playbook?: string | null; references?: string[] } = {}): Campaign {
+export function createCampaign({ title, playbook, references, description }: { title?: string; playbook?: string | null; references?: string[]; description?: string } = {}): Campaign {
   let slug = slugify(title || 'campaign');
   if (fs.existsSync(campaignDir(slug))) slug = `${slug.slice(0, 42)}-${crypto.randomBytes(2).toString('hex')}`;
   for (const r of references ?? []) getCampaign(r);   // fail early on a bad reference
   const c: Campaign = {
-    slug, title: String(title || slug), playbook: playbook || null,
+    slug, title: String(title || slug), ...(description?.trim() ? { description: description.trim().slice(0, 280) } : {}), playbook: playbook || null,
     references: (references ?? []).map((r) => checkSlug(r, 'campaign')),
     archived: false, renders: 0, createdAt: new Date().toISOString(), designs: {},
   };
@@ -254,9 +254,14 @@ export const saveCampaign = (c: Campaign): void => writeJson(campaignFile(c.slug
 export interface CampaignRow {
   slug: string;
   title: string;
+  description: string;
   archived: boolean;
+  /** In the bin (ISO date) or null. */
+  trashedAt: string | null;
+  /** Designs that are not in the bin. */
   designs: number;
   renders: number;
+  createdAt: string;
   updatedAt: string;
 }
 
@@ -265,7 +270,10 @@ export function listCampaigns(): CampaignRow[] {
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir).map((s) => readJson<Campaign | null>(path.join(dir, s, 'campaign.json'), null))
     .filter((c): c is Campaign => !!c)
-    .map((c) => ({ slug: c.slug, title: c.title, archived: c.archived, designs: Object.keys(c.designs).length, renders: c.renders, updatedAt: c.updatedAt || c.createdAt }))
+    .map((c) => ({
+      slug: c.slug, title: c.title, description: c.description ?? '', archived: c.archived, trashedAt: c.trashedAt ?? null,
+      designs: Object.values(c.designs).filter((d) => !d.trashedAt).length, renders: c.renders, createdAt: c.createdAt, updatedAt: c.updatedAt || c.createdAt,
+    }))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 

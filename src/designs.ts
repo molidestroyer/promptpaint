@@ -8,6 +8,7 @@ import {
 import {
   activeSkin, componentDirs, countRender, getCampaign, getDesign, nextDesignId, renderFile, saveCampaign, thumbFile,
 } from './store.js';
+import crypto from 'node:crypto';
 import type { Design, ExtraText, FieldStyle, FormatId, LayerAdjust, RenderResult, Slide, ThemeOverride } from './types.js';
 
 /** Check a slide before it is saved: a bad slide must fail here, not later in the editor. */
@@ -47,6 +48,20 @@ export function checkSlide(raw: unknown): Slide {
   return out;
 }
 
+/**
+ * Fingerprint of everything that shows in the PNG of one slide: the slide, the design look, its place in the
+ * carousel and the brand. The PNG is out of date when the fingerprint at its render is not the same any more.
+ */
+export function slideFingerprint(d: Design, i: number, skin: unknown = activeSkin().skin): string {
+  const data = JSON.stringify([d.slides[i] ?? null, d.theme ?? null, !!d.seamless, d.slides.length, i, skin]);
+  return crypto.createHash('sha1').update(data).digest('hex').slice(0, 16);
+}
+
+/** Slide numbers whose PNG is missing or older than the design (1-based). */
+export function staleSlides(d: Design, skin: unknown = activeSkin().skin): number[] {
+  return d.slides.map((_, i) => i + 1).filter((n) => d.png?.[String(n)] !== slideFingerprint(d, n - 1, skin));
+}
+
 export interface RenderedSlide extends RenderResult {
   slide: number;
 }
@@ -76,7 +91,11 @@ export async function renderDesign(campaign: string, design: string, { thumbnail
   for (const n of todo) out.push(await renderSlideOf(campaign, design, n, { thumbnail: thumbnails }));
   const c = getCampaign(campaign);
   const dd = c.designs[design];
-  if (dd) dd.review = { ...(dd.review ?? {}), ...Object.fromEntries(out.map((r) => [String(r.slide), r.review ?? []])) };
+  if (dd) {
+    dd.review = { ...(dd.review ?? {}), ...Object.fromEntries(out.map((r) => [String(r.slide), r.review ?? []])) };
+    const skin = activeSkin().skin;
+    dd.png = { ...(dd.png ?? {}), ...Object.fromEntries(out.map((r) => [String(r.slide), slideFingerprint(dd, r.slide - 1, skin)])) };
+  }
   saveCampaign({ ...c, renders: c.renders + out.length });
   countRender(out.length);
   return out.sort((a, b) => a.slide - b.slide);
@@ -100,7 +119,8 @@ export async function saveAndRender(campaign: string, slides: unknown[], { desig
   const now = new Date().toISOString();
   const old = c.designs[id];
   c.designs[id] = {
-    slides: clean, createdAt: old?.createdAt ?? now, updatedAt: now,
+    slides: clean, createdAt: old?.createdAt ?? now, updatedAt: now, origin: old?.origin ?? 'ai',
+    ...(old?.label ? { label: old.label } : {}),
     ...(note ? { note } : {}), ...(caption != null ? { caption } : old?.caption ? { caption: old.caption } : {}),
     ...(seamless ? { seamless: true } : {}),
   };
@@ -308,7 +328,7 @@ export function makeVariant(campaign: string, design: string, format: FormatId):
   const id = nextDesignId(c);
   const now = new Date().toISOString();
   c.designs[id] = {
-    slides, createdAt: now, updatedAt: now, variantOf: design, note: `${format} version of ${design}`,
+    slides, createdAt: now, updatedAt: now, variantOf: design, origin: 'variant', note: `${format} version of ${design}`,
     ...(d.caption ? { caption: d.caption } : {}), ...(d.theme ? { theme: structuredClone(d.theme) } : {}), ...(d.seamless ? { seamless: true } : {}),
   };
   saveCampaign(c);

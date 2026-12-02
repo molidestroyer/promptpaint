@@ -20,6 +20,7 @@ import {
   getPlaybook, home, listCampaigns, listPlaybooks, listSkins, markSupportShown, saveSkin, savePlaybook, setConfig, SUPPORT_URL, supportDue, useSkin,
 } from '../store.js';
 import { editorLink, openInBrowser, startEditor } from '../web/server.js';
+import { takeArchivedInEditor } from '../library.js';
 import { registerKnowledge } from './knowledge.js';
 import type { ComponentManifest } from '../types.js';
 
@@ -118,6 +119,16 @@ const slideSchema = z.object({
   theme: themeSchema.optional().describe('brand colors / fonts for this slide only'),
 });
 
+/** Campaigns archived in the editor since the last chat: the AI closes them properly once. */
+function archivedNote(): { archivedInEditor?: string } {
+  if (!getConfig().onboardingCompleted) return {};
+  const list = takeArchivedInEditor();
+  return list.length ? {
+    archivedInEditor: `The user archived ${list.join(', ')} in the editor (automatic summary). For each: read it (read_campaign_summary, get_design), `
+      + 'call close_campaign again with a real 5-10 line summary, and call remember for any clear brand rule you see. Say it in one line.',
+  } : {};
+}
+
 export function createServer(): McpServer {
   const instructions = fs.readFileSync(path.join(PKG_ROOT, 'AGENTS.md'), 'utf8');
   const server = new McpServer({ name: 'promptpaint', version: VERSION }, { instructions });
@@ -136,8 +147,9 @@ export function createServer(): McpServer {
       ...(cfg.onboardingCompleted ? {} : { interview: 'Do Rule 0 of the instructions. Fill this template:', skinTemplate: s.skin, brandTemplate: s.brand }),
       activeSkin: s.slug, skins: listSkins(), skin: cfg.onboardingCompleted ? s.skin : undefined,
       brand: cfg.onboardingCompleted ? s.brand : undefined, learnings: s.learnings || undefined,
-      campaigns: listCampaigns().filter((c) => !c.archived).slice(0, 10).map((c) => `${c.slug} (${c.designs} designs)`),
-      archivedCampaigns: listCampaigns().filter((c) => c.archived).slice(0, 10).map((c) => c.slug),
+      campaigns: listCampaigns().filter((c) => !c.archived && !c.trashedAt).slice(0, 10).map((c) => `${c.slug} (${c.designs} designs)`),
+      archivedCampaigns: listCampaigns().filter((c) => c.archived && !c.trashedAt).slice(0, 10).map((c) => c.slug),
+      ...archivedNote(),
       playbooks: listPlaybooks().map((p) => `${p.id}: ${p.title}`),
       formats: Object.fromEntries(Object.entries(FORMATS).map(([k, v]) => [k, `${v.w}x${v.h} ${v.label}`])),
       dataFolder: home(),
@@ -193,11 +205,14 @@ export function createServer(): McpServer {
 
   server.registerTool('create_campaign', {
     title: 'Create campaign', description: 'Start a campaign (one per chat). references = slugs of old campaigns to use as context.',
-    inputSchema: { title: z.string(), playbook: z.string().optional(), references: z.array(z.string()).optional() },
-  }, async ({ title, playbook, references }) => {
+    inputSchema: {
+      title: z.string(), playbook: z.string().optional(), references: z.array(z.string()).optional(),
+      description: z.string().optional().describe('1-2 lines in the language of the user: what the campaign is for (shown in the editor)'),
+    },
+  }, async ({ title, playbook, references, description }) => {
     needOnboarding();
     if (playbook) getPlaybook(playbook);
-    const c = createCampaign({ title, playbook: playbook ?? null, references: references ?? [] });
+    const c = createCampaign({ title, playbook: playbook ?? null, references: references ?? [], ...(description ? { description } : {}) });
     const refs = c.references.map((r) => `\n--- ${r} ---\n${campaignSummary(r)}`).join('');
     return text(`Campaign "${c.slug}" created.${refs}`);
   });
