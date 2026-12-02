@@ -1,0 +1,49 @@
+// Ready prompts: the cookbook of the start guide and the Ideas of the editor (one source, English and Spanish).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { LANGS } from '../src/web/client/i18n.js';
+import { cookbook, editorIdeas, type IdeaContext } from '../src/web/client/ideas.js';
+import { welcomeHtml } from '../src/welcome.js';
+
+const CTX: IdeaContext = { campaign: 'Summer sale', design: 'v2', slides: 1, problems: 0, hasLogo: true, manual: false, format: '4:5' };
+
+test('cookbook: the same recipes in every language, each one names promptpaint and has a part to fill in', () => {
+  const en = cookbook('en');
+  assert.ok(en.length >= 6);
+  for (const l of LANGS) {
+    const list = cookbook(l);
+    assert.equal(list.length, en.length, `${l}: as many recipes as English`);
+    for (const r of list) {
+      assert.ok(r.title.trim() && r.when.trim() && r.prompt.trim());
+      assert.match(r.prompt, /promptpaint/, `${l}: "${r.title}" names promptpaint, so the AI uses the right tool`);
+    }
+    assert.ok(list.filter((r) => /\[[^\]]+\]/.test(r.prompt)).length >= 5, `${l}: most recipes have a [part to fill in]`);
+  }
+});
+
+test('editor ideas: every prompt names the campaign and the design; problems first; carousel or not; no logo', () => {
+  for (const l of LANGS) {
+    const base = editorIdeas(CTX, l);
+    assert.ok(base.every((r) => r.prompt.includes('"Summer sale"') && r.prompt.includes('v2')), `${l}: names campaign and design`);
+    assert.equal(editorIdeas({ ...CTX, problems: 2 }, l)[0]?.prompt.includes('Summer sale'), true);
+    assert.ok(editorIdeas({ ...CTX, problems: 2 }, l).length === base.length + 1);
+    assert.ok(editorIdeas({ ...CTX, manual: true }, l).length === base.length + 1);
+    assert.ok(editorIdeas({ ...CTX, hasLogo: false }, l).some((r) => !r.prompt.includes('Summer sale') && /logo/i.test(r.prompt)));
+  }
+  assert.ok(editorIdeas(CTX, 'en').some((r) => /into a 4-slide carousel/.test(r.prompt)));
+  assert.ok(editorIdeas({ ...CTX, slides: 5 }, 'en').some((r) => /first slide hook/.test(r.prompt)));
+  assert.match(editorIdeas({ ...CTX, problems: 3 }, 'en')[0]?.title ?? '', /review/);
+  assert.equal(editorIdeas(CTX, 'es')[0]?.prompt.startsWith('En promptpaint, campaña "Summer sale", diseño v2: '), true);
+});
+
+test('start guide: the cookbook with a Copy button per recipe, texts escaped', () => {
+  for (const l of LANGS) {
+    const html = welcomeHtml({ lang: l, apps: [] });
+    assert.equal((html.match(/<li class="recipe">/g) ?? []).length, cookbook(l).length);
+    assert.equal((html.match(/<li class="step">/g) ?? []).length, 2, 'still two steps');
+  }
+  const en = welcomeHtml({ lang: 'en', apps: [] });
+  assert.match(en, /Cookbook: ideas to ask for/);
+  assert.match(en, /data-copy="Use the promptpaint gallery template \[OFR-009\] for \[your offer\]."/);
+  assert.match(welcomeHtml({ lang: 'es', apps: [] }), /data-copy="Hazme con promptpaint un post como esta imagen/);
+});

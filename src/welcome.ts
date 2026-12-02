@@ -1,12 +1,14 @@
 // The "start here" guide that the installers open at the end: a local HTML page for people who are not
 // technical. Two big numbered steps (open Claude with a new chat; paste the first message, with a Copy
 // button). promptpaint works without the skill (the server sends its instructions, prompts and resources),
-// so the skill upload is not a step here: it is an optional extra on the website.
+// so the skill upload is not a step here: it is an optional extra on the website. Below the steps, a cookbook of
+// ready prompts (`ideas.ts`, the same source as the editor's Ideas).
 // One file, no network, no external fonts or scripts.
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Lang } from './setup.js';
 import { home } from './store.js';
+import { cookbook } from './web/client/ideas.js';
 
 export const WELCOME_FILE = 'promptpaint-start.html';
 export const LANDING_URL = 'https://molidestroyer.github.io/promptpaint/';
@@ -32,6 +34,8 @@ const T = {
     copy: 'Copiar',
     copied: '¡Copiado!',
     askNote: 'La primera vez, Claude te hará unas preguntas sobre tu negocio (nombre, colores, logo) para crear tu marca. Después, cada imagen la usa.',
+    bookH: 'Recetario: ideas para pedir',
+    bookP: 'Cópialas, cambia lo que va entre [corchetes] y pégalas en el chat.',
     tipsH: 'Atajos',
     tips: 'En el menú <b>+</b> del chat tienes atajos de promptpaint: Crear post, Carrusel, Campaña nueva, Entrevista de marca y Buscar en la galería.',
     more: 'Más ayuda en la web de promptpaint',
@@ -48,6 +52,8 @@ const T = {
     copy: 'Copy',
     copied: 'Copied!',
     askNote: 'The first time, Claude asks a few questions about your business (name, colors, logo) to make your brand. Then every image uses it.',
+    bookH: 'Cookbook: ideas to ask for',
+    bookP: 'Copy one, change the part in [square brackets] and paste it in the chat.',
     tipsH: 'Shortcuts',
     tips: 'The <b>+</b> menu of the chat has promptpaint shortcuts: Make a post, Carousel, New campaign, Brand interview and Search the gallery.',
     more: 'More help on the promptpaint website',
@@ -61,6 +67,8 @@ export function welcomeHtml(o: WelcomeOptions): string {
   steps.push(`<li class="step"><h2>${t.askH}</h2><p>${t.askP}</p>
   <div class="prompt"><span>${t.prompt}</span><button class="btn primary" type="button" data-copy="${t.prompt}" data-done="${t.copied}">${t.copy}</button></div>
   <p class="note">${t.askNote}</p></li>`);
+  const recipes = cookbook(o.lang).map((r) => `<li class="recipe"><h3>${esc(r.title)}</h3><p>${esc(r.when)}</p>
+    <div class="prompt small"><span>${esc(r.prompt)}</span><button class="btn" type="button" data-copy="${esc(r.prompt)}" data-done="${t.copied}">${t.copy}</button></div></li>`);
 
   return `<!doctype html>
 <html lang="${o.lang}">
@@ -94,6 +102,11 @@ export function welcomeHtml(o: WelcomeOptions): string {
   .path { font-size: 14px; margin-top: 12px; overflow-wrap: anywhere; }
   code { background: var(--code); border-radius: 6px; padding: 2px 6px; font-size: 14px; }
   .note { font-size: 15px; margin-top: 12px; }
+  .book { margin-top: 36px; } .book h2 { font-size: 26px; } .book > p { color: var(--muted); margin-top: 4px; }
+  ul.recipes { list-style: none; padding: 0; margin-top: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  .recipe { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; }
+  .recipe h3 { font-size: 18px; } .recipe p { color: var(--muted); font-size: 15px; margin-top: 2px; flex: 1; }
+  .prompt.small { padding: 10px 10px 10px 14px; } .prompt.small span { font-size: 15px; font-weight: 600; flex: 1 1 180px; }
   .tips { margin-top: 24px; color: var(--muted); font-size: 16px; }
   footer { margin-top: 28px; font-size: 15px; } footer a { color: var(--accent); }
   @media (max-width: 560px) { h1 { font-size: 32px; } .step { padding: 74px 18px 20px; } .step::before { left: 18px; top: 18px; } }
@@ -107,6 +120,10 @@ export function welcomeHtml(o: WelcomeOptions): string {
   <ol class="steps">
   ${steps.join('\n  ')}
   </ol>
+  <section class="book"><h2>${t.bookH}</h2><p>${t.bookP}</p>
+  <ul class="recipes">
+  ${recipes.join('\n  ')}
+  </ul></section>
   <p class="tips"><b>${t.tipsH}:</b> ${t.tips}</p>
   <footer><a href="${LANDING_URL}" target="_blank" rel="noopener">${t.more}</a></footer>
 </main>
