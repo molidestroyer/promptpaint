@@ -37,11 +37,13 @@ function tempHome(): string {
   const h = fs.mkdtempSync(path.join(os.tmpdir(), 'promptpaint-setup-'));
   process.env.PROMPTPAINT_TEST_HOME = h;
   process.env.PROMPTPAINT_CLAUDE_CONFIG = path.join(h, 'Claude', 'claude_desktop_config.json');
+  process.env.PROMPTPAINT_HOME = path.join(h, 'promptpaint');
   return h;
 }
 afterEach(() => {
   delete process.env.PROMPTPAINT_TEST_HOME;
   delete process.env.PROMPTPAINT_CLAUDE_CONFIG;
+  delete process.env.PROMPTPAINT_HOME;
 });
 
 // Paths built from parts: no personal folder in the repository.
@@ -82,6 +84,10 @@ test('setup on macOS: closes Claude Desktop, configures the apps found, opens it
   assert.doesNotMatch(text, /Chrome/);
   const cc = JSON.parse(fs.readFileSync(path.join(h, '.claude.json'), 'utf8')) as { numStartups: number; mcpServers: Record<string, { args: string[] }> };
   assert.equal(cc.numStartups, 3, 'Claude Code settings kept');
+  assert.ok(fs.existsSync(path.join(h, '.claude', 'skills', 'promptpaint', 'SKILL.md')), 'skill installed in Claude Code');
+  assert.match(text, /skill de promptpaint .* instalada en Claude Code/);
+  assert.match(text, /Personalizar → Skills/);
+  assert.ok(fs.existsSync(path.join(h, 'promptpaint', 'promptpaint-skill.zip')), 'skill ZIP for Claude Desktop');
   assert.equal(cc.mcpServers.promptpaint?.args[1], 'mcp');
 });
 
@@ -125,7 +131,9 @@ test('setup reports a broken config file without changing it', async () => {
 test('uninstall removes promptpaint from every app and keeps the data', async () => {
   const h = tempHome();
   fs.mkdirSync(path.join(h, 'Claude'), { recursive: true });
+  fs.writeFileSync(path.join(h, '.claude.json'), '{}');
   await runSetup({ closeApps: false, lang: 'en', sys: fakeSys('darwin', false), hasBrowser: () => true });
+  assert.ok(fs.existsSync(path.join(h, '.claude', 'skills', 'promptpaint')));
   const sys = fakeSys('darwin', true);
   const r = await runUninstall({ closeApps: true, lang: 'en', sys });
   assert.match(r.lines.join('\n'), /removed from: Claude Desktop/);
@@ -133,6 +141,7 @@ test('uninstall removes promptpaint from every app and keeps the data', async ()
   assert.deepEqual(sys.started, ['open -a Claude']);
   const cfg = JSON.parse(fs.readFileSync(path.join(h, 'Claude', 'claude_desktop_config.json'), 'utf8')) as { mcpServers: object };
   assert.equal('promptpaint' in cfg.mcpServers, false);
+  assert.ok(!fs.existsSync(path.join(h, '.claude', 'skills', 'promptpaint')), 'skill removed from Claude Code');
 });
 
 test('language: Spanish for es-* locales, English otherwise; the installer can force it', () => {

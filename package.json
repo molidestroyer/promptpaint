@@ -23,6 +23,7 @@
     "components",
     "skins",
     "assets",
+    "skill",
     "AGENTS.md"
   ],
   "scripts": {

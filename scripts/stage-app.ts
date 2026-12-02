@@ -19,7 +19,7 @@ export function stageApp(stage: string, root: string = PKG_ROOT): void {
   const copy = (rel: string, filter?: (src: string) => boolean): void => {
     fs.cpSync(path.join(root, rel), path.join(stage, rel), { recursive: true, ...(filter ? { filter } : {}) });
   };
-  for (const rel of ['bin', 'components', 'skins/_default', 'assets', 'AGENTS.md', 'LICENSE', 'README.md', 'manifest.json', 'package-lock.json']) copy(rel);
+  for (const rel of ['bin', 'components', 'skins/_default', 'assets', 'skill', 'AGENTS.md', 'LICENSE', 'README.md', 'manifest.json', 'package-lock.json']) copy(rel);
   copy('dist/src', (src) => !src.endsWith('.map'));
   copy('src/web/editor.html');
 

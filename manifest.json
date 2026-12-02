@@ -136,6 +136,7 @@
       "description": "Set the cloud folder for exports"
     }
   ],
+  "prompts_generated": true,
   "user_config": {
     "data_folder": {
       "type": "directory",
