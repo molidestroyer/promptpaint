@@ -53,6 +53,8 @@ es.UpdateIcon=Actualizar promptpaint
 en.UpdateIcon=Update promptpaint
 es.UninstallIcon=Desinstalar promptpaint
 en.UninstallIcon=Uninstall promptpaint
+es.OpenGuide=Abrir la guía de inicio (recomendado)
+en.OpenGuide=Open the start guide (recommended)
 
 [InstallDelete]
 ; An update starts from clean program files (your data live in %USERPROFILE%\promptpaint).
@@ -67,6 +69,11 @@ Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs c
 Name: "{autoprograms}\promptpaint\{cm:UpdateIcon}"; Filename: "{app}\runtime\node.exe"; Parameters: """{app}\bin\promptpaint.js"" update --dialog"; WorkingDir: "{app}"; Flags: runminimized
 Name: "{autoprograms}\promptpaint\{cm:UninstallIcon}"; Filename: "{uninstallexe}"
 
+[Run]
+; Last page: open the start guide (big steps and the first message to copy). `setup` writes it into
+; %USERPROFILE%\promptpaint.
+Filename: "{code:DataFile|promptpaint-start.html}"; Description: "{cm:OpenGuide}"; Flags: postinstall shellexec nowait skipifsilent; Check: DataFileExists('promptpaint-start.html')
+
 [UninstallRun]
 Filename: "{app}\runtime\node.exe"; Parameters: """{app}\bin\promptpaint.js"" uninstall --close-apps"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveFromAIApps"
 
@@ -76,6 +83,16 @@ Type: filesandordirs; Name: "{app}"
 [Code]
 var
   ResultText: String;
+
+function DataFile(Name: String): String;
+begin
+  Result := ExpandConstant('{%USERPROFILE}\promptpaint\') + Name;
+end;
+
+function DataFileExists(Name: String): Boolean;
+begin
+  Result := FileExists(DataFile(Name));
+end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 var
@@ -103,5 +120,7 @@ begin
   begin
     WizardForm.FinishedLabel.Caption := ResultText;
     WizardForm.AdjustLabelHeight(WizardForm.FinishedLabel);
+    // The box goes under the (long) result text, not on top of it.
+    WizardForm.RunList.Top := WizardForm.FinishedLabel.Top + WizardForm.FinishedLabel.Height + ScaleY(12);
   end;
 end;

@@ -49,11 +49,11 @@ export async function cli(argv: string[]): Promise<number> {
   const resultFile = flag('--result-file');
   const lang = flag('--lang');
   /** Print, and for the installers also write a file (UTF-8 with BOM, for Inno Setup) or show a window. */
-  const report = async (lines: string[]): Promise<void> => {
+  const report = async (lines: string[], actions: import('./setup.js').DialogAction[] = []): Promise<void> => {
     const text = lines.join('\n');
     console.log(text);
     if (resultFile) fs.writeFileSync(resultFile, '\uFEFF' + text.replace(/\n/g, '\r\n'));
-    if (dialog) (await import('./setup.js')).showDialog(text);
+    if (dialog) (await import('./setup.js')).showDialog(text, undefined, actions);
   };
   const skinDir = flag('--skin');
   const skin = skinDir ? loadSkin(skinDir) : undefined;
@@ -72,9 +72,10 @@ export async function cli(argv: string[]): Promise<number> {
       return -1;
     }
     case 'setup': {
-      const { runSetup, pickLang } = await import('./setup.js');
-      const r = await runSetup({ closeApps, lang: pickLang(lang) });
-      await report(r.lines);
+      const { runSetup, pickLang, setupActions } = await import('./setup.js');
+      const l = pickLang(lang);
+      const r = await runSetup({ closeApps, lang: l });
+      await report(r.lines, setupActions(r, l));
       return r.ok ? 0 : 1;
     }
     case 'install':

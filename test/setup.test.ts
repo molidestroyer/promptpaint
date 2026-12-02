@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { claudeDesktopPids, isClaudeDesktopProcess, parseWinProcesses, pickLang, runSetup, runUninstall, type Sys } from '../src/setup.js';
+import { claudeDesktopPids, isClaudeDesktopProcess, parseWinProcesses, pickLang, runSetup, runUninstall, setupActions, showDialog, type Sys } from '../src/setup.js';
+import { welcomeHtml } from '../src/welcome.js';
 import { installedByInstaller, installerUrl, INSTALLER_ASSETS } from '../src/update.js';
 import { nodeArchives, sha256, shaFor } from '../scripts/build-installer.js';
 
@@ -86,8 +87,23 @@ test('setup on macOS: closes Claude Desktop, configures the apps found, opens it
   assert.equal(cc.numStartups, 3, 'Claude Code settings kept');
   assert.ok(fs.existsSync(path.join(h, '.claude', 'skills', 'promptpaint', 'SKILL.md')), 'skill installed in Claude Code');
   assert.match(text, /skill de promptpaint .* instalada en Claude Code/);
-  assert.match(text, /Personalizar → Skills/);
+  assert.match(text, /Hazme un post con promptpaint/);
   assert.ok(fs.existsSync(path.join(h, 'promptpaint', 'promptpaint-skill.zip')), 'skill ZIP for Claude Desktop');
+  assert.equal(r.guide, path.join(h, 'promptpaint', 'promptpaint-start.html'));
+  assert.match(text, /Guía de inicio/);
+  const guide = fs.readFileSync(r.guide ?? '', 'utf8');
+  assert.match(guide, /data-copy="Hazme un post con promptpaint"/);
+  assert.doesNotMatch(guide, /skill/i, 'the skill is optional: not a step of the guide');
+  assert.equal((guide.match(/<li class="step">/g) ?? []).length, 2);
+
+  // macOS window at the end: the default (last) button opens the guide.
+  const mac = fakeSys('darwin', false);
+  mac.run = (cmd, args) => { mac.calls.push([cmd, ...args].join(' ')); return { code: 0, stdout: cmd === 'osascript' ? 'Abrir la guía de inicio\n' : '' }; };
+  const actions = setupActions(r, 'es');
+  assert.deepEqual(actions.map((a) => a.label), ['Listo', 'Abrir la guía de inicio']);
+  showDialog(r.lines.join('\n'), mac, actions);
+  assert.equal(mac.calls.at(-1), `open ${r.guide}`);
+  assert.ok(mac.calls[0]?.includes('Listo Abrir la guía de inicio'), 'labels go as arguments');
   assert.equal(cc.mcpServers.promptpaint?.args[1], 'mcp');
 });
 
@@ -170,4 +186,13 @@ test('installer build: Node.js archives and their SHA-256 check', () => {
   const list = `${'0'.repeat(64)}  node-v24.1.0-linux-x64.tar.gz\n${sum}  node-v24.1.0-win-x64.zip\n`;
   assert.equal(shaFor(list, 'node-v24.1.0-win-x64.zip'), sum);
   assert.throws(() => shaFor(list, 'node-v24.1.0-darwin-x64.tar.gz'), /not in SHASUMS256/);
+});
+
+test('start guide: two steps, texts are escaped', () => {
+  const html = welcomeHtml({ lang: 'en', apps: ['Cursor <x>', "o'brien"] });
+  assert.match(html, /data-copy="Make me a post with promptpaint"/);
+  assert.match(html, /Cursor &#60;x&#62;/);
+  assert.match(html, /o&#39;brien/);
+  assert.equal((html.match(/<li class="step">/g) ?? []).length, 2);
+  assert.match(welcomeHtml({ lang: 'es', apps: [] }), /<html lang="es">/);
 });
