@@ -13,6 +13,7 @@ import { snapAngle, snapMove, snapTargets, type Rect } from './snap.js';
 import { charsLeft, htmlToValue } from './rich.js';
 import { contentSummary, day, designTag, fieldLabel, formatName, layerLabel, clock } from './labels.js';
 import { LANG_NAMES, LANGS, pickLang, translate, type Lang } from './i18n.js';
+import { editorIdeas } from './ideas.js';
 import type { DesignRow, LibraryRow as CampaignRow } from '../../library.js';
 
 /** A campaign as the editor server sends it: plus the slides whose PNG is out of date, per design. */
@@ -1476,6 +1477,29 @@ function bestLogo(): string | null {
   return dark && kit.logoLight ? 'brand:logo-light' : kit.logo ? 'brand:logo' : 'brand:logo-light';
 }
 
+/** "Ideas": ready prompts about the open design, for the AI chat (the editor itself calls no AI). */
+async function showIdeas(): Promise<void> {
+  if (!campaign || !designId) return;
+  const d = design();
+  const k = kit ?? (state?.skin ? await loadKit().catch(() => null) : null);
+  const ideas = editorIdeas({
+    campaign: campaign.title || campaign.slug,
+    design: designId,
+    slides: d?.slides.length ?? 1,
+    problems: Object.values(d?.review ?? {}).reduce((n, list) => n + list.length, 0),
+    hasLogo: !!(k?.logo || k?.logoLight),
+    manual: Object.keys(d?.pendingManual ?? {}).length > 0,
+    format: slide()?.format ?? comp()?.format,
+  }, lang);
+  const cards = ideas.map((r) => el('div', { className: 'card idea' }, [
+    el('b', { textContent: r.title }),
+    el('small', { className: 'muted', textContent: r.when }),
+    el('div', { className: 'prompt', textContent: r.prompt }),
+    el('div', { className: 'row' }, [button(`📋 ${t('copyIdea')}`, () => void navigator.clipboard.writeText(r.prompt).then(() => toast(t('promptCopied'))))]),
+  ]));
+  modal([el('h2', { textContent: `💡 ${t('ideasTitle')}` }), el('p', { className: 'help', textContent: t('ideasHelp') }), el('div', { className: 'ideas' }, cards)]);
+}
+
 async function showBrandHub(): Promise<void> {
   if (!state?.skin) { toast(t('noLogo')); return; }
   const k = await loadKit().catch((e: Error) => { toast(e.message); return null; });
@@ -1727,6 +1751,7 @@ $('snapBtn').onclick = () => { snapOn = !snapOn; $('snapBtn').classList.toggle('
 $('keysBtn').onclick = showKeys;
 $('formatsBtn').onclick = () => void showFormats();
 $('galleryBtn').onclick = () => void showGallery();
+$('ideasBtn').onclick = () => void showIdeas();
 $('publishBtn').onclick = () => void showPublish();
 document.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((b) => {
   b.onclick = () => { tab = (b.dataset.tab as Tab) ?? 'edit'; drawPanels(); };
