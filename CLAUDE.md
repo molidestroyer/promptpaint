@@ -57,8 +57,15 @@ Release: same version in `package.json` and `manifest.json`, then push tag `v<ve
 
 ## Gallery
 
-Repository `molidestroyer/promptpaint-gallery`. Pull request check: `promptpaint validate`, `thumb.jpg` < 300 KB, only `components/` changed.
-On merge: `promptpaint index` → `index.json` on GitHub Pages (`https://molidestroyer.github.io/promptpaint-gallery/index.json`, override with `PROMPTPAINT_GALLERY_INDEX`). File URLs are pinned to the commit SHA; `installComponent` accepts only raw URLs of that repository.
+Repository `molidestroyer/promptpaint-gallery`, layout `components/<category>/<id>/` (manifest.json, template.html, thumb.jpg),
+`taxonomy.json` (categories with their 3-letter code prefix = `CATEGORY_CODES`, sectors, allowed tags, `retiredCodes`),
+`collections/<pack>.json` (name, description, codes), `schema/manifest.schema.json`.
+Every template has a stable **code** (`OFR-009`): prefix of the category + next free number (`nextCode`, retired codes never reused).
+Gallery manifests also need `schemaVersion`, `author` (GitHub login), `version` (semver), `license: MIT`, `sectors`; ids end with the format (`-4x5`).
+`src/gallery-repo.ts`: `lintGalleryRepo` (deterministic, used by CI and before `share_component` opens a PR), `buildGalleryIndex`.
+CLI: `promptpaint gallery lint <root> [--changed dirs]`, `gallery index <root> <rawBase> <out>`, `gallery next-code <root> <category>`.
+Gallery CI: a PR changes only `components/` OR only `taxonomy.json`/`collections/`; lint; `check` renders only the changed folders. Labels per category (actions/labeler). CODEOWNERS = maintainer.
+Index (`index.json`, schemaVersion 2) on Pages `https://molidestroyer.github.io/promptpaint-gallery/` with components (code, path, sectors, version…), collections and taxonomy. File URLs pinned to the commit SHA; `installComponent` accepts only raw URLs of that repository and resolves a code or an id (`resolveRef`).
 
 ## Origin
 

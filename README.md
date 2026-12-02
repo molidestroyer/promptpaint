@@ -15,7 +15,7 @@ You tell Claude what you want. promptpaint makes the image on your own computer,
 - **Send to your phone.** A QR code opens the images and the text on your phone (same Wi-Fi, 15 minutes). Or copy the image, or save to your cloud folder.
 - **Memory.** Say "always put the logo at the top left" once. promptpaint remembers it in the next chats.
 - **Recurring campaigns.** Save the posts that you make every week as a *playbook* and start them with one click.
-- **Community gallery.** Find designs made by other people, and share yours with one pull request.
+- **Community gallery.** [Search it](https://molidestroyer.github.io/promptpaint-gallery/) by sector, category, format or pack. Each template has a short code (`OFR-009`): say *"install OFR-009"*. Share yours with one pull request.
 - **Private.** Images are made with the Chrome or Edge of your computer. Nothing goes to a server.
 
 ## Install: people who do not use a terminal
@@ -98,7 +98,8 @@ node bin/promptpaint.js editor                     # open the visual editor
 node bin/promptpaint.js list                       # components and their fields
 node bin/promptpaint.js samples out                # one sample image of each component in the folder "out"
 node bin/promptpaint.js render slide.json out.png  # one image from a slide file
-node bin/promptpaint.js validate components/*/     # the gallery rules
+node bin/promptpaint.js validate components/*/     # the component rules
+node bin/promptpaint.js gallery lint ../promptpaint-gallery   # the gallery repository rules (folders, codes, taxonomy…)
 node bin/promptpaint.js check components/*/        # rules + renders with a short and a long title, light and dark brand
 node bin/promptpaint.js install | uninstall [--client claude|codex|antigravity|cursor]
 node bin/promptpaint.js update | version

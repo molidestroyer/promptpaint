@@ -350,7 +350,7 @@ node bin/promptpaint.js uninstall     # remove promptpaint from every AI app</co
     const cats = [...new Set(items.map((e) => e.category))];
     document.getElementById('galCats').innerHTML = ['', ...cats].map((c) => `<button class="chip${c === cat ? ' on' : ''}" data-c="${esc(c)}">${esc(c ? (CAT[l][c] || c) : (l === 'en' ? 'All' : 'Todas'))}</button>`).join('');
     const list = items.filter((e) => !cat || e.category === cat).slice(0, 18);
-    document.getElementById('gal').innerHTML = list.map((e) => `<a href="${GALLERY}#${esc(e.id)}" title="${esc(e.name)}"><img loading="lazy" src="${esc(e.thumbnail)}" alt="${esc(e.name)}"></a>`).join('');
+    document.getElementById('gal').innerHTML = list.map((e) => `<a href="${GALLERY}#${esc(e.code || e.id)}" title="${esc((e.code ? e.code + " · " : "") + e.name)}"><img loading="lazy" src="${esc(e.thumbnail)}" alt="${esc(e.name)}"></a>`).join('');
   }
   document.getElementById('galCats').onclick = (ev) => { const b = ev.target.closest('[data-c]'); if (b) { cat = b.dataset.c; drawGallery(); } };
   fetch(GALLERY + 'index.json').then((r) => r.json()).then((d) => { items = (d.components || []).sort(() => Math.random() - 0.5); drawGallery(); }).catch(() => {});

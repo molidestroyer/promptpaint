@@ -7,6 +7,14 @@ import { FORMATS } from './compose.js';
 
 export const CATEGORIES = ['offer', 'cover', 'carousel', 'announcement', 'event', 'quote', 'real-estate', 'food', 'education', 'other'] as const;
 export type Category = (typeof CATEGORIES)[number];
+/** 3-letter prefix of the component code of each category: OFR-003 = the third offer. */
+export const CATEGORY_CODES: Record<Category, string> = {
+  offer: 'OFR', cover: 'CVR', carousel: 'CRS', announcement: 'ANN', event: 'EVT',
+  quote: 'QTE', 'real-estate': 'RES', food: 'FOD', education: 'EDU', other: 'OTH',
+};
+export const CODE = /^[A-Z]{3}-\d{3,4}$/;
+const SEMVER = /^\d+\.\d+\.\d+$/;
+const FORMAT_SUFFIX: Record<string, string> = { '9:16': '9x16', '4:5': '4x5', '1:1': '1x1', '16:9': '16x9' };
 const TAG = /^[a-z0-9][a-z0-9-]{1,23}$/;
 const KEY = /^[A-Za-z]\w{0,31}$/;
 export const COMPONENT_ID = /^[a-z0-9][a-z0-9-]{1,63}$/;
@@ -48,13 +56,42 @@ interface ManifestLike {
   category?: unknown;
   tags?: unknown;
   params?: unknown;
+  code?: unknown;
+  author?: unknown;
+  version?: unknown;
+  license?: unknown;
+  sectors?: unknown;
+  slideRole?: unknown;
+}
+
+export interface ValidateOptions {
+  id?: string;
+  /** Gallery mode: code, author, version, license and sectors are required, the id ends with the format. */
+  gallery?: boolean;
 }
 
 /** @returns the problems; an empty list means that the component is valid */
-export function validateComponent(manifest: unknown, html: string, { id }: { id?: string } = {}): string[] {
+export function validateComponent(manifest: unknown, html: string, { id, gallery = false }: ValidateOptions = {}): string[] {
   const errs: string[] = [];
   const m = (manifest && typeof manifest === 'object' ? manifest : {}) as ManifestLike;
   if (id != null && !COMPONENT_ID.test(id)) errs.push(`id "${id}": lowercase letters, numbers and "-", 2-64 characters`);
+  // Gallery fields: optional for local components, required in the gallery repository.
+  const cat = typeof m.category === 'string' ? (m.category as Category) : null;
+  if (m.code != null || gallery) {
+    const prefix = cat && CATEGORY_CODES[cat];
+    if (typeof m.code !== 'string' || !CODE.test(m.code)) errs.push('manifest.code: like OFR-003 (3 capital letters, "-", 3-4 digits)');
+    else if (prefix && !m.code.startsWith(`${prefix}-`)) errs.push(`manifest.code: a ${cat} code starts with ${prefix}-`);
+  }
+  if (m.version != null || gallery) if (typeof m.version !== 'string' || !SEMVER.test(m.version)) errs.push('manifest.version: like 1.0.0');
+  if (m.author != null || gallery) if (typeof m.author !== 'string' || !/^[A-Za-z0-9-]{1,39}$/.test(m.author)) errs.push('manifest.author: a GitHub user name');
+  if (gallery && m.license !== 'MIT') errs.push('manifest.license: MIT');
+  if (m.sectors != null || gallery) {
+    if (!Array.isArray(m.sectors) || !m.sectors.length || m.sectors.length > 5 || !m.sectors.every((t) => typeof t === 'string' && TAG.test(t))) errs.push('manifest.sectors: 1-5 sectors from taxonomy.json');
+  }
+  if (m.slideRole != null && !['cover', 'body', 'cta'].includes(String(m.slideRole))) errs.push('manifest.slideRole: cover, body or cta');
+  if (gallery && id && typeof m.format === 'string' && FORMAT_SUFFIX[m.format] && !id.endsWith(`-${FORMAT_SUFFIX[m.format]}`)) {
+    errs.push(`id "${id}": ends with -${FORMAT_SUFFIX[m.format]} (its format)`);
+  }
   if (typeof m.name !== 'string' || !m.name || m.name.length > 60) errs.push('manifest.name: required, max 60 characters');
   if (typeof m.description !== 'string' || m.description.length < 20) errs.push('manifest.description: required, min 20 characters');
   if (typeof m.format !== 'string' || !Object.hasOwn(FORMATS, m.format)) errs.push(`manifest.format: one of ${Object.keys(FORMATS).join(', ')}`);
@@ -93,7 +130,7 @@ export function validateComponent(manifest: unknown, html: string, { id }: { id?
   return [...new Set(errs)];
 }
 
-export function validateComponentDir(dir: string): string[] {
+export function validateComponentDir(dir: string, opts: Omit<ValidateOptions, 'id'> = {}): string[] {
   const id = path.basename(dir);
   const mf = path.join(dir, 'manifest.json');
   const tf = path.join(dir, 'template.html');
@@ -104,5 +141,5 @@ export function validateComponentDir(dir: string): string[] {
   } catch (e) {
     return [`${id}: manifest.json is not valid JSON (${(e as Error).message})`];
   }
-  return validateComponent(manifest, fs.readFileSync(tf, 'utf8'), { id });
+  return validateComponent(manifest, fs.readFileSync(tf, 'utf8'), { ...opts, id });
 }

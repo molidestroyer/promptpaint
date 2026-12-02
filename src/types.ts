@@ -56,6 +56,8 @@ export interface ComponentParam {
   max?: number;
 }
 
+export type SlideRole = 'cover' | 'body' | 'cta';
+
 export interface ComponentManifest {
   name: string;
   description: string;
@@ -63,6 +65,18 @@ export interface ComponentManifest {
   category: string;
   tags: string[];
   params: ComponentParam[];
+  // Gallery fields (required in the gallery repository, optional elsewhere):
+  /** Short stable code, e.g. "OFR-003": 3 letters of the category + a number. The index resolves it to the folder. */
+  code?: string;
+  author?: string;
+  /** Semantic version of the template, e.g. "1.0.0". */
+  version?: string;
+  license?: string;
+  /** Business sectors from taxonomy.json, e.g. ["real-estate", "food"]. */
+  sectors?: string[];
+  /** Place in a carousel. */
+  slideRole?: SlideRole;
+  schemaVersion?: number;
 }
 
 export interface Component extends ComponentManifest {
@@ -153,13 +167,27 @@ export interface Config {
 /** One entry of the gallery index (index.json on GitHub Pages). */
 export interface GalleryEntry {
   id: string;
+  /** Short stable code, e.g. "OFR-003". */
+  code: string;
+  /** Folder in the gallery repository, e.g. "components/offer/offer-versus-4x5". */
+  path: string;
   name: string;
   description: string;
   format: FormatId;
   category: string;
   tags: string[];
+  sectors: string[];
+  slideRole?: SlideRole;
+  version: string;
   author: string;
   thumbnail: string;
   manifestUrl: string;
   templateUrl: string;
+}
+
+export interface GalleryCollection {
+  id: string;
+  name: string;
+  description: string;
+  codes: string[];
 }

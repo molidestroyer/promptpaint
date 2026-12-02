@@ -8,11 +8,11 @@
 //   promptpaint samples <out folder> [--skin <skin folder>]   one image per component, with the example texts
 //   promptpaint validate <component folder>…                  the gallery rules (exit code 1 on a problem)
 //   promptpaint check <component folder>…                     rules + real renders (elastic titles, light/dark brand)
-//   promptpaint index <components folder> <raw base URL> <out index.json>   gallery index (CI)
+//   promptpaint gallery lint|index|next-code …               gallery repository tools (CI)
 import fs from 'node:fs';
 import path from 'node:path';
 import { closeBrowser, exampleProps, listComponents, loadSkin, renderSlide, validateComponentDir } from './engine/index.js';
-import type { ComponentManifest, GalleryEntry, Slide } from './types.js';
+import type { Slide } from './types.js';
 
 const USAGE = `Usage:
   promptpaint install [--client claude|antigravity|codex|cursor|all]   (default: the AI apps found on this computer)
@@ -26,7 +26,9 @@ const USAGE = `Usage:
   promptpaint samples <out folder> [--skin <folder>]
   promptpaint validate <component folder>...
   promptpaint check <component folder>...     (validate + render with short and long titles, light and dark brand)
-  promptpaint index <components folder> <raw base URL> <out index.json>`;
+  promptpaint gallery lint [<root>] [--changed <dir,dir>]
+  promptpaint gallery index <root> <raw base URL> <out index.json>
+  promptpaint gallery next-code <root> <category>`;
 
 export async function cli(argv: string[]): Promise<number> {
   const [cmd, ...rest] = argv;
@@ -126,21 +128,29 @@ export async function cli(argv: string[]): Promise<number> {
       }
       return bad ? 1 : 0;
     }
-    case 'index': {
-      const [dir, base, out] = rest;
-      if (!dir || !base || !out) break;
-      const components: GalleryEntry[] = fs.readdirSync(dir).filter((id) => fs.existsSync(path.join(dir, id, 'manifest.json'))).sort().map((id) => {
-        const m = JSON.parse(fs.readFileSync(path.join(dir, id, 'manifest.json'), 'utf8')) as ComponentManifest & { author?: string };
-        const url = (f: string): string => `${base.replace(/\/$/, '')}/components/${id}/${f}`;
-        return {
-          id, name: m.name, description: m.description, format: m.format, category: m.category, tags: m.tags,
-          author: m.author ?? 'unknown', thumbnail: url('thumb.jpg'), manifestUrl: url('manifest.json'), templateUrl: url('template.html'),
-        };
-      });
-      fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
-      fs.writeFileSync(out, JSON.stringify({ generatedAt: new Date().toISOString(), components }, null, 1));
-      console.log(`${components.length} component(s) → ${out}`);
-      return 0;
+    case 'gallery': {
+      // Gallery repository tools: lint [<root>] [--changed <dir,dir>] · index <root> <raw base URL> <out> · next-code <root> <category>
+      const { lintGalleryRepo, buildGalleryIndex, listRepoComponents, nextCode } = await import('./gallery-repo.js');
+      const [sub, root = '.', a, b] = rest;
+      if (sub === 'lint') {
+        const changed = flag('--changed')?.split(',').filter(Boolean);
+        const errs = lintGalleryRepo(root, changed);
+        console.log(errs.length ? `✖ ${errs.length} problem(s):\n  - ${errs.join('\n  - ')}` : `✔ gallery OK (${listRepoComponents(root).length} components)`);
+        return errs.length ? 1 : 0;
+      }
+      if (sub === 'index' && a && b) {
+        const index = buildGalleryIndex(root, a);
+        fs.mkdirSync(path.dirname(path.resolve(b)), { recursive: true });
+        fs.writeFileSync(b, JSON.stringify(index, null, 1));
+        console.log(`${index.components.length} component(s), ${index.collections.length} collection(s) → ${b}`);
+        return 0;
+      }
+      if (sub === 'next-code' && a) {
+        const { loadTaxonomy } = await import('./gallery-repo.js');
+        console.log(nextCode(a as never, [...listRepoComponents(root).map((c) => c.manifest.code ?? ''), ...(loadTaxonomy(root).retiredCodes ?? [])]));
+        return 0;
+      }
+      break;
     }
     default:
       console.log(USAGE);

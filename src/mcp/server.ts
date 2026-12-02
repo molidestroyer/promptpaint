@@ -13,7 +13,7 @@ import {
 import { exportPdf, exportToCloud, exportZip } from '../exporter.js';
 import { checkForUpdate } from '../update.js';
 import { shareToPhone } from '../web/share.js';
-import { installComponent, saveComponent, searchGallery, shareComponent, templateFromSlide } from '../gallery.js';
+import { galleryData, installComponent, saveComponent, searchEntries, shareComponent, templateFromSlide } from '../gallery.js';
 import { PKG_ROOT } from '../paths.js';
 import {
   activeSkin, addLearning, campaignSummary, closeCampaign, componentDirs, createCampaign, getCampaign, getConfig, getDesign,
@@ -334,18 +334,31 @@ export function createServer(): McpServer {
   });
 
   server.registerTool('search_gallery', {
-    title: 'Search the gallery', description: 'Community components. Filter by words, category, format or tag.',
-    inputSchema: { query: z.string().optional(), category: z.enum(CATEGORIES).optional(), format: formatEnum.optional(), tag: z.string().optional() },
+    title: 'Search the gallery',
+    description: 'Community templates. Each has a short code (e.g. OFR-003) that install_component accepts. Filter by words (a code works too), category, format, tag, sector (business type) or carousel role. collection = a curated pack.',
+    inputSchema: {
+      query: z.string().optional(), category: z.enum(CATEGORIES).optional(), format: formatEnum.optional(), tag: z.string().optional(),
+      sector: z.string().optional().describe('e.g. real-estate, food, beauty, retail, services'),
+      slideRole: z.enum(['cover', 'body', 'cta']).optional(), collection: z.string().optional().describe('pack id, e.g. starter'),
+    },
     annotations: { readOnlyHint: true, openWorldHint: true },
-  }, async (q) => {
-    const list = await searchGallery(q);
-    return text(list.map((e) => `${e.id}\t${e.format}\t${e.category}\t${e.name}: ${e.description} [${e.tags.join(', ')}] by ${e.author}`).join('\n') || 'Nothing found.');
+  }, async ({ collection, ...q }) => {
+    const data = await galleryData();
+    const pack = collection ? data.collections.find((c) => c.id === collection) : undefined;
+    if (collection && !pack) throw new Error(`No pack "${collection}". Packs: ${data.collections.map((c) => c.id).join(', ') || 'none'}`);
+    const list = searchEntries(data.components, { ...q, codes: pack?.codes });
+    const packs = data.collections.length ? `\nPacks: ${data.collections.map((c) => `${c.id} (${c.codes.length})`).join(', ')}` : '';
+    const rows = list.map((e) => `${e.code}\t${e.id}\t${e.format}\t${e.category}\t${e.name}: ${e.description} [${e.tags.join(', ')}; sectors: ${(e.sectors ?? []).join(', ')}]`);
+    return text((rows.join('\n') || 'Nothing found.') + packs);
   });
 
   server.registerTool('install_component', {
-    title: 'Install a gallery component', description: 'Download a component from the gallery (it is checked first).',
-    inputSchema: { id: z.string() }, annotations: { openWorldHint: true },
-  }, async ({ id }) => { const r = await installComponent(id); return text(`Installed "${r.id}". It is in list_components now.`); });
+    title: 'Install a gallery template', description: 'Download a template from the gallery by its code (e.g. OFR-003) or id. It is checked first.',
+    inputSchema: { ref: z.string().describe('code like OFR-003, or the id') }, annotations: { openWorldHint: true },
+  }, async ({ ref }) => {
+    const r = await installComponent(ref);
+    return text(`Installed ${r.code} "${r.id}". Use component "${r.id}" in render_design.`);
+  });
 
   server.registerTool('save_component', {
     title: 'Save a component',
@@ -373,11 +386,16 @@ export function createServer(): McpServer {
 
   server.registerTool('share_component', {
     title: 'Share a component', description: 'Open a pull request to the community gallery with the GitHub account of the user. Only after a clear yes from the user.',
-    inputSchema: { id: z.string(), user_confirmed: z.literal(true).describe('the user said yes to sharing in this chat') },
+    inputSchema: {
+      id: z.string(),
+      sectors: z.array(z.string()).min(1).max(5).describe('business sectors from the gallery taxonomy, e.g. ["real-estate"] or ["general"]'),
+      slideRole: z.enum(['cover', 'body', 'cta']).optional().describe('only for carousel slides'),
+      user_confirmed: z.literal(true).describe('the user said yes to sharing in this chat'),
+    },
     annotations: { openWorldHint: true },
-  }, async ({ id }) => {
-    const r = await shareComponent(id);
-    return text(`Pull request open: ${r.url}\nThumbnail: ${r.thumbnail}\nThe gallery checks it automatically. Thank the user.`);
+  }, async ({ id, sectors, slideRole }) => {
+    const r = await shareComponent(id, { sectors, slideRole });
+    return text(`Pull request open: ${r.url}\nCode ${r.code}, folder ${r.path}. The gallery checks it automatically; the maintainer merges it. Thank the user.`);
   });
 
   for (const p of listPlaybooks()) registerPlaybookPrompt(server, p.id);

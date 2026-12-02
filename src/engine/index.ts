@@ -9,7 +9,7 @@ export { renderSlide, inspectLayers, type LayerReport } from './render.js';
 export { closeBrowser, findBrowser } from './browser.js';
 export { themeFromSkin, contrast, parseHex } from './theme.js';
 export type { ReviewIssue } from './review.js';
-export { validateComponent, validateComponentDir, CATEGORIES, COMPONENT_ID, findLeaks } from './validate.js';
+export { validateComponent, validateComponentDir, CATEGORIES, CATEGORY_CODES, CODE, COMPONENT_ID, findLeaks, type Category } from './validate.js';
 
 // A skin folder has skin.json (colors, fonts, logo) and BRAND.md (tone, rules).
 // A relative logo path is relative to the skin folder.
