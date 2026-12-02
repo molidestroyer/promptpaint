@@ -3,80 +3,100 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>promptpaint · social media images by chatting with Claude</title>
-<meta name="description" content="Make offers, stories, covers and carousels in your brand by chatting with Claude. Free, open source, made on your own computer.">
+<title>promptpaint · social media images by chatting with your AI</title>
+<meta name="description" content="Make offers, stories, covers and carousels in your brand by chatting with Claude, Codex, Antigravity or Cursor. Free, open source, made on your own computer.">
 <meta property="og:title" content="promptpaint">
-<meta property="og:description" content="Social media images in your brand, by chatting with Claude. Free and open source.">
+<meta property="og:description" content="Social media images in your brand, by chatting with your AI. Free and open source.">
 <meta property="og:image" content="https://molidestroyer.github.io/promptpaint/img/brands.jpg">
 <style>
-  :root { --bg: #0b0d18; --panel: #141826; --line: #262c3a; --text: #eef0f6; --muted: #9aa3b8; --accent: #ff5722; --accent2: #00a3e0; }
+  :root { --bg: #0b0d18; --panel: #141826; --panel2: #1b2032; --line: #262c3a; --text: #eef0f6; --muted: #9aa3b8; --accent: #ff5722; --accent2: #00a3e0; --ok: #22c55e; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html { scroll-behavior: smooth; }
-  body { background: var(--bg); color: var(--text); font: 18px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
   html.en [lang="es"], html.es [lang="en"] { display: none !important; }
+  body { background: var(--bg); color: var(--text); font: 18px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
   a { color: inherit; }
-  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
-  nav { position: sticky; top: 0; z-index: 5; background: rgba(11,13,24,.85); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+  nav { position: sticky; top: 0; z-index: 5; background: rgba(11,13,24,.86); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
   nav .wrap { display: flex; align-items: center; gap: 24px; height: 64px; }
-  .logo { font-weight: 900; font-size: 22px; text-decoration: none; }
-  .logo b { color: var(--accent); }
+  .logo { font-weight: 900; font-size: 22px; text-decoration: none; } .logo b { color: var(--accent); }
   nav .links { margin-left: auto; display: flex; gap: 20px; align-items: center; font-size: 15px; }
-  nav .links a { text-decoration: none; color: var(--muted); }
-  nav .links a:hover { color: var(--text); }
+  nav .links a { text-decoration: none; color: var(--muted); } nav .links a:hover { color: var(--text); }
   .langbtn { background: none; border: 1px solid var(--line); color: var(--text); border-radius: 8px; padding: 4px 10px; cursor: pointer; font: inherit; font-size: 14px; }
-  header { padding: 90px 0 60px; background: radial-gradient(60% 60% at 80% 10%, rgba(255,87,34,.18), transparent 70%), radial-gradient(50% 50% at 10% 80%, rgba(0,163,224,.14), transparent 70%); }
-  header .wrap { display: grid; grid-template-columns: 1.1fr 1fr; gap: 50px; align-items: center; }
-  h1 { font-size: clamp(38px, 5.4vw, 64px); line-height: 1.05; letter-spacing: -1.5px; font-weight: 900; }
-  h1 em { font-style: normal; color: var(--accent); }
-  .lead { font-size: 21px; color: var(--muted); margin: 22px 0 30px; max-width: 560px; }
+  header { padding: 80px 0 40px; background: radial-gradient(60% 70% at 85% 5%, rgba(255,87,34,.2), transparent 70%), radial-gradient(50% 60% at 5% 85%, rgba(0,163,224,.16), transparent 70%); }
+  header .wrap { display: grid; grid-template-columns: 1.05fr 1fr; gap: 54px; align-items: center; }
+  .eyebrow { display: inline-flex; gap: 8px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font-size: 14px; color: var(--muted); margin-bottom: 20px; }
+  .eyebrow b { color: var(--ok); }
+  h1 { font-size: clamp(40px, 5.6vw, 68px); line-height: 1.03; letter-spacing: -2px; font-weight: 900; }
+  h1 em { font-style: normal; background: linear-gradient(90deg, var(--accent), #ffb347); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { font-size: 21px; color: var(--muted); margin: 22px 0 28px; max-width: 580px; }
   .ctas { display: flex; gap: 14px; flex-wrap: wrap; }
-  .btn { display: inline-flex; align-items: center; gap: 10px; border-radius: 12px; padding: 14px 22px; font-weight: 700; text-decoration: none; border: 1px solid var(--line); }
+  .btn { display: inline-flex; align-items: center; gap: 10px; border-radius: 12px; padding: 14px 22px; font-weight: 700; text-decoration: none; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; font: inherit; font-weight: 700; }
   .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
   .btn:hover { filter: brightness(1.1); }
-  .hero-img { width: 100%; border-radius: 18px; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
-  section { padding: 80px 0; border-top: 1px solid var(--line); }
-  h2 { font-size: clamp(28px, 3.6vw, 42px); letter-spacing: -1px; margin-bottom: 14px; }
-  .sub { color: var(--muted); max-width: 720px; margin-bottom: 40px; }
-  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; counter-reset: s; }
-  .step { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 24px; counter-increment: s; }
-  .step::before { content: counter(s); display: inline-flex; width: 36px; height: 36px; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 900; align-items: center; justify-content: center; margin-bottom: 14px; }
-  .step h3 { font-size: 19px; margin-bottom: 8px; }
-  .step p { color: var(--muted); font-size: 16px; }
-  .split { display: grid; grid-template-columns: 1fr 1.25fr; gap: 50px; align-items: center; }
+  .works { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 26px; color: var(--muted); font-size: 14px; align-items: center; }
+  .works span { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; color: var(--text); }
+  .hero-img { width: 100%; border-radius: 18px; box-shadow: 0 30px 90px rgba(0,0,0,.55); }
+  .planb { margin-top: 44px; background: linear-gradient(90deg, #1b1610, #141826); border: 1px solid #4a2a14; border-radius: 16px; padding: 18px 22px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 18px; align-items: center; }
+  .planb .icon { font-size: 28px; }
+  .planb code { display: block; background: #070910; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 14px; color: #d6dbe8; overflow-x: auto; white-space: nowrap; margin-top: 6px; }
+  .planb p { font-size: 15px; color: var(--muted); }
+  section { padding: 84px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: clamp(30px, 3.8vw, 44px); letter-spacing: -1px; margin-bottom: 12px; line-height: 1.1; }
+  .sub { color: var(--muted); max-width: 760px; margin-bottom: 36px; }
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; counter-reset: s; }
+  .step { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 24px; counter-increment: s; }
+  .step::before { content: counter(s); display: inline-flex; width: 38px; height: 38px; border-radius: 11px; background: var(--accent); color: #fff; font-weight: 900; align-items: center; justify-content: center; margin-bottom: 14px; }
+  .step h3 { font-size: 19px; margin-bottom: 8px; } .step p { color: var(--muted); font-size: 16px; }
+  .split { display: grid; grid-template-columns: 1fr 1.2fr; gap: 54px; align-items: center; }
+  .split.rev { grid-template-columns: 1.2fr 1fr; }
   .split img { width: 100%; border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 20px 60px rgba(0,0,0,.45); }
   ul.ticks { list-style: none; display: grid; gap: 12px; }
   ul.ticks li { padding-left: 32px; position: relative; }
   ul.ticks li::before { content: '✓'; position: absolute; left: 0; color: var(--accent2); font-weight: 900; }
-  .chat { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px; display: grid; gap: 12px; font-size: 16px; }
-  .msg { border-radius: 14px; padding: 12px 16px; max-width: 90%; }
+  .tag { display: inline-block; font-size: 13px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
+  .gal-filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+  .chip { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; font: inherit; font-size: 14px; color: var(--text); }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .gal { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+  .gal a { display: block; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; aspect-ratio: 9 / 13; transition: transform .15s; }
+  .gal a:hover { transform: translateY(-3px); border-color: var(--accent); }
+  .gal img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+  .gal-more { margin-top: 20px; }
+  .chat { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 20px; display: grid; gap: 12px; font-size: 16px; }
+  .msg { border-radius: 14px; padding: 12px 16px; max-width: 92%; }
   .msg.you { background: #26304a; justify-self: end; }
   .msg.ai { background: #1b2030; border: 1px solid var(--line); }
-  .msg small { display: block; color: var(--muted); margin-top: 6px; }
+  .msg small { display: block; color: var(--muted); margin-top: 6px; font-size: 14px; }
+  .msg .warn { color: #fbbf24; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 24px; }
+  .card h3 { font-size: 19px; margin-bottom: 8px; } .card p { color: var(--muted); font-size: 16px; }
+  .card .ic { font-size: 26px; margin-bottom: 10px; }
   .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
   .tab { background: var(--panel); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 10px 16px; cursor: pointer; font: inherit; font-weight: 700; font-size: 16px; }
   .tab.on { border-color: var(--accent); color: var(--accent); }
-  .pane { display: none; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 28px; }
+  .pane { display: none; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 28px; }
   .pane.on { display: block; }
   .pane ol { padding-left: 22px; display: grid; gap: 10px; }
-  pre { background: #070910; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; font-size: 14px; margin: 10px 0; color: #d6dbe8; }
+  pre { background: #070910; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; font-size: 14px; margin: 12px 0; color: #d6dbe8; }
   code { font-family: ui-monospace, Menlo, Consolas, monospace; }
-  p code, li code { background: #1b2030; padding: 1px 6px; border-radius: 6px; font-size: .9em; }
+  p code, li code { background: #1b2030; padding: 1px 6px; border-radius: 6px; font-size: .88em; }
   .note { color: var(--muted); font-size: 15px; margin-top: 12px; }
-  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
-  .card h3 { font-size: 19px; margin-bottom: 8px; }
-  .card p { color: var(--muted); font-size: 16px; }
-  .gallery img { width: 100%; border-radius: 14px; border: 1px solid var(--line); }
-  .support { display: flex; gap: 30px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 30px; }
+  details { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 20px; margin-bottom: 10px; }
+  summary { cursor: pointer; font-weight: 700; }
+  details p { color: var(--muted); margin-top: 10px; font-size: 16px; }
+  .support { display: flex; gap: 30px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 32px; }
   .support img { width: 150px; flex: none; }
   footer { padding: 40px 0 60px; color: var(--muted); font-size: 15px; border-top: 1px solid var(--line); }
-  @media (max-width: 860px) {
-    header .wrap, .split { grid-template-columns: 1fr; }
+  @media (max-width: 900px) {
+    header .wrap, .split, .split.rev { grid-template-columns: 1fr; }
     .steps, .grid3 { grid-template-columns: 1fr 1fr; }
     nav .links a.hide-s { display: none; }
     .support { flex-direction: column; text-align: center; }
+    .planb { grid-template-columns: minmax(0, 1fr); }
+    header .wrap, .split, .split.rev { grid-template-columns: minmax(0, 1fr); }
   }
-  @media (max-width: 520px) { .steps, .grid3 { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) { .steps, .grid3 { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -84,7 +104,7 @@
   <a class="logo" href="#">prompt<b>paint</b></a>
   <div class="links">
     <a class="hide-s" href="#how"><span lang="en">How it works</span><span lang="es">Cómo funciona</span></a>
-    <a class="hide-s" href="#editor"><span lang="en">Editor</span><span lang="es">Editor</span></a>
+    <a class="hide-s" href="#gallery"><span lang="en">Gallery</span><span lang="es">Galería</span></a>
     <a class="hide-s" href="#install"><span lang="en">Install</span><span lang="es">Instalar</span></a>
     <a href="https://github.com/molidestroyer/promptpaint">GitHub</a>
     <button class="langbtn" id="lang" type="button">ES</button>
@@ -93,148 +113,200 @@
 
 <header><div class="wrap">
   <div>
-    <h1 lang="en">Social media images <em>in your brand</em>, by chatting with Claude.</h1>
-    <h1 lang="es">Imágenes para redes <em>con tu marca</em>, hablando con Claude.</h1>
-    <p class="lead" lang="en">Offers, stories, covers and carousels. Tell it what you want in plain words. promptpaint designs it, checks it, and you fine-tune it with the mouse. Free, open source, made on your own computer.</p>
-    <p class="lead" lang="es">Ofertas, stories, portadas y carruseles. Dile lo que quieres con tus palabras. promptpaint lo diseña, lo revisa y tú lo ajustas con el ratón. Gratis, de código abierto y hecho en tu propio ordenador.</p>
+    <div class="eyebrow"><b>●</b> <span lang="en">Free · open source · no API key</span><span lang="es">Gratis · código abierto · sin clave de API</span></div>
+    <h1 lang="en">Social media images <em>in your brand</em>, by chatting.</h1>
+    <h1 lang="es">Imágenes para redes <em>con tu marca</em>, hablando.</h1>
+    <p class="lead" lang="en">Offers, stories, covers and carousels. Tell your AI what you want. promptpaint designs it, checks it, and you fine-tune it with the mouse. Then send it to your phone and post.</p>
+    <p class="lead" lang="es">Ofertas, stories, portadas y carruseles. Dile a tu IA lo que quieres. promptpaint lo diseña, lo revisa y tú lo ajustas con el ratón. Luego lo mandas al móvil y publicas.</p>
     <div class="ctas">
-      <a class="btn primary" href="#install"><span lang="en">Install it</span><span lang="es">Instalarlo</span></a>
-      <a class="btn" href="https://github.com/molidestroyer/promptpaint"><span lang="en">See the code</span><span lang="es">Ver el código</span></a>
+      <a class="btn primary" href="#install"><span lang="en">Install it free</span><span lang="es">Instálalo gratis</span></a>
+      <a class="btn" href="https://molidestroyer.github.io/promptpaint-gallery/"><span lang="en">See the templates</span><span lang="es">Ver las plantillas</span></a>
     </div>
+    <div class="works"><span lang="en">Works with</span><span lang="es">Funciona con</span> <span>Claude Desktop</span><span>Claude Code</span><span>Codex</span><span>Antigravity</span><span>Cursor</span></div>
   </div>
-  <img class="hero-img" src="img/brands.jpg" alt="Three images made with promptpaint: an offer on a light brand, the same offer on a dark brand and a review story">
+  <img class="hero-img" src="img/brands.jpg" alt="Images made with promptpaint: an offer on a light brand, the same offer on a dark brand and a review story">
+</div>
+<div class="wrap">
+  <div class="planb">
+    <div class="icon">⚡</div>
+    <div>
+      <b lang="en">Windows, one command (quit Claude Desktop first):</b><b lang="es">Windows, un comando (cierra antes Claude Desktop):</b>
+      <code>git clone https://github.com/molidestroyer/promptpaint.git $HOME\promptpaint-app; cd $HOME\promptpaint-app; npm install; node bin\promptpaint.js install</code>
+      <p lang="en">It finds Claude Desktop (also the Microsoft Store version), Codex, Antigravity and Cursor, and connects promptpaint to each one, with a backup.</p>
+      <p lang="es">Encuentra Claude Desktop (también la versión de Microsoft Store), Codex, Antigravity y Cursor, y conecta promptpaint a cada uno, con copia de seguridad.</p>
+    </div>
+    <button class="btn" id="copyCmd" type="button"><span lang="en">Copy</span><span lang="es">Copiar</span></button>
+  </div>
 </div></header>
 
 <section id="how"><div class="wrap">
-  <h2 lang="en">How it works</h2><h2 lang="es">Cómo funciona</h2>
-  <p class="sub" lang="en">promptpaint is a tool that Claude uses. You talk to Claude as usual. Claude uses promptpaint to make the images.</p>
-  <p class="sub" lang="es">promptpaint es una herramienta que usa Claude. Tú hablas con Claude como siempre, y Claude usa promptpaint para hacer las imágenes.</p>
+  <span class="tag" lang="en">How it works</span><span class="tag" lang="es">Cómo funciona</span>
+  <h2 lang="en">Your AI is the designer. promptpaint is its studio.</h2>
+  <h2 lang="es">Tu IA es la diseñadora. promptpaint es su estudio.</h2>
+  <p class="sub" lang="en">You talk to your AI as usual. It uses promptpaint to make the images on your computer. No new app to learn, no account, no server.</p>
+  <p class="sub" lang="es">Hablas con tu IA como siempre. Ella usa promptpaint para hacer las imágenes en tu ordenador. Sin apps nuevas, sin cuentas y sin servidores.</p>
   <div class="steps">
     <div class="step"><h3 lang="en">Your brand, once</h3><h3 lang="es">Tu marca, una vez</h3>
-      <p lang="en">The first chat asks a few questions: name, colors, logo, tone, what you never want. They become your brand file.</p>
-      <p lang="es">El primer chat te hace unas preguntas: nombre, colores, logo, tono y lo que no quieres nunca. Con eso crea el fichero de tu marca.</p></div>
+      <p lang="en">A short interview: name, colors, logo, tone, what you never want. Every image uses it.</p>
+      <p lang="es">Una entrevista corta: nombre, colores, logo, tono y lo que no quieres nunca. Todas las imágenes la usan.</p></div>
     <div class="step"><h3 lang="en">Ask in plain words</h3><h3 lang="es">Pide con tus palabras</h3>
-      <p lang="en">"An offer for the boiler check, 49 euros, only in December." Claude chooses a design and fills it in.</p>
-      <p lang="es">«Una oferta de revisión de caldera, 49 euros, solo en diciembre». Claude elige un diseño y lo rellena.</p></div>
-    <div class="step"><h3 lang="en">It checks itself</h3><h3 lang="es">Se revisa solo</h3>
-      <p lang="en">After each image, an automatic review measures cut text, contrast, overlaps and empty areas. Claude fixes them before you see it.</p>
-      <p lang="es">Tras cada imagen, una revisión automática mide textos cortados, contraste, solapes y huecos. Claude los corrige antes de enseñártela.</p></div>
-    <div class="step"><h3 lang="en">Fine-tune by hand</h3><h3 lang="es">Ajusta a mano</h3>
-      <p lang="en">Open the visual editor from the link in the chat. Move and scale parts with the mouse, then download the PNG.</p>
-      <p lang="es">Abre el editor visual desde el enlace del chat. Mueve y escala las partes con el ratón y descarga el PNG.</p></div>
+      <p lang="en">"A story for the boiler check, 49 € instead of 70." It picks a template and fills it.</p>
+      <p lang="es">«Una story de revisión de caldera, 49 € en vez de 70». Elige una plantilla y la rellena.</p></div>
+    <div class="step"><h3 lang="en">It checks itself</h3><h3 lang="es">Se revisa sola</h3>
+      <p lang="en">Cut text, contrast on the real pixels, overlaps, empty areas, the app buttons: fixed before you see it.</p>
+      <p lang="es">Texto cortado, contraste sobre los píxeles reales, solapes, huecos, botones de la app: corregido antes de que lo veas.</p></div>
+    <div class="step"><h3 lang="en">Adjust, share, post</h3><h3 lang="es">Ajusta, comparte, publica</h3>
+      <p lang="en">Move parts with the mouse, then a QR code sends the images to your phone.</p>
+      <p lang="es">Mueve partes con el ratón y un código QR te pasa las imágenes al móvil.</p></div>
   </div>
+</div></section>
+
+<section id="gallery"><div class="wrap">
+  <span class="tag" lang="en">Gallery</span><span class="tag" lang="es">Galería</span>
+  <h2 lang="en">Templates that adapt to you</h2><h2 lang="es">Plantillas que se adaptan a ti</h2>
+  <p class="sub" lang="en">Every template takes your colors and fonts and holds a 2-word or a 10-word title. Your AI searches the gallery and installs one in a step. These come live from the gallery:</p>
+  <p class="sub" lang="es">Cada plantilla toma tus colores y fuentes y aguanta un título de 2 o de 10 palabras. Tu IA busca en la galería e instala una en un paso. Estas vienen en directo de la galería:</p>
+  <div class="gal-filters" id="galCats"></div>
+  <div class="gal" id="gal"><img src="img/gallery.jpg" alt="Gallery templates" style="grid-column: 1 / -1; width: 100%; border-radius: 12px"></div>
+  <a class="btn gal-more" href="https://molidestroyer.github.io/promptpaint-gallery/"><span lang="en">Search all templates →</span><span lang="es">Buscar todas las plantillas →</span></a>
 </div></section>
 
 <section id="editor"><div class="wrap split">
   <div>
-    <h2 lang="en">Chat and editor work together</h2><h2 lang="es">El chat y el editor trabajan juntos</h2>
-    <p class="sub" lang="en">The chat does the heavy work. The editor is for the last 5%: the things that are faster with the mouse.</p>
-    <p class="sub" lang="es">El chat hace el trabajo pesado. El editor es para el último 5 %: lo que es más rápido con el ratón.</p>
+    <span class="tag" lang="en">Visual editor</span><span class="tag" lang="es">Editor visual</span>
+    <h2 lang="en">The chat does the work. The mouse does the last 5%.</h2>
+    <h2 lang="es">El chat hace el trabajo. El ratón, el último 5 %.</h2>
     <ul class="ticks" lang="en">
       <li>Every result in the chat has a link to the editor. Or say <b>"open the editor"</b>.</li>
-      <li>Drag a part to move it, use the mouse wheel to scale it, hide or reset parts.</li>
-      <li>Your changes are saved in the design. Claude sees them and keeps them.</li>
-      <li>"Make PNG" and "Download" give you the final image at full size.</li>
+      <li>Drag to move, mouse wheel to scale, hide or reset any part.</li>
+      <li><b>Your AI sees your changes</b> and never moves them back.</li>
+      <li>Reorder carousel slides by dragging them, edit the post text, export.</li>
     </ul>
     <ul class="ticks" lang="es">
-      <li>Cada resultado del chat trae un enlace al editor. También puedes decir <b>«abre el editor»</b>.</li>
-      <li>Arrastra una parte para moverla, usa la rueda para escalarla, y oculta o restablece partes.</li>
-      <li>Tus cambios se guardan en el diseño. Claude los ve y los respeta.</li>
-      <li>«Hacer PNG» y «Descargar» te dan la imagen final a tamaño completo.</li>
+      <li>Cada resultado del chat trae un enlace al editor. O di <b>«abre el editor»</b>.</li>
+      <li>Arrastra para mover, rueda para escalar, oculta o restablece cualquier parte.</li>
+      <li><b>Tu IA ve tus cambios</b> y nunca los deshace.</li>
+      <li>Reordena las diapositivas del carrusel arrastrándolas, edita el texto del post y exporta.</li>
     </ul>
   </div>
-  <img src="img/editor.jpg" alt="The promptpaint visual editor: campaigns on the left, the image in the center with the title selected, layers on the right">
+  <img src="img/editor.jpg" alt="The promptpaint editor with a 4-slide carousel, the post text and the share buttons">
+</div></section>
+
+<section><div class="wrap split rev">
+  <img src="img/carousel.jpg" alt="A 4-slide carousel made with promptpaint, numbered 1/4 to 4/4">
+  <div>
+    <span class="tag" lang="en">Carousels</span><span class="tag" lang="es">Carruseles</span>
+    <h2 lang="en">Carousels that tell a story</h2><h2 lang="es">Carruseles que cuentan una historia</h2>
+    <ul class="ticks" lang="en">
+      <li>Your AI proposes the story first: hook, one idea per slide, call to action.</li>
+      <li>Numbers 1/4, 2/4… are automatic, and a photo can cross all the slides.</li>
+      <li>The post text with hashtags is written for you.</li>
+      <li>Export a ZIP for Instagram or a PDF that LinkedIn shows as a carousel.</li>
+    </ul>
+    <ul class="ticks" lang="es">
+      <li>Tu IA propone primero la historia: gancho, una idea por diapositiva y llamada a la acción.</li>
+      <li>Los números 1/4, 2/4… son automáticos, y una foto puede cruzar todas las diapositivas.</li>
+      <li>El texto del post con hashtags te lo escribe ella.</li>
+      <li>Exporta un ZIP para Instagram o un PDF que LinkedIn muestra como carrusel.</li>
+    </ul>
+  </div>
 </div></section>
 
 <section><div class="wrap split">
-  <div class="chat" aria-label="Example chat">
-    <div class="msg you" lang="en">Make me a story for the boiler check, 49 € instead of 70, only in December.</div>
-    <div class="msg you" lang="es">Hazme una story para la revisión de caldera, 49 € en vez de 70, solo en diciembre.</div>
-    <div class="msg ai" lang="en">Done: vertical offer with your blue, the price big and a −30% stamp. <small>Review: no problems. Edit by hand: http://127.0.0.1:4747/…</small></div>
-    <div class="msg ai" lang="es">Hecho: oferta vertical con tu azul, el precio grande y un sello de −30 %. <small>Revisión: sin problemas. Ajustar a mano: http://127.0.0.1:4747/…</small></div>
-    <div class="msg you" lang="en">Always put the logo at the top left.</div>
-    <div class="msg you" lang="es">Pon siempre el logo arriba a la izquierda.</div>
-    <div class="msg ai" lang="en">Remembered. I will do it in every new chat.</div>
-    <div class="msg ai" lang="es">Lo recuerdo. Lo haré en cada chat nuevo.</div>
-  </div>
   <div>
-    <h2 lang="en">It learns your way</h2><h2 lang="es">Aprende tu forma de trabajar</h2>
-    <ul class="ticks" lang="en">
-      <li><b>Memory:</b> "always…" and "never…" become brand rules for the next chats.</li>
-      <li><b>Playbooks:</b> save the post that you make every week and start it with one click.</li>
-      <li><b>One chat = one campaign:</b> when you finish, it writes a short summary. Say "@summer-sale" in a new chat to use it again, for a few tokens.</li>
-      <li><b>Any brand:</b> light or dark, the colors adapt and the text stays readable.</li>
-    </ul>
-    <ul class="ticks" lang="es">
-      <li><b>Memoria:</b> «siempre…» y «nunca…» se convierten en reglas de tu marca para los siguientes chats.</li>
-      <li><b>Playbooks:</b> guarda el post que haces cada semana y lánzalo con un clic.</li>
-      <li><b>Un chat = una campaña:</b> al terminar, escribe un resumen corto. Di «@rebajas-verano» en un chat nuevo para reutilizarlo gastando pocos tokens.</li>
-      <li><b>Cualquier marca:</b> clara u oscura, los colores se adaptan y el texto sigue siendo legible.</li>
-    </ul>
+    <span class="tag" lang="en">Share</span><span class="tag" lang="es">Compartir</span>
+    <h2 lang="en">From your computer to your phone in one scan</h2><h2 lang="es">Del ordenador al móvil con un escaneo</h2>
+    <p class="sub" lang="en">Instagram and TikTok are posted from the phone. Scan the QR code: the images and the post text open on your phone (same Wi-Fi). No account, no cloud. The link stops in 15 minutes.</p>
+    <p class="sub" lang="es">Instagram y TikTok se publican desde el móvil. Escanea el QR: las imágenes y el texto del post se abren en tu móvil (mismo Wi-Fi). Sin cuentas y sin nube. El enlace caduca en 15 minutos.</p>
+    <ul class="ticks" lang="en"><li><b>Copy image</b> to paste in WhatsApp Web, X or an email.</li><li><b>Cloud folder</b>: a copy in OneDrive, Google Drive or iCloud.</li></ul>
+    <ul class="ticks" lang="es"><li><b>Copiar imagen</b> para pegarla en WhatsApp Web, X o un correo.</li><li><b>Carpeta de nube</b>: una copia en OneDrive, Google Drive o iCloud.</li></ul>
   </div>
+  <img src="img/share.jpg" alt="The QR code to open the images on the phone">
 </div></section>
 
-<section id="gallery"><div class="wrap gallery">
-  <h2 lang="en">A gallery that grows with the community</h2><h2 lang="es">Una galería que crece con la comunidad</h2>
-  <p class="sub" lang="en">Claude can search the gallery by category, format and tag, and install a design in one step. Did you make a design that you love? Say "share it": it goes to the gallery as a pull request with your GitHub account, after automatic checks (no scripts, no personal data).</p>
-  <p class="sub" lang="es">Claude puede buscar en la galería por categoría, formato y etiqueta, e instalar un diseño en un paso. ¿Has hecho un diseño que te encanta? Di «compártelo»: llega a la galería como pull request desde tu cuenta de GitHub, tras unas comprobaciones automáticas (sin scripts ni datos personales).</p>
-  <img src="img/gallery.jpg" alt="Contact sheet of the 28 designs of the starter pack">
+<section><div class="wrap split rev">
+  <div class="chat" aria-label="Example chat">
+    <div class="msg you" lang="en">Make the title longer: "The best winter offers for your home are here this week".</div>
+    <div class="msg you" lang="es">Pon un título más largo: «Las mejores ofertas de invierno para tu casa ya están aquí».</div>
+    <div class="msg ai" lang="en">Done. The title got smaller to fit, the photo kept its place. <small>Review: no problems. <span class="warn">You moved the price by hand: kept.</span></small></div>
+    <div class="msg ai" lang="es">Hecho. El título se ha hecho más pequeño para caber y la foto sigue en su sitio. <small>Revisión: sin problemas. <span class="warn">Moviste el precio a mano: lo he respetado.</span></small></div>
+    <div class="msg you" lang="en">Always put the logo at the top left.</div>
+    <div class="msg you" lang="es">Pon siempre el logo arriba a la izquierda.</div>
+    <div class="msg ai" lang="en">Remembered for every new chat.</div>
+    <div class="msg ai" lang="es">Lo recuerdo para cada chat nuevo.</div>
+  </div>
+  <div>
+    <span class="tag" lang="en">Quality</span><span class="tag" lang="es">Calidad</span>
+    <h2 lang="en">Designed to not break</h2><h2 lang="es">Diseñado para no romperse</h2>
+    <img src="img/elastic.jpg" alt="The same template with a 2-word and a 10-word title" style="max-width: 420px; margin-bottom: 18px">
+    <ul class="ticks" lang="en"><li>Elastic titles: short or long, they fit.</li><li>Any brand, light or dark: the text stays readable.</li><li>Memory and playbooks: it learns how you work.</li></ul>
+    <ul class="ticks" lang="es"><li>Títulos elásticos: cortos o largos, caben.</li><li>Cualquier marca, clara u oscura: el texto se lee.</li><li>Memoria y playbooks: aprende cómo trabajas.</li></ul>
+  </div>
 </div></section>
 
 <section id="install"><div class="wrap">
-  <h2 lang="en">Install</h2><h2 lang="es">Instalar</h2>
-  <p class="sub" lang="en">You need Claude Desktop (or any MCP client) and Google Chrome or Microsoft Edge. Images are made with your browser, on your computer.</p>
-  <p class="sub" lang="es">Necesitas Claude Desktop (u otro cliente MCP) y Google Chrome o Microsoft Edge. Las imágenes se hacen con tu navegador, en tu ordenador.</p>
+  <span class="tag" lang="en">Install</span><span class="tag" lang="es">Instalar</span>
+  <h2 lang="en">Ready in two minutes</h2><h2 lang="es">Listo en dos minutos</h2>
+  <p class="sub" lang="en">You need an AI app with MCP (Claude Desktop, Claude Code, Codex, Antigravity or Cursor) and Google Chrome or Microsoft Edge.</p>
+  <p class="sub" lang="es">Necesitas una app de IA con MCP (Claude Desktop, Claude Code, Codex, Antigravity o Cursor) y Google Chrome o Microsoft Edge.</p>
   <div class="tabs">
-    <button class="tab on" data-pane="p1" type="button">Claude Desktop</button>
-    <button class="tab" data-pane="p2" type="button">Windows</button>
+    <button class="tab on" data-pane="p1" type="button"><span lang="en">One command</span><span lang="es">Un comando</span></button>
+    <button class="tab" data-pane="p2" type="button">Claude Desktop (.mcpb)</button>
     <button class="tab" data-pane="p3" type="button"><span lang="en">Developers</span><span lang="es">Desarrolladores</span></button>
+    <button class="tab" data-pane="p4" type="button"><span lang="en">Update / remove</span><span lang="es">Actualizar / quitar</span></button>
   </div>
   <div class="pane on" id="p1">
+    <p lang="en">Needs <a href="https://nodejs.org">Node.js</a> 20+ and <a href="https://git-scm.com">Git</a>. Quit your AI app first (Claude Desktop: icon near the clock → Quit). Then in PowerShell or a terminal:</p>
+    <p lang="es">Necesitas <a href="https://nodejs.org">Node.js</a> 20+ y <a href="https://git-scm.com">Git</a>. Cierra antes tu app de IA (Claude Desktop: icono junto al reloj → Salir). Después, en PowerShell o una terminal:</p>
+<pre><code>git clone https://github.com/molidestroyer/promptpaint.git $HOME/promptpaint-app
+cd $HOME/promptpaint-app
+npm install
+node bin/promptpaint.js install</code></pre>
+    <p class="note" lang="en">Only one app? Add <code>--client claude</code>, <code>codex</code>, <code>antigravity</code> or <code>cursor</code>. Open the app: promptpaint is in the tools or connectors. Write: <b>"Make me a post with promptpaint"</b>.</p>
+    <p class="note" lang="es">¿Solo una app? Añade <code>--client claude</code>, <code>codex</code>, <code>antigravity</code> o <code>cursor</code>. Abre la app: promptpaint está en herramientas o conectores. Escribe: <b>«Hazme un post con promptpaint»</b>.</p>
+  </div>
+  <div class="pane" id="p2">
     <ol lang="en">
       <li>Download <code>promptpaint-….mcpb</code> from the <a href="https://github.com/molidestroyer/promptpaint/releases/latest">latest release</a>.</li>
-      <li>Double-click it, or drag it to <b>Settings → Extensions</b> in Claude Desktop. Click <b>Install</b>.</li>
-      <li>Start a new chat: <b>"Make me a post with promptpaint"</b>.</li>
+      <li>Double-click it, or drag it to <b>Settings → Extensions</b> in Claude Desktop, and click <b>Install</b>.</li>
+      <li>If nothing happens (some Windows computers), use the "One command" tab.</li>
     </ol>
     <ol lang="es">
       <li>Descarga <code>promptpaint-….mcpb</code> de la <a href="https://github.com/molidestroyer/promptpaint/releases/latest">última versión</a>.</li>
-      <li>Haz doble clic, o arrástralo a <b>Ajustes → Extensiones</b> en Claude Desktop. Pulsa <b>Instalar</b>.</li>
-      <li>Abre un chat nuevo: <b>«Hazme un post con promptpaint»</b>.</li>
+      <li>Haz doble clic, o arrástralo a <b>Ajustes → Extensiones</b> en Claude Desktop, y pulsa <b>Instalar</b>.</li>
+      <li>Si no pasa nada (pasa en algunos Windows), usa la pestaña «Un comando».</li>
     </ol>
-    <p class="note" lang="en">If nothing happens on Windows, use the Windows tab.</p>
-    <p class="note" lang="es">Si en Windows no pasa nada, usa la pestaña Windows.</p>
-  </div>
-  <div class="pane" id="p2">
-    <p lang="en">Needs <a href="https://nodejs.org">Node.js</a> 20+ and <a href="https://git-scm.com">Git</a>. <b>Quit Claude Desktop first</b> (right-click the icon near the clock → Quit), then in PowerShell:</p>
-    <p lang="es">Necesitas <a href="https://nodejs.org">Node.js</a> 20+ y <a href="https://git-scm.com">Git</a>. <b>Primero cierra Claude Desktop</b> (clic derecho en el icono junto al reloj → Salir) y después, en PowerShell:</p>
-<pre><code>git clone https://github.com/molidestroyer/promptpaint.git $HOME\promptpaint-app
-cd $HOME\promptpaint-app
-npm install
-node bin\promptpaint.js install-claude</code></pre>
-    <p class="note" lang="en">It finds every Claude Desktop settings file (also the Microsoft Store one, in <code>%LOCALAPPDATA%\Claude-Data</code>), makes a backup and adds promptpaint. Open Claude Desktop: promptpaint is in <b>+ → Connectors</b>.</p>
-    <p class="note" lang="es">Encuentra todos los ficheros de ajustes de Claude Desktop (también el de la versión de Microsoft Store, en <code>%LOCALAPPDATA%\Claude-Data</code>), hace una copia y añade promptpaint. Abre Claude Desktop: promptpaint está en <b>+ → Conectores</b>.</p>
   </div>
   <div class="pane" id="p3">
-    <p lang="en">promptpaint is an MCP server on stdio. Clone, build, and connect it to your client:</p>
-    <p lang="es">promptpaint es un servidor MCP por stdio. Clónalo, compílalo y conéctalo a tu cliente:</p>
-<pre><code>git clone https://github.com/molidestroyer/promptpaint.git && cd promptpaint && npm install
-claude mcp add promptpaint -- node "$PWD/bin/promptpaint.js" mcp        # Claude Code
-# other clients: { "command": "node", "args": ["/path/promptpaint/bin/promptpaint.js", "mcp"] }</code></pre>
-    <p class="note" lang="en">TypeScript, strict, with tests (<code>npm test</code>). Components are HTML and CSS only, rendered with JavaScript off. See the <a href="https://github.com/molidestroyer/promptpaint#make-a-component">component guide</a>.</p>
-    <p class="note" lang="es">TypeScript estricto, con tests (<code>npm test</code>). Los componentes son solo HTML y CSS, y se renderizan con JavaScript desactivado. Consulta la <a href="https://github.com/molidestroyer/promptpaint#make-a-component">guía de componentes</a>.</p>
+<pre><code>claude mcp add promptpaint -- node "$PWD/bin/promptpaint.js" mcp      # Claude Code
+# any MCP client:
+{ "mcpServers": { "promptpaint": { "command": "node", "args": ["/path/promptpaint/bin/promptpaint.js", "mcp"] } } }</code></pre>
+    <p class="note" lang="en">Strict TypeScript with tests. Templates are HTML and CSS only, rendered with JavaScript off. <code>promptpaint check</code> renders a template with short and long titles on a light and a dark brand. See the <a href="https://github.com/molidestroyer/promptpaint#make-a-component">template guide</a>.</p>
+    <p class="note" lang="es">TypeScript estricto con tests. Las plantillas son solo HTML y CSS y se renderizan con JavaScript desactivado. <code>promptpaint check</code> renderiza una plantilla con títulos cortos y largos en una marca clara y en una oscura. Consulta la <a href="https://github.com/molidestroyer/promptpaint#make-a-component">guía de plantillas</a>.</p>
+  </div>
+  <div class="pane" id="p4">
+<pre><code>node bin/promptpaint.js update        # git pull + build; then reopen your AI app
+node bin/promptpaint.js version       # your version and the newest one
+node bin/promptpaint.js uninstall     # remove promptpaint from every AI app</code></pre>
+    <p class="note" lang="en">The editor shows a banner when a new version is out. Your brand, campaigns and images live in the <code>promptpaint</code> folder of your user folder: updates never touch them.</p>
+    <p class="note" lang="es">El editor muestra un aviso cuando sale una versión nueva. Tu marca, tus campañas y tus imágenes viven en la carpeta <code>promptpaint</code> de tu usuario: las actualizaciones nunca las tocan.</p>
   </div>
 </div></section>
 
-<section><div class="wrap grid3">
-  <div class="card"><h3 lang="en">Private</h3><h3 lang="es">Privado</h3>
-    <p lang="en">Images are made on your computer. Your brand, campaigns and photos stay in your promptpaint folder.</p>
-    <p lang="es">Las imágenes se hacen en tu ordenador. Tu marca, tus campañas y tus fotos se quedan en tu carpeta de promptpaint.</p></div>
-  <div class="card"><h3 lang="en">No API key</h3><h3 lang="es">Sin clave de API</h3>
-    <p lang="en">It uses the Claude that you already have. promptpaint has no server and no account.</p>
-    <p lang="es">Usa el Claude que ya tienes. promptpaint no tiene servidor ni cuentas.</p></div>
-  <div class="card"><h3 lang="en">Safe designs</h3><h3 lang="es">Diseños seguros</h3>
-    <p lang="en">Components cannot run scripts or read your files. Community designs are checked automatically.</p>
-    <p lang="es">Los componentes no pueden ejecutar scripts ni leer tus ficheros. Los diseños de la comunidad se comprueban automáticamente.</p></div>
+<section><div class="wrap">
+  <h2 lang="en">Questions</h2><h2 lang="es">Preguntas</h2>
+  <details><summary><span lang="en">Does it cost anything?</span><span lang="es">¿Cuesta algo?</span></summary>
+    <p lang="en">promptpaint is free. It uses the AI plan that you already have (for example Claude Pro). There is no API key and no account.</p>
+    <p lang="es">promptpaint es gratis. Usa el plan de IA que ya tienes (por ejemplo Claude Pro). No hay clave de API ni cuentas.</p></details>
+  <details><summary><span lang="en">Where do my images go?</span><span lang="es">¿Dónde van mis imágenes?</span></summary>
+    <p lang="en">Nowhere. They are made with the Chrome or Edge of your computer and saved in your promptpaint folder. The phone share works only in your Wi-Fi and stops in 15 minutes.</p>
+    <p lang="es">A ninguna parte. Se hacen con el Chrome o el Edge de tu ordenador y se guardan en tu carpeta de promptpaint. El envío al móvil solo funciona en tu Wi-Fi y caduca en 15 minutos.</p></details>
+  <details><summary><span lang="en">Does it post to Instagram for me?</span><span lang="es">¿Publica en Instagram por mí?</span></summary>
+    <p lang="en">No, on purpose: that needs a business account and your password. You get the images and the text on your phone in one scan, and you post them.</p>
+    <p lang="es">No, a propósito: eso exige una cuenta de empresa y tu contraseña. Recibes las imágenes y el texto en el móvil con un escaneo, y publicas tú.</p></details>
+  <details><summary><span lang="en">Are community templates safe?</span><span lang="es">¿Son seguras las plantillas de la comunidad?</span></summary>
+    <p lang="en">Templates cannot run scripts or read your files. Every new template is checked automatically (no scripts, no personal data, short and long titles) before it can be merged.</p>
+    <p lang="es">Las plantillas no pueden ejecutar scripts ni leer tus ficheros. Cada plantilla nueva se comprueba automáticamente (sin scripts, sin datos personales, títulos cortos y largos) antes de poder fusionarse.</p></details>
 </div></section>
 
 <section><div class="wrap">
@@ -252,19 +324,37 @@ claude mcp add promptpaint -- node "$PWD/bin/promptpaint.js" mcp        # Claude
 <footer><div class="wrap">
   <span lang="en">promptpaint · MIT license · </span><span lang="es">promptpaint · licencia MIT · </span>
   <a href="https://github.com/molidestroyer/promptpaint">GitHub</a> ·
-  <a href="https://github.com/molidestroyer/promptpaint-gallery"><span lang="en">Gallery</span><span lang="es">Galería</span></a>
+  <a href="https://molidestroyer.github.io/promptpaint-gallery/"><span lang="en">Gallery</span><span lang="es">Galería</span></a> ·
+  <a href="https://github.com/molidestroyer/promptpaint/releases"><span lang="en">Releases</span><span lang="es">Versiones</span></a>
 </div></footer>
 
 <script>
-  // Language: the browser language first, then the button. Tabs of the install section.
   const html = document.documentElement, btn = document.getElementById('lang');
-  const set = (l) => { html.className = l; html.lang = l; btn.textContent = l === 'en' ? 'ES' : 'EN'; localStorage.setItem('pp-lang', l); };
-  set(localStorage.getItem('pp-lang') || (navigator.language.toLowerCase().startsWith('es') ? 'es' : 'en'));
+  const set = (l) => { html.className = l; html.lang = l; btn.textContent = l === 'en' ? 'ES' : 'EN'; localStorage.setItem('pp-lang', l); drawGallery(); };
   btn.onclick = () => set(html.className === 'en' ? 'es' : 'en');
   document.querySelectorAll('.tab').forEach((t) => t.onclick = () => {
     document.querySelectorAll('.tab, .pane').forEach((x) => x.classList.remove('on'));
     t.classList.add('on'); document.getElementById(t.dataset.pane).classList.add('on');
   });
+  document.getElementById('copyCmd').onclick = () => navigator.clipboard.writeText(document.querySelector('.planb code').textContent);
+
+  // Live gallery: the same index.json that the app searches (same origin on GitHub Pages).
+  const GALLERY = 'https://molidestroyer.github.io/promptpaint-gallery/';
+  const CAT = { en: { offer: 'Offers', cover: 'Covers', carousel: 'Carousels', announcement: 'Announcements', event: 'Events', quote: 'Quotes', education: 'Tips' },
+                es: { offer: 'Ofertas', cover: 'Portadas', carousel: 'Carruseles', announcement: 'Anuncios', event: 'Eventos', quote: 'Citas', education: 'Consejos' } };
+  let items = [], cat = '';
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function drawGallery() {
+    if (!items.length) return;
+    const l = html.className;
+    const cats = [...new Set(items.map((e) => e.category))];
+    document.getElementById('galCats').innerHTML = ['', ...cats].map((c) => `<button class="chip${c === cat ? ' on' : ''}" data-c="${esc(c)}">${esc(c ? (CAT[l][c] || c) : (l === 'en' ? 'All' : 'Todas'))}</button>`).join('');
+    const list = items.filter((e) => !cat || e.category === cat).slice(0, 18);
+    document.getElementById('gal').innerHTML = list.map((e) => `<a href="${GALLERY}#${esc(e.id)}" title="${esc(e.name)}"><img loading="lazy" src="${esc(e.thumbnail)}" alt="${esc(e.name)}"></a>`).join('');
+  }
+  document.getElementById('galCats').onclick = (ev) => { const b = ev.target.closest('[data-c]'); if (b) { cat = b.dataset.c; drawGallery(); } };
+  fetch(GALLERY + 'index.json').then((r) => r.json()).then((d) => { items = (d.components || []).sort(() => Math.random() - 0.5); drawGallery(); }).catch(() => {});
+  set(localStorage.getItem('pp-lang') || (navigator.language.toLowerCase().startsWith('es') ? 'es' : 'en'));
 </script>
 </body>
 </html>

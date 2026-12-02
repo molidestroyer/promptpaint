@@ -6,9 +6,13 @@ You tell Claude what you want. promptpaint makes the image on your own computer,
 **Website:** https://molidestroyer.github.io/promptpaint/
 
 - **Offers, covers and carousels** in 4 formats: story (9:16), post (4:5), square (1:1) and cover (16:9).
+- **Works with your AI app:** Claude Desktop, Claude Code, Codex, Antigravity and Cursor (MCP).
+- **Elastic templates.** A title of 2 words or of 10 words fits: the size follows the length of the text.
 - **Your brand first.** The first chat asks you about your business and makes your brand file. After that, every image uses it.
 - **Automatic design review.** After each image, promptpaint measures cut text, contrast on the real pixels, overlaps and empty areas. The AI fixes them before you see the image.
-- **A visual editor.** Every result in the chat has a link to it. Move and scale the parts of an image with the mouse. The AI sees your changes.
+- **A visual editor.** Every result in the chat has a link to it. Move and scale the parts of an image with the mouse, reorder carousel slides, edit the post text. The AI is told about your manual changes and keeps them.
+- **Carousels.** Automatic slide numbers, a post text with hashtags, ZIP for Instagram and PDF for LinkedIn.
+- **Send to your phone.** A QR code opens the images and the text on your phone (same Wi-Fi, 15 minutes). Or copy the image, or save to your cloud folder.
 - **Memory.** Say "always put the logo at the top left" once. promptpaint remembers it in the next chats.
 - **Recurring campaigns.** Save the posts that you make every week as a *playbook* and start them with one click.
 - **Community gallery.** Find designs made by other people, and share yours with one pull request.
@@ -40,16 +44,17 @@ This install always works. You need [Node.js](https://nodejs.org) 20 or newer, [
    git clone https://github.com/molidestroyer/promptpaint.git $HOME\promptpaint-app
    cd $HOME\promptpaint-app
    npm install
-   node bin\promptpaint.js install-claude
+   node bin\promptpaint.js install
    ```
 
 3. Open Claude Desktop. Start a new chat. In the **+** menu → **Connectors**, you see **promptpaint**.
 4. Write: **"Make me a post with promptpaint"**.
 
-`install-claude` adds promptpaint to every Claude Desktop settings file on the computer, and makes a backup of each file first
-(`claude_desktop_config.json.<date>.bak`). It keeps all your other settings. To remove it: `node bin\promptpaint.js uninstall-claude`.
+`install` finds the AI apps on the computer (Claude Desktop, Codex, Antigravity, Cursor) and adds promptpaint to each one.
+It makes a backup of each settings file first (`<file>.<date>.bak`) and keeps all your other settings and servers.
+For one app only: `install --client claude` (or `codex`, `antigravity`, `cursor`). To remove it: `node bin\promptpaint.js uninstall`.
 
-Where Claude Desktop keeps its settings on Windows (`install-claude` finds them for you):
+Where Claude Desktop keeps its settings on Windows (`install` finds them for you):
 
 | Claude Desktop | Settings file |
 |---|---|
@@ -59,7 +64,8 @@ Where Claude Desktop keeps its settings on Windows (`install-claude` finds them 
 
 The Microsoft Store app does **not** read `%APPDATA%\Claude`. If you edit the file by hand, edit the one in `Claude-Data`.
 
-To update later: quit Claude Desktop, then run `git pull` and `npm install` in the same folder, and open Claude Desktop again.
+To update later: quit the AI app, run `node bin\promptpaint.js update` (git pull + build), and open the app again.
+The editor shows a banner when a new version is out. `node bin\promptpaint.js version` shows your version and the newest one.
 
 ## Install: people who use a terminal
 
@@ -75,7 +81,7 @@ npm test
 Connect it to your AI as an MCP server with the command `node <folder>/bin/promptpaint.js mcp`:
 
 ```bash
-node bin/promptpaint.js install-claude     # Claude Desktop: adds it to claude_desktop_config.json (with a backup). Then restart Claude Desktop.
+node bin/promptpaint.js install            # the AI apps found: Claude Desktop, Codex (TOML), Antigravity, Cursor (with backups). Then reopen the app.
 claude mcp add promptpaint -- node /full/path/to/promptpaint/bin/promptpaint.js mcp     # Claude Code
 ```
 
@@ -92,7 +98,10 @@ node bin/promptpaint.js editor                     # open the visual editor
 node bin/promptpaint.js list                       # components and their fields
 node bin/promptpaint.js samples out                # one sample image of each component in the folder "out"
 node bin/promptpaint.js render slide.json out.png  # one image from a slide file
-node bin/promptpaint.js validate components/*/     # the gallery checks
+node bin/promptpaint.js validate components/*/     # the gallery rules
+node bin/promptpaint.js check components/*/        # rules + renders with a short and a long title, light and dark brand
+node bin/promptpaint.js install | uninstall [--client claude|codex|antigravity|cursor]
+node bin/promptpaint.js update | version
 ```
 
 A `slide.json` file:
@@ -114,6 +123,7 @@ A `slide.json` file:
 | `PROMPTPAINT_HOME` | Folder for your brand, campaigns and images. Default: `promptpaint` in your user folder. |
 | `PROMPTPAINT_CHROME` | Full path of `chrome.exe` or `msedge.exe`, if promptpaint does not find it. |
 | `PROMPTPAINT_PORT` | Port of the visual editor. Default: 4747 (or a free port). |
+| `PROMPTPAINT_NO_UPDATE_CHECK` | `1` = never ask GitHub for a new version. |
 
 ## Make a component
 
@@ -127,6 +137,7 @@ Rules (`promptpaint validate` checks them, and the gallery uses the same checks)
 - **No JavaScript.** Images are made with JavaScript off.
 - Only `https:` and `data:` addresses. The page cannot open files of your computer or local servers.
 - Give each part that a person can move a `data-layer-id` and a `data-layer-name`.
+- Make titles elastic: `font-size: calc(110px * var(--pp-fit-title, 1))` (the engine sets `--pp-fit-<field>` from the text length). `promptpaint check` tests a 2-word and a 10-word title.
 - Use the brand variables with a default: `var(--pp-accent, #ff5722)`, `--pp-primary`, `--pp-bg`, `--pp-text`, `--pp-font-heading`, `--pp-font-body`.
 - Categories: `offer`, `cover`, `carousel`, `announcement`, `event`, `quote`, `real-estate`, `food`, `education`, `other`.
 - No personal data: no names, phones, emails or local paths.

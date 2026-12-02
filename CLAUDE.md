@@ -11,7 +11,7 @@ npm run typecheck
 npm test                    # tsc + node --test dist/test/*.test.js: engine, MCP via in-memory client, editor server, gallery (~15 s, real renders)
 npm run scan                # secrets and personal data in the files that git tracks; must give 0 findings
 npm run pack:mcpb           # release/promptpaint-<version>.mcpb (Claude Desktop installer)
-node bin/promptpaint.js install-claude | uninstall-claude | mcp | editor | list | samples <dir> | render <slide.json> <out.png> | validate <dirs> | index <dir> <rawBase> <out>
+node bin/promptpaint.js install|uninstall [--client claude|codex|antigravity|cursor|all] | update | version | mcp | editor | list | samples <dir> | render <slide.json> <out.png> | validate <dirs> | check <dirs> | index <dir> <rawBase> <out>
 ```
 
 Release: same version in `package.json` and `manifest.json`, then push tag `v<version>`. `.github/workflows/release.yml` tests, packs and publishes the `.mcpb`.
@@ -26,10 +26,14 @@ Release: same version in `package.json` and `manifest.json`, then push tag `v<ve
 - `src/gallery.ts`: search the gallery index, install, `templateFromSlide`, `shareComponent` (gh fork + branch + PR).
 - `src/paths.ts`: package root found from the file (works from `src/` and `dist/`).
 - `scripts/`: `scan-secrets.ts`, `pack-mcpb.ts`. `manifest.json` = MCPB manifest.
+- `src/check.ts`: `promptpaint check` = rules + renders with a 2-word and a 10-word title on a light and a dark brand; layout problems fail. Gallery pull requests run it.
+- `src/exporter.ts`: own ZIP writer (deflate + CRC-32), PDF via Chromium print (one page per slide), cloud folder copy.
+- `src/web/share.ts`: QR "send to my phone": a SEPARATE server on the LAN address serves only `/m/<16-byte token>/…` for 15 min; the editor API stays on 127.0.0.1.
+- `src/update.ts`: daily GitHub release check (2 s timeout, cached in config), `update` = git pull + npm install for a git clone.
 - `docs/`: landing page (EN/ES), published by `.github/workflows/pages.yml` to https://molidestroyer.github.io/promptpaint/. Images in `docs/img/`.
 - `src/engine/theme.ts`: skin → full `--pp-*` variable set with WCAG contrast guarantees (text, muted, on-accent, accent-text, soft tint, surface, shadows, light/dark). Components use only these variables, never fallbacks or `!important` patches.
 - `src/engine/review.ts` + `png.ts`: automatic design review after each render (cut text, outside canvas, 9:16 app-UI zones top 180 / bottom 250 px, overlaps, tiny text, empty bands, contrast on the real pixels with all text hidden). `data-layer-bleed` = part leaves the edge on purpose; `data-layer-decor` = decorative text, no text checks.
-- `src/install.ts`: `install-claude` writes `mcpServers.promptpaint` into every `claude_desktop_config.json` that exists (backup first, other keys kept, absolute `process.execPath`). Windows: the new Microsoft Store app reads `%LOCALAPPDATA%Claude-Dataaude_<id>`, NOT `%APPDATA%Claude`; older Store builds read `PackagesClaude_<id>ocalcacheroamingclaude`. run it with claude desktop closed (a running app can write the file again). plan b when the `.mcpb` double-click does nothing (no `.mcpb` file association on windows).
+- `src/install.ts`: client adapters (Claude Desktop JSON, Antigravity `~/.gemini/antigravity/mcp_config.json`, Codex TOML `~/.codex/config.toml` table `[mcp_servers.promptpaint]` rewritten textually, Cursor `~/.cursor/mcp.json`). `install` = detected apps (config folder exists); `install-claude` = alias. Claude Desktop: writes `mcpServers.promptpaint` into every `claude_desktop_config.json` that exists (backup first, other keys kept, absolute `process.execPath`). Windows: the new Microsoft Store app reads `%LOCALAPPDATA%Claude-Dataaude_<id>`, NOT `%APPDATA%Claude`; older Store builds read `PackagesClaude_<id>ocalcacheroamingclaude`. run it with claude desktop closed (a running app can write the file again). plan b when the `.mcpb` double-click does nothing (no `.mcpb` file association on windows).
 
 ## Rules
 
@@ -43,6 +47,10 @@ Release: same version in `package.json` and `manifest.json`, then push tag `v<ve
 - Unset MCPB `user_config` values arrive as the text `${user_config.x}`: `envValue()` and `findBrowser()` ignore them.
 - The MCP server writes nothing to stdout (it is the protocol channel).
 - Wait for `load` + `document.fonts.ready`, not `networkidle0` (0.6 s instead of 2.4 s per image).
+- **One page at a time** (`withPage` queue): headless Chromium can hang forever on a screenshot of a page that is not in front, and the editor and the AI render at the same time. Never render slides in parallel.
+- Elastic text: `fitCss` sets `--pp-fit-<field>` = clamp(0.62, sqrt(22 / length), 1.4); titles use `calc(Npx * var(--pp-fit-title, 1))`.
+- Carousels: `composeSlide` gets `position {index,total,seamless}`; `index`/`total` fields are filled automatically. `edit_slide` renders only that slide.
+- Manual edits of the editor go to `design.pendingManual`; `takeManualEdits` tells them once (MANUAL EDITS block) at the top of the next tool result for that campaign.
 - Chromium sandbox stays on. `PROMPTPAINT_NO_SANDBOX=1` only in CI or a Linux container that runs as root.
 - No secrets, emails, personal folder paths or client data in the repository. Tests that need such strings build them from parts.
 - Support reminder: after 20 renders, at most once in 30 days (editor banner, or one line in a tool result).

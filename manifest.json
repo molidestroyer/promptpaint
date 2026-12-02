@@ -2,9 +2,9 @@
   "manifest_version": "0.2",
   "name": "promptpaint",
   "display_name": "promptpaint",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Make social media images by chatting: offers, covers and carousels in your brand, made on your own computer.",
-  "long_description": "promptpaint lets Claude make images for social media from HTML design components. The first chat asks about your brand (colors, fonts, logo, tone). Then you ask for posts, stories, covers or carousels in plain words. Images are made with the Chrome or Edge of your computer and saved in your promptpaint folder. A visual editor lets you move and scale parts with the mouse. Nothing goes to a server.",
+  "long_description": "promptpaint lets Claude make images for social media from HTML design components. The first chat asks about your brand (colors, fonts, logo, tone). Then you ask for posts, stories, covers or carousels in plain words. Images are made with the Chrome or Edge of your computer and saved in your promptpaint folder. A visual editor lets you move and scale parts with the mouse, reorder carousel slides and send the images to your phone with a QR code. Nothing goes to a server.",
   "author": {
     "name": "Miguel Molina",
     "url": "https://github.com/molidestroyer"
@@ -16,13 +16,22 @@
   "homepage": "https://github.com/molidestroyer/promptpaint",
   "support": "https://github.com/molidestroyer/promptpaint/issues",
   "license": "MIT",
-  "keywords": ["images", "social media", "instagram", "design", "carousel"],
+  "keywords": [
+    "images",
+    "social media",
+    "instagram",
+    "design",
+    "carousel"
+  ],
   "server": {
     "type": "node",
     "entry_point": "bin/promptpaint.js",
     "mcp_config": {
       "command": "node",
-      "args": ["${__dirname}/bin/promptpaint.js", "mcp"],
+      "args": [
+        "${__dirname}/bin/promptpaint.js",
+        "mcp"
+      ],
       "env": {
         "PROMPTPAINT_HOME": "${user_config.data_folder}",
         "PROMPTPAINT_CHROME": "${user_config.browser_path}"
@@ -30,25 +39,102 @@
     }
   },
   "tools": [
-    { "name": "get_state", "description": "Brand, campaigns and playbooks" },
-    { "name": "save_skin", "description": "Save your brand after the first-time interview" },
-    { "name": "use_skin", "description": "Switch to another saved brand" },
-    { "name": "list_components", "description": "Designs that can be filled" },
-    { "name": "get_component", "description": "Fields of one design" },
-    { "name": "create_campaign", "description": "Start a campaign" },
-    { "name": "render_design", "description": "Make images (PNG) from a design" },
-    { "name": "edit_slide", "description": "Move, scale or change texts of one image" },
-    { "name": "inspect_layers", "description": "Where each part of an image is" },
-    { "name": "get_design", "description": "Read a design and your manual changes" },
-    { "name": "close_campaign", "description": "Archive a campaign with a summary" },
-    { "name": "read_campaign_summary", "description": "Use an old campaign as context" },
-    { "name": "remember", "description": "Save a permanent brand rule" },
-    { "name": "save_playbook", "description": "Save a recurring campaign" },
-    { "name": "open_editor", "description": "Open the visual editor in the browser" },
-    { "name": "search_gallery", "description": "Find community designs" },
-    { "name": "install_component", "description": "Install a community design" },
-    { "name": "save_component", "description": "Save a new design on this computer" },
-    { "name": "share_component", "description": "Share a design with the community (pull request)" }
+    {
+      "name": "get_state",
+      "description": "Brand, campaigns and playbooks"
+    },
+    {
+      "name": "save_skin",
+      "description": "Save your brand after the first-time interview"
+    },
+    {
+      "name": "use_skin",
+      "description": "Switch to another saved brand"
+    },
+    {
+      "name": "list_components",
+      "description": "Designs that can be filled"
+    },
+    {
+      "name": "get_component",
+      "description": "Fields of one design"
+    },
+    {
+      "name": "create_campaign",
+      "description": "Start a campaign"
+    },
+    {
+      "name": "render_design",
+      "description": "Make images (PNG) from a design"
+    },
+    {
+      "name": "edit_slide",
+      "description": "Move, scale or change texts of one image"
+    },
+    {
+      "name": "inspect_layers",
+      "description": "Where each part of an image is"
+    },
+    {
+      "name": "get_design",
+      "description": "Read a design and your manual changes"
+    },
+    {
+      "name": "close_campaign",
+      "description": "Archive a campaign with a summary"
+    },
+    {
+      "name": "read_campaign_summary",
+      "description": "Use an old campaign as context"
+    },
+    {
+      "name": "remember",
+      "description": "Save a permanent brand rule"
+    },
+    {
+      "name": "save_playbook",
+      "description": "Save a recurring campaign"
+    },
+    {
+      "name": "open_editor",
+      "description": "Open the visual editor in the browser"
+    },
+    {
+      "name": "search_gallery",
+      "description": "Find community designs"
+    },
+    {
+      "name": "install_component",
+      "description": "Install a community design"
+    },
+    {
+      "name": "save_component",
+      "description": "Save a new design on this computer"
+    },
+    {
+      "name": "share_component",
+      "description": "Share a design with the community (pull request)"
+    },
+    {
+      "name": "manage_slides",
+      "description": "Reorder, remove or duplicate carousel slides"
+    },
+    {
+      "name": "set_caption",
+      "description": "Save the text of the post"
+    },
+    {
+      "name": "export_design",
+      "description": "Export ZIP (Instagram), PDF (LinkedIn) or to a cloud folder"
+    },
+    {
+      "name": "share_to_phone",
+      "description": "QR code to open the images on your phone"
+    },
+    {
+      "name": "set_export_folder",
+      "description": "Set the cloud folder for exports"
+    }
   ],
   "user_config": {
     "data_folder": {
@@ -66,7 +152,13 @@
     }
   },
   "compatibility": {
-    "platforms": ["win32", "darwin", "linux"],
-    "runtimes": { "node": ">=20.0.0" }
+    "platforms": [
+      "win32",
+      "darwin",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=20.0.0"
+    }
   }
 }
