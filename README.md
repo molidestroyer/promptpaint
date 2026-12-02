@@ -33,7 +33,7 @@ You need an AI app (Claude Desktop, Claude Code, Codex, Antigravity or Cursor) a
 
 The installers are not signed yet. Windows: "Windows protected your PC" → **More info → Run anyway**. Mac: **System Settings → Privacy & Security → Open Anyway**. Details and what signing would cost: [installer/README.md](installer/README.md).
 
-Update: open the newest installer again (or *Start → promptpaint → Update promptpaint*; on Mac *Applications → promptpaint → Actualizar promptpaint*). Remove: Windows *Settings → Apps → promptpaint*; Mac *Applications → promptpaint → Desinstalar promptpaint*. Your work in the `promptpaint` folder of your user folder is never touched.
+Update: open the newest installer again (or *Start → promptpaint → Update promptpaint*; on Mac *Applications → promptpaint → Update promptpaint*). Remove: Windows *Settings → Apps → promptpaint*; Mac *Applications → promptpaint → Uninstall promptpaint*. Your work in the `promptpaint` folder of your user folder is never touched.
 
 **Claude Desktop extension (.mcpb):** download `promptpaint-….mcpb` from the [latest release](https://github.com/molidestroyer/promptpaint/releases/latest) and double-click it (or drag it to **Settings → Extensions**). Use it instead of the installer, not with it. On some Windows computers the double-click does nothing.
 
@@ -42,7 +42,7 @@ Update: open the newest installer again (or *Start → promptpaint → Update pr
 promptpaint brings its know-how to every new chat in two ways:
 
 - **MCP prompts and resources** (any MCP client, nothing to do). Prompts in the **+** menu: `create-post`, `brand-interview`, `new-campaign`, `carousel`, `search-gallery` and one per playbook; titles follow the language of the computer (or `PROMPTPAINT_LANG=es|en`). Resources: `promptpaint://guide/design`, `promptpaint://guide/workflows`, `promptpaint://brand/active`, `promptpaint://gallery/catalog`.
-- **A skill** in the [Agent Skills](https://claude.com/docs/skills/how-to) format: [`skill/promptpaint/`](skill/promptpaint/SKILL.md) (`SKILL.md` + `references/guia-diseno.md` + `references/flujos.md`). The MCP prompts and resources use the same files.
+- **A skill** in the [Agent Skills](https://claude.com/docs/skills/how-to) format: [`skill/promptpaint/`](skill/promptpaint/SKILL.md) (`SKILL.md` + `references/design-guide.md` + `references/workflows.md`). The MCP prompts and resources use the same files.
 
 | App | How it gets the skill |
 |---|---|

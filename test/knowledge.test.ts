@@ -108,12 +108,12 @@ test('MCP prompts: the menu has the main jobs, in the language of the computer, 
   assert.match(post, /rebajas de verano/);
   assert.match(post, /format 4:5/);
   assert.match(post, /get_state/);
-  assert.match(post, /Guía de diseño/);
+  assert.match(post, /promptpaint design guide/);
   assert.match(post, /Responde en español/);
 
   const carousel = JSON.stringify((await client.getPrompt({ name: 'carousel', arguments: { topic: 'errores al vender', slides: '5' } })).messages);
   assert.match(carousel, /with 5 slides/);
-  assert.match(carousel, /## Carruseles/);
+  assert.match(carousel, /## Carousels/);
   assert.match(JSON.stringify((await client.getPrompt({ name: 'brand-interview' })).messages), /save_skin/);
   assert.match(JSON.stringify((await client.getPrompt({ name: 'search-gallery', arguments: { sector: 'food' } })).messages), /sector food/);
 });
@@ -136,16 +136,16 @@ test('MCP resources: guide, workflows, active brand and gallery catalog', async 
     return c && 'text' in c ? c.text : '';
   };
 
-  assert.equal(await read(RESOURCES.design), readSkillFile('references/guia-diseno.md'));
-  assert.match(await read(RESOURCES.workflows), /## Entrevista de marca/);
+  assert.equal(await read(RESOURCES.design), readSkillFile('references/design-guide.md'));
+  assert.match(await read(RESOURCES.workflows), /## Brand interview/);
 
-  assert.match(await read(RESOURCES.brand), /Todavía no hay marca/);
-  store.saveSkin('valles', { name: 'Valles Homes', colors: { accent: '#0ea5e9' } }, '# Marca\nTono cercano.');
-  store.addLearning('El logo siempre arriba a la izquierda.');
+  assert.match(await read(RESOURCES.brand), /No brand yet/);
+  store.saveSkin('valles', { name: 'Valles Homes', colors: { accent: '#0ea5e9' } }, '# Brand\nFriendly tone.');
+  store.addLearning('Always put the logo at the top left.');
   const brand = await read(RESOURCES.brand);
   assert.match(brand, /Valles Homes/);
-  assert.match(brand, /Tono cercano/);
-  assert.match(brand, /logo siempre arriba/);
+  assert.match(brand, /Friendly tone/);
+  assert.match(brand, /logo at the top left/);
 
   // The gallery index comes from the cache (no network in the test).
   const cache = path.join(store.home(), 'cache', 'gallery-index.json');
@@ -164,7 +164,7 @@ test('MCP resources: the gallery catalog explains a failure instead of breaking'
   try {
     const client = await connect();
     const c = (await client.readResource({ uri: RESOURCES.gallery })).contents[0];
-    assert.match(c && 'text' in c ? c.text : '', /No se ha podido leer el catálogo/);
+    assert.match(c && 'text' in c ? c.text : '', /The catalog could not be read/);
   } finally {
     delete process.env.PROMPTPAINT_GALLERY_INDEX;
   }
