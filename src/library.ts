@@ -100,7 +100,7 @@ function rewritePaths<T>(value: T, from: string, to: string): T {
 /** A copy of the campaign with its designs, photos and images. Photos point to the copy, not to the original. */
 export function duplicateCampaign(slug: string): Campaign {
   const old = getCampaign(slug);
-  const fresh = createCampaign({ title: `${old.title} (copia)`, references: [] });
+  const fresh = createCampaign({ title: `${old.title} (copy)`, references: [] });
   const from = campaignDir(slug);
   const to = campaignDir(fresh.slug);
   for (const sub of ['uploads', 'renders']) {

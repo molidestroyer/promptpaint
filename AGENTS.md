@@ -36,6 +36,9 @@ After the interview, never ask these questions again. Use the active skin for ev
   parts under the app buttons). Fix every problem with `edit_slide` before you show the result (max 2 tries;
   then tell the user what is left). Also LOOK at the thumbnails: one big thing first, then the rest; nothing important
   on a face or on the product.
+- **Brand pictures:** `get_state` lists `brandPictures` (the logo, the white logo, photos of the shop, seals, QR codes that
+  the user saved in "My brand" in the editor). Use them by name in any image field, background or extra picture:
+  `brand:foto-tienda`. When the user says "put my seal" or "use the shop photo", pick the matching one.
 - **Never use the logo as the photo.** If there is no photo, leave the image field empty: the components have a
   layout without photo. Ask the user for a photo of their work, or use a free stock photo (https URL) only if they agree.
 - Use `photoFit: "contain"` only for cut-out product photos on a plain background. Scenes and people fill the box.

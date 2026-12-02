@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Component, Skin } from '../types.js';
 
-export { FORMATS, formatSize, isFormat, composeSlide, LAYER_ID } from './compose.js';
+export { FORMATS, adaptBox, formatSize, isFormat, composeSlide, LAYER_ID } from './compose.js';
 export { listComponents, getComponent, fillTemplate, escapeHtml, BUILTIN_DIR } from './components.js';
 export { renderSlide, inspectLayers, type LayerReport } from './render.js';
 export { closeBrowser, findBrowser } from './browser.js';
@@ -18,9 +18,10 @@ export function loadSkin(dir: string): Skin {
   const file = path.join(dir, 'skin.json');
   if (!fs.existsSync(file)) throw new Error(`No skin.json in ${dir}`);
   const skin = JSON.parse(fs.readFileSync(file, 'utf8')) as Skin;
-  if (skin.logo && !/^(https:|data:)/i.test(skin.logo) && !path.isAbsolute(skin.logo)) {
-    skin.logo = path.join(dir, skin.logo);
-  }
+  const local = (f: string | undefined): string | undefined => (f && !/^(https:|data:)/i.test(f) && !path.isAbsolute(f) ? path.join(dir, f) : f);
+  if (skin.logo) skin.logo = local(skin.logo);
+  if (skin.logoLight) skin.logoLight = local(skin.logoLight);
+  if (Array.isArray(skin.assets)) skin.assets = skin.assets.map((a) => ({ ...a, file: local(a.file) ?? '' }));
   return skin;
 }
 

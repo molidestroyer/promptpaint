@@ -2,6 +2,14 @@
 
 export type FormatId = '9:16' | '4:5' | '1:1' | '16:9';
 
+/** A picture that the brand uses again and again (the shop, a portrait, a seal, a QR). Used as "brand:<id>". */
+export interface BrandAsset {
+  id: string;
+  name: string;
+  /** Path relative to the skin folder (absolute once loaded). */
+  file: string;
+}
+
 export interface Skin {
   name: string;
   handle?: string;
@@ -10,6 +18,10 @@ export interface Skin {
   fonts?: { heading?: string; body?: string };
   /** Path relative to the skin folder, absolute path, https: or data: URI. */
   logo?: string;
+  /** White / light version of the logo, for dark backgrounds. */
+  logoLight?: string;
+  /** Brand picture library: any image field can use "brand:<id>". */
+  assets?: BrandAsset[];
   formats?: FormatId[];
 }
 
