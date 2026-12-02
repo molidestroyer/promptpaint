@@ -37,6 +37,39 @@ export interface ExtraImage {
   opacity?: number;
 }
 
+/**
+ * Look of one field of the component (the element that shows {{field}}), set in the editor or by the AI.
+ * Colors are a hex value (#ff5722) or a brand token (primary, accent, accent-text, text, muted, bg, surface),
+ * so that a token follows the brand when its colors change.
+ */
+export interface FieldStyle {
+  font?: string;
+  /** Font size in canvas px. */
+  size?: number;
+  weight?: number;
+  align?: 'left' | 'center' | 'right';
+  lineHeight?: number;
+  /** Letter spacing in px. */
+  letterSpacing?: number;
+  uppercase?: boolean;
+  italic?: boolean;
+  color?: string;
+  /** Background color of the element (a button, a badge, a stamp). */
+  fill?: string;
+  // Photo fields: crop inside the frame.
+  zoom?: number;
+  /** Focus point of the photo, 0-100 %. */
+  focusX?: number;
+  focusY?: number;
+  fit?: 'cover' | 'contain';
+}
+
+/** Brand look for one design or one slide: replaces the colors / fonts of the skin there. */
+export interface ThemeOverride {
+  colors?: { primary?: string; accent?: string; background?: string; text?: string };
+  fonts?: { heading?: string; body?: string };
+}
+
 export interface Slide {
   component: string;
   props?: Record<string, string>;
@@ -46,6 +79,10 @@ export interface Slide {
   adjust?: Record<string, LayerAdjust>;
   images?: ExtraImage[];
   css?: string;
+  /** Look per field (text font, size, color; photo crop), keyed by the field name. */
+  style?: Record<string, FieldStyle>;
+  /** Brand colors / fonts only for this slide (on top of the design theme). */
+  theme?: ThemeOverride;
 }
 
 export interface ComponentParam {
@@ -113,6 +150,8 @@ export interface ManualEdit {
   /** null = the user reset this layer. */
   adjust: LayerAdjust | null;
   at: string;
+  /** Other manual change in words (text, color, photo…). When set, `adjust` is not used. */
+  change?: string;
 }
 
 export interface Design {
@@ -122,6 +161,8 @@ export interface Design {
   caption?: string;
   /** One background photo crosses all the slides (carousel). */
   seamless?: boolean;
+  /** Brand colors / fonts for all the slides of this design. */
+  theme?: ThemeOverride;
   createdAt: string;
   updatedAt?: string;
   /** Set by the visual editor: the AI must keep these manual changes. */

@@ -8,7 +8,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fillTemplate, getComponent, BUILTIN_DIR } from './components.js';
 import { themeCss } from './theme.js';
-import type { Component, ExtraImage, FormatId, LayerAdjust, Skin, Slide } from '../types.js';
+import { adjustCss, annotateFields, fieldStyleCss, fontImportCss, mergeTheme, usedFonts } from './style.js';
+import type { Component, ExtraImage, FormatId, Skin, Slide, ThemeOverride } from '../types.js';
 
 export const FORMATS: Record<FormatId, { w: number; h: number; label: string }> = {
   '9:16': { w: 1080, h: 1920, label: 'Vertical: story, reel, status' },
@@ -46,7 +47,7 @@ export function imageToDataUri(value: unknown): string {
   return `data:${mime};base64,${fs.readFileSync(file).toString('base64')}`;
 }
 
-export const LAYER_ID = /^[A-Za-z][\w-]{0,63}$/;
+export { LAYER_ID, adjustCss } from './style.js';
 const num = (v: unknown, d: number): number =>
   (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Math.round(Number(v) * 100) / 100 : d);
 const clamp01 = (v: unknown): number => Math.min(1, Math.max(0, num(v, 1)));
@@ -57,21 +58,6 @@ const safeValue = (s: unknown): string => String(s ?? '').replace(/[;{}<>"]/g, '
 // The skin becomes the full --pp-* variable set (see theme.ts). Only parsed hex colors and
 // plain font names get in, so a skin value can never close the CSS rule.
 export const skinCss = (skin?: Skin): string => themeCss(skin);
-
-export function adjustCss(adjust: Record<string, LayerAdjust> | undefined): string {
-  if (!adjust || typeof adjust !== 'object') return '';
-  return Object.entries(adjust).filter(([id, a]) => LAYER_ID.test(id) && a).map(([id, a]) => {
-    const scale = num(a.scale, 1);
-    const rules = [
-      `translate: ${num(a.x, 0)}px ${num(a.y, 0)}px !important`,
-      `scale: ${scale > 0 ? scale : 1} !important`,
-      num(a.rotate, 0) ? `rotate: ${num(a.rotate, 0)}deg !important` : '',
-      a.opacity != null ? `opacity: ${clamp01(a.opacity)} !important` : '',
-      a.hidden ? 'display: none !important' : '',
-    ].filter(Boolean);
-    return `[data-layer-id="${id}"] { ${rules.join('; ')}; }`;
-  }).join('\n');
-}
 
 export function imagesHtml(images: ExtraImage[] | undefined): string {
   if (!Array.isArray(images)) return '';
@@ -109,6 +95,13 @@ export interface ComposeOptions {
   componentDirs?: string[] | undefined;
   /** Place of the slide in a carousel: fills `index` / `total` fields that the slide does not give. */
   position?: { index: number; total: number; seamless?: boolean | undefined } | undefined;
+  /** Brand colors / fonts of the design (the slide theme goes on top). */
+  theme?: ThemeOverride | undefined;
+  /**
+   * Editor preview: leave out the parts the editor draws live (layer moves, field styles, design and
+   * slide theme). The editor adds them with the same functions of style.ts.
+   */
+  live?: boolean | undefined;
 }
 
 const plainLength = (v: string): number => v.replace(/[*|]/g, ' ').replace(/\s+/g, ' ').trim().length;
@@ -134,12 +127,13 @@ export interface ComposedSlide {
   component: Component;
 }
 
-export function composeSlide(slide: Slide, { skin, componentDirs = [BUILTIN_DIR], position }: ComposeOptions = {}): ComposedSlide {
+export function composeSlide(slide: Slide, { skin: baseSkin, componentDirs = [BUILTIN_DIR], position, theme, live }: ComposeOptions = {}): ComposedSlide {
   if (!slide || !slide.component) throw new Error('The slide needs a "component" id');
   const comp = getComponent(slide.component, componentDirs);
   const format = slide.format || comp.format;
   const { w, h } = formatSize(format);
 
+  const skin = live ? baseSkin : mergeTheme(baseSkin, theme, slide.theme);
   const auto: Record<string, string> = position ? { index: String(position.index), total: String(position.total) } : {};
   const props: Record<string, string> = { ...skinProps(skin), ...auto, ...(slide.props ?? {}) };
   for (const p of comp.params) {
@@ -148,16 +142,19 @@ export function composeSlide(slide: Slide, { skin, componentDirs = [BUILTIN_DIR]
   }
   if (props.brandLogo) props.brandLogo = imageToDataUri(props.brandLogo);
 
+  const fonts = live ? '' : fontImportCss(usedFonts(slide.style).filter((f) => f !== skin?.fonts?.heading && f !== skin?.fonts?.body));
   const style = `<style id="promptpaint">
+${fonts}
 ${skinCss(skin)}
 html, body { width: ${w}px; height: ${h}px; margin: 0; overflow: hidden; }
 img[src=""], img:not([src]) { display: none !important; }
 ${fitCss(props)}
 ${backgroundCss(slide.background, slide.backgroundTint, position?.seamless ? { ...position, width: w } : undefined)}
-${adjustCss(slide.adjust)}
+${live ? '' : adjustCss(slide.adjust)}
+${live ? '' : fieldStyleCss(slide.style)}
 ${safeCss(slide.css)}
 </style>`;
-  let html = fillTemplate(comp.html, props);
+  let html = fillTemplate(annotateFields(comp.html), props);
   html = html.includes('</head>') ? html.replace('</head>', `${style}\n</head>`) : style + html;
   const extra = imagesHtml(slide.images);
   if (extra) html = html.includes('</body>') ? html.replace(/<\/body>(?![\s\S]*<\/body>)/, `${extra}\n</body>`) : html + extra;

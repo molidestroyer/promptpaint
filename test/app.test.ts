@@ -138,7 +138,7 @@ test('editor server: host check, token and sandboxed preview', needsBrowser, asy
     const list = (await (await fetch(`${ed.url}api/campaigns`, { headers: { 'X-PP-Token': token } })).json()) as { campaigns: { slug: string }[] };
     assert.equal(list.campaigns[0]?.slug, 'ed');
     const prev = await fetch(`${ed.url}api/preview/ed/v1/1?t=${token}`);
-    assert.match(prev.headers.get('content-security-policy') ?? '', /^sandbox;/);
+    assert.match(prev.headers.get('content-security-policy') ?? '', /^sandbox allow-same-origin;/);
     const adj = await fetch(`${ed.url}api/adjust/ed/v1/1`, { method: 'POST', headers: { 'X-PP-Token': token }, body: JSON.stringify({ adjust: { title: { x: 12 } } }) });
     assert.equal(adj.status, 200);
     assert.ok(store.getDesign('ed', 'v1').design.manualEditAt, 'editor change is marked as manual');

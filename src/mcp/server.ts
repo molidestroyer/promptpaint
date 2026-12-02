@@ -8,7 +8,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { CATEGORIES, closeBrowser, FORMATS, getComponent, listComponents } from '../engine/index.js';
 import {
-  duplicateSlide, layersOf, patchSlide, renderDesign, reorderSlides, saveAndRender, setCaption, takeManualEdits, type RenderedSlide,
+  duplicateSlide, layersOf, patchSlide, setDesignTheme, renderDesign, reorderSlides, saveAndRender, setCaption, takeManualEdits, type RenderedSlide,
 } from '../designs.js';
 import { exportPdf, exportToCloud, exportZip } from '../exporter.js';
 import { checkForUpdate } from '../update.js';
@@ -84,6 +84,19 @@ const imageSchema = z.object({
   src: z.string().describe('local image path or https URL'), x: z.number().optional(), y: z.number().optional(), w: z.number().optional(), h: z.number().optional(),
   fit: z.enum(['contain', 'cover']).optional(), radius: z.number().optional(), shadow: z.boolean().optional(), rotate: z.number().optional(), opacity: z.number().optional(),
 });
+const colorHelp = 'hex (#ff5722) or brand token: primary, accent, accent-text, text, muted, bg, surface';
+const styleSchema = z.object({
+  font: z.string().optional().describe('Google Fonts family'), size: z.number().optional().describe('px'), weight: z.number().optional(),
+  align: z.enum(['left', 'center', 'right']).optional(), lineHeight: z.number().optional(), letterSpacing: z.number().optional().describe('px'),
+  uppercase: z.boolean().optional(), italic: z.boolean().optional(), color: z.string().optional().describe(colorHelp),
+  fill: z.string().optional().describe(`background of the element; ${colorHelp}`),
+  zoom: z.number().optional().describe('photo zoom 1-5'), focusX: z.number().optional().describe('photo focus 0-100 %'), focusY: z.number().optional(),
+  fit: z.enum(['cover', 'contain']).optional(),
+}).describe('look of one field (the element that shows it)');
+const themeSchema = z.object({
+  colors: z.object({ primary: z.string().optional(), accent: z.string().optional(), background: z.string().optional(), text: z.string().optional() }).optional(),
+  fonts: z.object({ heading: z.string().optional(), body: z.string().optional() }).optional(),
+}).describe('brand colors (hex) / Google fonts that replace the skin here; contrast is kept automatically');
 const slideSchema = z.object({
   component: z.string().describe('component id from list_components'),
   props: z.record(z.string(), z.string()).optional().describe('field values; image fields take a local path or https URL'),
@@ -92,7 +105,9 @@ const slideSchema = z.object({
   backgroundTint: z.string().optional().describe('e.g. rgba(0,0,0,.4) to darken a photo background'),
   adjust: z.record(z.string(), adjustSchema).optional().describe('by data-layer-id'),
   images: z.array(imageSchema).optional().describe('extra pictures on top (logos, stickers)'),
-  css: z.string().optional().describe('extra CSS rules, only if adjust and props are not enough'),
+  css: z.string().optional().describe('extra CSS rules, only if adjust, style and props are not enough'),
+  style: z.record(z.string(), styleSchema).optional().describe('by field key: font, size, weight, align, color, fill, photo crop'),
+  theme: themeSchema.optional().describe('brand colors / fonts for this slide only'),
 });
 
 export function createServer(): McpServer {
@@ -205,13 +220,17 @@ export function createServer(): McpServer {
       props: z.record(z.string(), z.string()).optional(),
       images: z.array(imageSchema).optional(), css: z.string().optional(), background: z.string().optional(),
       component: z.string().optional().describe('change the component of this slide (props of the same name are kept)'),
+      style: z.record(z.string(), styleSchema.nullable()).optional().describe('by field key; merges per key, null removes'),
+      theme: themeSchema.nullable().optional().describe('brand colors / fonts for this slide only; null removes'),
+      designTheme: themeSchema.nullable().optional().describe('brand colors / fonts for ALL slides of the design; null removes'),
     },
-  }, async ({ campaign, design, slide, adjust, props, images, css, background, component }) => {
+  }, async ({ campaign, design, slide, adjust, props, images, css, background, component, style, theme, designTheme }) => {
     needOnboarding();
     const before = manualNote(campaign);
-    patchSlide(campaign, design, slide, { adjust, props, images, css, background, component }, 'ai');
-    // Only this slide changes: render it alone (fast, and the other slides keep their files).
-    return await renderResult(campaign, design, await renderDesign(campaign, design, { only: [slide] }), [], before);
+    if (designTheme !== undefined) setDesignTheme(campaign, design, designTheme, 'ai');
+    patchSlide(campaign, design, slide, { adjust, props, images, css, background, component, style, theme }, 'ai');
+    // Only this slide changes: render it alone (fast, and the other slides keep their files). A design theme changes all.
+    return await renderResult(campaign, design, await renderDesign(campaign, design, designTheme !== undefined ? {} : { only: [slide] }), [], before);
   });
 
   server.registerTool('inspect_layers', {

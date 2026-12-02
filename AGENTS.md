@@ -40,13 +40,16 @@ After the interview, never ask these questions again. Use the active skin for ev
   layout without photo. Ask the user for a photo of their work, or use a free stock photo (https URL) only if they agree.
 - Use `photoFit: "contain"` only for cut-out product photos on a plain background. Scenes and people fill the box.
 - Do not fix colors with `css` and `!important`: the components take all colors from the brand. If a color looks bad,
-  the brand colors are the problem: suggest to change them with `save_skin`.
+  the brand colors are the problem: suggest to change them with `save_skin`. For one design only, use `edit_slide`
+  `designTheme` (all slides) or `theme` (one slide); for one element, `style` (`color` / `fill`, better a brand token
+  like `accent` than a hex value, so it follows the brand).
 - After the first image of a chat, tell the user in one line that they can move and scale parts by hand in the
   visual editor (the link is in the render result).
-- To change a design, use `edit_slide` (move, scale, hide with `adjust`; change texts with `props`).
-  Do not make the whole design again for a small change.
-- When a tool result starts with **MANUAL EDITS**, the user moved or scaled parts by hand in the editor. Keep them:
-  never send `adjust` for those layers unless the user asks. Changing texts or colors does not move them.
+- To change a design, use `edit_slide` (move, scale, hide with `adjust`; change texts with `props`; font, size,
+  weight, align, color or photo crop of one field with `style`). Do not make the whole design again for a small change.
+- When a tool result starts with **MANUAL EDITS**, the user changed the design by hand in the editor: moves, texts,
+  fonts, colors, photos. Keep them: never send `adjust`, `props`, `style` or `theme` that undo those changes unless
+  the user asks. If it says the user went back to an earlier version, call `get_design` before the next change.
 - After each result, suggest 2 or 3 short next steps (for example "bigger price", "story version", "other photo").
 
 ## Rule 3: vague requests
@@ -84,8 +87,10 @@ Let the user choose.
 
 ## Rule 8: visual editor
 
-The user can move and scale parts with the mouse. Call `open_editor` when the user wants to adjust by hand,
-or when they ask where the images are.
+In the editor the user can: edit texts in place (double click), change font, size, weight, alignment and color,
+change the brand colors and fonts (one slide, the design, or the brand), replace and crop photos (drop or paste),
+move, scale and turn parts with guides, and undo / redo (also your changes). Call `open_editor` when the user wants
+to adjust by hand, or when they ask where the images are.
 
 ## Rule 9: gallery
 

@@ -2,11 +2,11 @@
 // A design is a list of slides in a campaign (v1, v2, …). Each slide renders to one PNG.
 // A design with 2+ slides is a carousel: slides get their number automatically (index/total)
 // and can share one background photo (seamless).
-import { inspectLayers, renderSlide, getComponent, isFormat, LAYER_ID, type LayerReport } from './engine/index.js';
+import { inspectLayers, renderSlide, getComponent, isFormat, LAYER_ID, cleanFieldStyle, cleanTheme, type LayerReport } from './engine/index.js';
 import {
   activeSkin, componentDirs, countRender, getCampaign, getDesign, nextDesignId, renderFile, saveCampaign, thumbFile,
 } from './store.js';
-import type { Design, LayerAdjust, RenderResult, Slide } from './types.js';
+import type { Design, FieldStyle, LayerAdjust, RenderResult, Slide, ThemeOverride } from './types.js';
 
 /** Check a slide before it is saved: a bad slide must fail here, not later in the editor. */
 export function checkSlide(raw: unknown): Slide {
@@ -21,7 +21,23 @@ export function checkSlide(raw: unknown): Slide {
   for (const id of Object.keys(s.adjust ?? {})) if (!LAYER_ID.test(id)) throw new Error(`Bad layer id "${id}"`);
   const props: Record<string, string> = {};
   for (const [k, v] of Object.entries(s.props ?? {})) props[k] = String(v ?? '');
-  return { ...s, props };
+  const out: Slide = { ...s, props };
+  delete out.style;
+  delete out.theme;
+  if (s.style && Object.keys(s.style).length) {
+    const style: Record<string, FieldStyle> = {};
+    for (const [k, v] of Object.entries(s.style)) {
+      if (!keys.has(k)) throw new Error(`style: component "${comp.id}" has no field "${k}". Fields: ${[...keys].join(', ')}`);
+      const clean = cleanFieldStyle(v, k);
+      if (Object.keys(clean).length) style[k] = clean;
+    }
+    if (Object.keys(style).length) out.style = style;
+  }
+  if (s.theme) {
+    const theme = cleanTheme(s.theme);
+    if (theme.colors || theme.fonts) out.theme = theme;
+  }
+  return out;
 }
 
 export interface RenderedSlide extends RenderResult {
@@ -37,7 +53,7 @@ export async function renderSlideOf(campaign: string, design: string, slideNo: n
   const r = await renderSlide(slide, {
     skin: activeSkin().skin, componentDirs: componentDirs(), outFile: renderFile(campaign, design, slideNo),
     thumbnail: thumbnail ? { file: thumbFile(campaign, design, slideNo) } : undefined,
-    review: true, position: positionOf(d, slideNo - 1),
+    review: true, position: positionOf(d, slideNo - 1), theme: d.theme,
   });
   return { ...r, slide: slideNo };
 }
@@ -89,7 +105,22 @@ export interface SlidePatch {
   images?: Slide['images'] | undefined;
   css?: string | undefined;
   background?: string | undefined;
+  backgroundTint?: string | undefined;
   component?: string | undefined;
+  /** Merge per field and per key; null removes the style of that field. */
+  style?: Record<string, FieldStyle | null> | undefined;
+  /** Brand colors / fonts of this slide only; null removes them. */
+  theme?: ThemeOverride | null | undefined;
+}
+
+const short = (v: string): string => (v.length > 70 ? `${v.slice(0, 67)}…` : v);
+const styleWords = (s: FieldStyle): string => Object.entries(s).map(([k, v]) => `${k} ${String(v)}`).join(', ');
+const themeWords = (t: ThemeOverride): string =>
+  [...Object.entries(t.colors ?? {}).map(([k, v]) => `${k} ${v}`), ...Object.entries(t.fonts ?? {}).map(([k, v]) => `${k} font ${v}`)].join(', ');
+
+/** Put a manual change in words in `pendingManual` (the next tool result tells the AI once). */
+function noteManual(d: Design, key: string, slide: number, change: string, now: string): void {
+  d.pendingManual = { ...(d.pendingManual ?? {}), [key]: { slide, layer: key.split(':')[1] ?? '', adjust: null, at: now, change } };
 }
 
 /**
@@ -111,15 +142,44 @@ export function patchSlide(campaign: string, design: string, slideNo: number, pa
       d.pendingManual = { ...(d.pendingManual ?? {}), [`${slideNo}:${id}`]: { slide: slideNo, layer: id, adjust: adjust[id] ?? null, at: now } };
     }
   }
+  const style: Record<string, FieldStyle> = { ...(slide.style ?? {}) };
+  for (const [k, v] of Object.entries(patch.style ?? {})) {
+    if (v === null) delete style[k];
+    else {
+      // A key set to null / '' in the patch removes that key only.
+      const merged: Record<string, unknown> = { ...(style[k] ?? {}) };
+      for (const [sk, sv] of Object.entries(v)) { if (sv === null || sv === '') delete merged[sk]; else merged[sk] = sv; }
+      style[k] = merged as FieldStyle;
+    }
+  }
+  let theme = slide.theme;
+  if (patch.theme === null) theme = undefined;
+  else if (patch.theme) theme = { colors: { ...(slide.theme?.colors ?? {}), ...(patch.theme.colors ?? {}) }, fonts: { ...(slide.theme?.fonts ?? {}), ...(patch.theme.fonts ?? {}) } };
+  const { style: _s, theme: _t, ...rest } = slide;
   const next = checkSlide({
-    ...slide,
+    ...rest,
     ...(patch.component ? { component: patch.component } : {}),
     adjust,
     props: { ...(slide.props ?? {}), ...(patch.props ?? {}) },
     ...(patch.images !== undefined ? { images: patch.images } : {}),
     ...(patch.css !== undefined ? { css: patch.css } : {}),
     ...(patch.background !== undefined ? { background: patch.background } : {}),
+    ...(patch.backgroundTint !== undefined ? { backgroundTint: patch.backgroundTint } : {}),
+    ...(Object.keys(style).length ? { style } : {}),
+    ...(theme ? { theme } : {}),
   });
+  if (source === 'editor') {
+    for (const [k, v] of Object.entries(patch.props ?? {})) {
+      noteManual(d, `${slideNo}:text-${k}`, slideNo, v.startsWith('/') || /^[a-z]:[\\/]/i.test(v) || v.startsWith('data:')
+        ? `photo "${k}" replaced by the user (${v.startsWith('data:') ? 'pasted image' : v})` : `text "${k}" set to "${short(v)}"`, now);
+    }
+    for (const [k, v] of Object.entries(patch.style ?? {})) {
+      const st = next.style?.[k];
+      noteManual(d, `${slideNo}:style-${k}`, slideNo, v === null || !st ? `style of "${k}" reset` : `style of "${k}": ${styleWords(st)}`, now);
+    }
+    if (patch.theme !== undefined) noteManual(d, `${slideNo}:theme`, slideNo, next.theme ? `brand look of this slide: ${themeWords(next.theme)}` : 'slide brand look reset', now);
+    if (patch.background !== undefined) noteManual(d, `${slideNo}:background`, slideNo, `background set to ${short(patch.background)}`, now);
+  }
   d.slides[slideNo - 1] = next;
   d.updatedAt = now;
   if (source === 'editor') d.manualEditAt = now;
@@ -127,7 +187,8 @@ export function patchSlide(campaign: string, design: string, slideNo: number, pa
   return next;
 }
 
-const describe = (e: { slide: number; layer: string; adjust: LayerAdjust | null }): string => {
+const describe = (e: { slide: number; layer: string; adjust: LayerAdjust | null; change?: string | undefined }): string => {
+  if (e.change) return `${e.slide ? `slide ${e.slide}` : 'whole design'}: ${e.change}`;
   if (!e.adjust) return `slide ${e.slide}: "${e.layer}" reset to its original place`;
   const a = e.adjust;
   const bits = [
@@ -173,6 +234,44 @@ export function reorderSlides(campaign: string, design: string, order: number[])
   return d;
 }
 
+/** Brand colors / fonts for the whole design (null removes them). */
+export function setDesignTheme(campaign: string, design: string, theme: ThemeOverride | null, source: 'ai' | 'editor'): Design {
+  const { campaign: c, design: d } = getDesign(campaign, design);
+  const clean = theme ? cleanTheme(theme) : null;
+  if (clean && (clean.colors || clean.fonts)) d.theme = clean;
+  else delete d.theme;
+  const now = new Date().toISOString();
+  d.updatedAt = now;
+  if (source === 'editor') {
+    d.manualEditAt = now;
+    noteManual(d, '0:design-theme', 0, d.theme ? `brand look of the whole design: ${themeWords(d.theme)}` : 'design brand look reset to the brand', now);
+  }
+  saveCampaign(c);
+  return d;
+}
+
+export interface DesignSnapshot {
+  slides: Slide[];
+  theme?: ThemeOverride | null | undefined;
+}
+
+/** Undo / redo of the editor: put back an earlier version of the slides (same number or not). */
+export function restoreDesign(campaign: string, design: string, snap: DesignSnapshot): Design {
+  const { campaign: c, design: d } = getDesign(campaign, design);
+  if (!Array.isArray(snap.slides) || !snap.slides.length || snap.slides.length > 10) throw new Error('slides: 1 to 10 slides');
+  d.slides = snap.slides.map(checkSlide);
+  const theme = snap.theme ? cleanTheme(snap.theme) : null;
+  if (theme && (theme.colors || theme.fonts)) d.theme = theme;
+  else delete d.theme;
+  const now = new Date().toISOString();
+  delete d.pendingManual;
+  d.updatedAt = now;
+  d.manualEditAt = now;
+  noteManual(d, '0:restore', 0, 'the user went back to an earlier version in the editor (undo/redo): read the design again with get_design before you change it', now);
+  saveCampaign(c);
+  return d;
+}
+
 export function duplicateSlide(campaign: string, design: string, slideNo: number): Design {
   const { campaign: c, design: d } = getDesign(campaign, design);
   const s = d.slides[slideNo - 1];
@@ -196,5 +295,5 @@ export async function layersOf(campaign: string, design: string, slideNo: number
   const { design: d } = getDesign(campaign, design);
   const slide = d.slides[slideNo - 1];
   if (!slide) throw new Error(`Design ${design} has ${d.slides.length} slide(s), not ${slideNo}`);
-  return inspectLayers(slide, { skin: activeSkin().skin, componentDirs: componentDirs(), position: positionOf(d, slideNo - 1) });
+  return inspectLayers(slide, { skin: activeSkin().skin, componentDirs: componentDirs(), position: positionOf(d, slideNo - 1), theme: d.theme });
 }

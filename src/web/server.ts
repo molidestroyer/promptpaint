@@ -10,16 +10,19 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { composeSlide } from '../engine/index.js';
-import { duplicateSlide, layersOf, patchSlide, renderDesign, reorderSlides, setCaption } from '../designs.js';
+import { composeSlide, FONT_CHOICES, listComponents } from '../engine/index.js';
+import {
+  duplicateSlide, layersOf, patchSlide, renderDesign, reorderSlides, restoreDesign, setCaption, setDesignTheme, type DesignSnapshot, type SlidePatch,
+} from '../designs.js';
 import { exportPdf, exportToCloud, exportZip } from '../exporter.js';
 import { checkForUpdate } from '../update.js';
 import { shareToPhone } from './share.js';
 import { ASSETS_DIR, PKG_ROOT } from '../paths.js';
 import {
-  activeSkin, campaignDir, componentDirs, getCampaign, getConfig, getDesign, listCampaigns, markSupportShown, renderFile, SUPPORT_URL, supportDue,
+  activeSkin, campaignDir, componentDirs, getCampaign, getConfig, getDesign, listCampaigns, markSupportShown, MAX_UPLOAD, renderFile, saveUpload,
+  SUPPORT_URL, supportDue, updateSkinLook,
 } from '../store.js';
-import type { LayerAdjust } from '../types.js';
+import type { LayerAdjust, ThemeOverride } from '../types.js';
 
 export interface EditorServer {
   url: string;
@@ -31,8 +34,10 @@ let running: EditorServer | null = null;
 const PREFERRED_PORT = Number(process.env.PROMPTPAINT_PORT) || 4747;
 
 const HTML_FILE = path.join(PKG_ROOT, 'src', 'web', 'editor.html');
-// The browser script is compiled from src/web/client/editor.ts.
-const CLIENT_FILE = path.join(PKG_ROOT, 'dist', 'src', 'web', 'client', 'editor.js');
+// The browser modules are compiled from src/web/client/*.ts, plus the pure CSS builders of the engine
+// (the editor draws moves, styles and brand colors live with the same code as the PNG).
+const DIST = path.join(PKG_ROOT, 'dist');
+const CLIENT_MODULE = /^\/src\/(web\/client\/[a-z-]+|engine\/(style|theme))\.js$/;
 
 class HttpError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -44,21 +49,28 @@ function send(res: http.ServerResponse, status: number, body: string | Buffer, t
 }
 const json = (res: http.ServerResponse, data: unknown, status = 200): void => send(res, status, JSON.stringify(data), 'application/json; charset=utf-8');
 
-async function readBody(req: http.IncomingMessage): Promise<unknown> {
+async function readRaw(req: http.IncomingMessage, max: number): Promise<Buffer> {
   let size = 0;
   const chunks: Buffer[] = [];
   for await (const c of req) {
     size += (c as Buffer).length;
-    if (size > 1024 * 1024) throw new HttpError(413, 'Body too big');
+    if (size > max) throw new HttpError(413, 'Body too big');
     chunks.push(c as Buffer);
   }
-  return chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {};
+  return Buffer.concat(chunks);
+}
+async function readBody(req: http.IncomingMessage): Promise<unknown> {
+  const raw = await readRaw(req, 1024 * 1024);
+  return raw.length ? JSON.parse(raw.toString('utf8')) : {};
 }
 
 // frame-ancestors 'none': no other web site can show the editor (and read the token) in a frame.
 const PAGE_CSP = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'";
-// The preview: no scripts, a unique origin, only https/data for fonts and images.
-const PREVIEW_CSP = "sandbox; default-src 'none'; img-src data: https:; style-src 'unsafe-inline' https:; font-src https: data:";
+// The preview: NO scripts (sandbox without allow-scripts), only https/data for fonts and images.
+// allow-same-origin lets the EDITOR page reach into the preview (measure the parts, draw moves and
+// colors live, edit a text in place) without a slow headless-browser round trip. The preview itself
+// can run no code, so it cannot use that origin.
+const PREVIEW_CSP = "sandbox allow-same-origin; default-src 'none'; img-src data: https:; style-src 'unsafe-inline' https:; font-src https: data:; form-action 'none'";
 
 function handler(token: string, port: number) {
   const okHosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
@@ -72,9 +84,10 @@ function handler(token: string, port: number) {
         const html = fs.readFileSync(HTML_FILE, 'utf8').replace('__TOKEN__', token);
         return send(res, 200, html, 'text/html; charset=utf-8', { 'Content-Security-Policy': PAGE_CSP });
       }
-      if (p === '/editor.js') {
-        if (!fs.existsSync(CLIENT_FILE)) throw new HttpError(500, 'Run npm run build first');
-        return send(res, 200, fs.readFileSync(CLIENT_FILE), 'text/javascript; charset=utf-8');
+      if (CLIENT_MODULE.test(p)) {
+        const file = path.join(DIST, ...p.split('/').filter(Boolean));
+        if (!fs.existsSync(file)) throw new HttpError(500, 'Run npm run build first');
+        return send(res, 200, fs.readFileSync(file), 'text/javascript; charset=utf-8');
       }
       if (p === '/favicon.ico') return send(res, 204, '', 'image/x-icon');
       if (p === '/support.webp') return send(res, 200, fs.readFileSync(path.join(ASSETS_DIR, 'support-sad.webp')), 'image/webp');
@@ -89,12 +102,16 @@ function handler(token: string, port: number) {
 
       if (what === 'campaigns' && req.method === 'GET' && !c) {
         const update = await checkForUpdate();
+        const a = activeSkin();
         return json(res, {
-          campaigns: listCampaigns(), skin: activeSkin().slug, support: supportDue() ? { url: SUPPORT_URL } : null,
+          campaigns: listCampaigns(), skin: a.slug, brand: { name: a.skin.name, colors: a.skin.colors ?? {}, fonts: a.skin.fonts ?? {} }, fonts: FONT_CHOICES, support: supportDue() ? { url: SUPPORT_URL } : null,
           update: update.available ? update : null, cloud: !!getConfig().exportFolder,
         });
       }
       if (what === 'campaigns' && req.method === 'GET' && c) return json(res, getCampaign(c));
+      if (what === 'components' && req.method === 'GET') {
+        return json(res, Object.fromEntries(listComponents(componentDirs()).map((x) => [x.id, { name: x.name, format: x.format, params: x.params }])));
+      }
       if (what === 'image' && c && d && n && req.method === 'GET') {
         const file = renderFile(c, d, slideNo);
         if (!file.startsWith(campaignDir(c)) || !fs.existsSync(file)) throw new HttpError(404, 'Not rendered yet');
@@ -106,13 +123,43 @@ function handler(token: string, port: number) {
         const slide = design.slides[slideNo - 1];
         if (!slide) throw new HttpError(404, 'No such slide');
         const position = design.slides.length > 1 ? { index: slideNo, total: design.slides.length, seamless: !!design.seamless } : undefined;
-        const doc = composeSlide(slide, { skin: activeSkin().skin, componentDirs: componentDirs(), position });
-        return send(res, 200, doc.html, 'text/html; charset=utf-8', { 'Content-Security-Policy': PREVIEW_CSP });
+        const live = url.searchParams.has('live');
+        const doc = composeSlide(slide, { skin: activeSkin().skin, componentDirs: componentDirs(), position, theme: design.theme, live });
+        return send(res, 200, doc.html, 'text/html; charset=utf-8', { 'Content-Security-Policy': PREVIEW_CSP, 'Referrer-Policy': 'no-referrer' });
       }
       if (what === 'layers' && c && d && n && req.method === 'GET') return json(res, await layersOf(c, d, slideNo));
       if (what === 'adjust' && c && d && n && req.method === 'POST') {
         const body = (await readBody(req)) as { adjust?: Record<string, LayerAdjust | null> };
         return json(res, patchSlide(c, d, slideNo, { adjust: body.adjust ?? {} }, 'editor'));
+      }
+      // One change of the editor: moves, texts, styles, slide colors, background. Answers the campaign.
+      if (what === 'patch' && c && d && n && req.method === 'POST') {
+        const b = (await readBody(req)) as SlidePatch;
+        const props = b.props ? Object.fromEntries(Object.entries(b.props).map(([k, v]) => [k, String(v ?? '')])) : undefined;
+        patchSlide(c, d, slideNo, {
+          adjust: b.adjust, props, style: b.style, theme: b.theme,
+          ...(typeof b.background === 'string' ? { background: b.background } : {}),
+          ...(typeof b.backgroundTint === 'string' ? { backgroundTint: b.backgroundTint } : {}),
+        }, 'editor');
+        return json(res, getCampaign(c));
+      }
+      if (what === 'design-theme' && c && d && req.method === 'POST') {
+        const b = (await readBody(req)) as { theme?: ThemeOverride | null };
+        setDesignTheme(c, d, b.theme ?? null, 'editor');
+        return json(res, getCampaign(c));
+      }
+      if (what === 'restore' && c && d && req.method === 'POST') {
+        restoreDesign(c, d, (await readBody(req)) as DesignSnapshot);
+        return json(res, getCampaign(c));
+      }
+      if (what === 'brand' && req.method === 'POST') {
+        const b = (await readBody(req)) as ThemeOverride;
+        const skin = updateSkinLook({ colors: b.colors ?? {}, fonts: b.fonts ?? {} });
+        return json(res, { name: skin.name, colors: skin.colors ?? {}, fonts: skin.fonts ?? {} });
+      }
+      if (what === 'upload' && c && req.method === 'POST') {
+        getCampaign(c);
+        return json(res, { path: saveUpload(c, await readRaw(req, MAX_UPLOAD)) });
       }
       if (what === 'render' && c && d && req.method === 'POST') {
         const r = await renderDesign(c, d, { thumbnails: false });

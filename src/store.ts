@@ -96,6 +96,40 @@ export function saveSkin(slug: string, skinIn: unknown, brandMd: string): string
   return dir;
 }
 
+/** Editor "save in my brand": new colors / fonts in skin.json of the active brand (the rest is kept). */
+export function updateSkinLook(look: { colors?: Skin['colors']; fonts?: Skin['fonts'] }): Skin {
+  const s = activeSkin();
+  if (!s.slug) throw new Error('No brand yet: finish the first-time interview first (save_skin)');
+  const file = path.join(s.dir, 'skin.json');
+  const raw = readJson<Skin>(file, { name: s.slug });
+  const next = validateSkin({ ...raw, colors: { ...(raw.colors ?? {}), ...(look.colors ?? {}) }, fonts: { ...(raw.fonts ?? {}), ...(look.fonts ?? {}) } });
+  writeJson(file, next);
+  return next;
+}
+
+const UPLOAD_TYPES: { ext: string; test: (b: Buffer) => boolean }[] = [
+  { ext: '.png', test: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) },
+  { ext: '.jpg', test: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
+  { ext: '.webp', test: (b) => b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP' },
+  { ext: '.gif', test: (b) => /^GIF8[79]a/.test(b.subarray(0, 6).toString('latin1')) },
+];
+export const MAX_UPLOAD = 20 * 1024 * 1024;
+
+/**
+ * A photo from the editor (drop, paste, file picker) saved in the campaign folder, named by its
+ * content. Only real PNG / JPEG / WebP / GIF files (checked by their first bytes, not the name).
+ */
+export function saveUpload(campaign: string, data: Buffer): string {
+  if (data.length > MAX_UPLOAD) throw new Error('The image is bigger than 20 MB');
+  const type = UPLOAD_TYPES.find((t) => t.test(data));
+  if (!type) throw new Error('Use a PNG, JPEG, WebP or GIF image');
+  const dir = path.join(campaignDir(campaign), 'uploads');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `${crypto.createHash('sha256').update(data).digest('hex').slice(0, 20)}${type.ext}`);
+  if (!fs.existsSync(file)) fs.writeFileSync(file, data);
+  return file;
+}
+
 export function listSkins(): string[] {
   const dir = path.join(home(), 'skins');
   return fs.existsSync(dir) ? fs.readdirSync(dir).filter((s) => fs.existsSync(path.join(dir, s, 'skin.json'))) : [];
