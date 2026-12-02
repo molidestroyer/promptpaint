@@ -3,7 +3,7 @@
 | File | Built on | Tool | Installs to |
 |---|---|---|---|
 | `promptpaint-windows.exe` | `windows-latest` | Inno Setup 6 (`windows/promptpaint.iss`) | `%LOCALAPPDATA%\Programs\promptpaint` (current user, no administrator) |
-| `promptpaint-mac.pkg` | `macos-latest` | `pkgbuild` + `productbuild` (`macos/build-pkg.sh`) | `/Applications/promptpaint` (universal: Apple chip and Intel) |
+| `promptpaint-mac.pkg` | `macos-15-intel` | `pkgbuild` + `productbuild` (`macos/build-pkg.sh`) | `/Applications/promptpaint` (universal: Apple chip and Intel) |
 
 Both carry the program and their own Node.js (`runtime/`, version `NODE_VERSION` in `scripts/build-installer.ts`, checked against the SHA-256 list of nodejs.org). The person needs no Node.js, Git or terminal. `installer.json` next to `package.json` marks an installer copy, so `promptpaint update` downloads and opens the newest installer instead of `git pull`.
 
@@ -15,7 +15,7 @@ After copying the files, the installer runs `promptpaint setup --close-apps` (`s
 
 Update: open the newest installer (same `AppId` on Windows, same package id on Mac), or the "Update promptpaint" shortcut. Remove: Windows Settings → Apps, or `Desinstalar promptpaint.command` on Mac. User data in `~/promptpaint` are never touched.
 
-Build: `.github/workflows/installers.yml`, called by `release.yml` for each `v*` tag (files added to the release with fixed names, so `releases/latest/download/<name>` always works). Pull requests that touch the installers build them, install the Windows one silently in CI, check the Claude Desktop config and uninstall it.
+Build: `.github/workflows/installers.yml`, called by `release.yml` for each `v*` tag (or by hand: Actions → Installers → Run workflow, with the tag) (files added to the release with fixed names, so `releases/latest/download/<name>` always works). Pull requests that touch the installers build them, install the Windows one silently in CI, check the Claude Desktop config and uninstall it.
 
 ## Code signing (not done: costs money)
 
