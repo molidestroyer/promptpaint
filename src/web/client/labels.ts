@@ -79,8 +79,8 @@ export function day(iso: string, lang: Lang, timeZone?: string): string {
  */
 export function designTag(d: DesignInfo, format: string, lang: Lang, timeZone?: string): string {
   if (d.label) return d.label;
-  if (d.origin === 'manual' || d.copyOf) return `${lang === 'es' ? 'Manual' : 'Manual'} ${clock(d.createdAt, timeZone)}`;
   if (d.origin === 'gallery') return lang === 'es' ? 'Galería' : 'Gallery';
+  if (d.origin === 'manual' || d.copyOf) return `Manual ${clock(d.createdAt, timeZone)}`;
   if (d.origin === 'variant' || d.variantOf) return formatName(format, lang);
   return lang === 'es' ? 'IA' : 'AI';
 }

@@ -1554,6 +1554,129 @@ async function pickBrandPicture(onPick: (ref: string) => void, onUpload: () => v
   ]);
 }
 
+// ---------- community gallery ----------
+interface GalleryCard { code: string; id: string; name: string; description: string; format: string; category: string; tags: string[]; sectors: string[]; thumbnail: string; installed: boolean }
+interface GalleryAnswer { entries: GalleryCard[]; categories: string[]; sectors: string[] }
+const categoryName = (c: string): string => t(`category_${c.replace(/-/g, '_')}`);
+
+/** Search the gallery and apply a template: a new version with the texts and photos of this design. */
+async function showGallery(): Promise<void> {
+  const q = el('input', { type: 'text', placeholder: t('search') });
+  const cat = el('select');
+  const fmt = el('select', {}, [el('option', { value: '', textContent: t('allFormats') }), ...Object.keys(SIZES).map((f) => el('option', { value: f, textContent: f }))]);
+  const sec = el('select');
+  const grid = el('div', { className: 'ggrid' }, [el('p', { className: 'help', textContent: t('loading') })]);
+  let first = true;
+  const load = async (): Promise<void> => {
+    const params = new URLSearchParams({ q: q.value, category: cat.value, format: fmt.value, sector: sec.value });
+    let r: GalleryAnswer;
+    try { r = await api<GalleryAnswer>(`/api/gallery?${params}`); } catch (e) { grid.replaceChildren(el('p', { className: 'warn', textContent: (e as Error).message })); return; }
+    if (first) {
+      first = false;
+      cat.replaceChildren(el('option', { value: '', textContent: t('allCategories') }), ...r.categories.map((c) => el('option', { value: c, textContent: categoryName(c) })));
+      sec.replaceChildren(el('option', { value: '', textContent: t('allSectors') }), ...r.sectors.map((c) => el('option', { value: c, textContent: c })));
+    }
+    if (!r.entries.length) { grid.replaceChildren(el('p', { className: 'help', textContent: t('galleryEmpty') })); return; }
+    grid.replaceChildren(...r.entries.map((g) => {
+      const img = el('img', { src: g.thumbnail, alt: '', loading: 'lazy' });
+      img.onerror = () => img.replaceWith(el('div', { className: 'noimg' }));
+      const many = (design()?.slides.length ?? 1) > 1;
+      const apply = (all: boolean, b: HTMLButtonElement): void => void busy(b, async () => {
+        if (!campaign || !designId) return;
+        await queue;
+        const v = await send(() => api<{ design: string; campaign: CampaignView }>(`/api/gallery-apply/${basePath()}`, { method: 'POST', body: JSON.stringify({ ref: g.code || g.id, id: g.id, ...(all ? {} : { slide: slideNo }) }) }));
+        takeCampaign(v.campaign);
+        $('modal').classList.remove('show');
+        await loadState();
+        openDesign(v.design);
+        toast(t('appliedDone').replace('{d}', v.design).replace('{c}', g.code || g.name));
+      });
+      const b1: HTMLButtonElement = button(many ? t('applyHere') : t('apply'), () => apply(!many, b1), { className: 'primary', disabled: !design() });
+      const b2: HTMLButtonElement = button(t('applyAll'), () => apply(true, b2), { disabled: !design() });
+      return el('div', { className: 'gcard', title: g.description }, [img, el('div', { className: 'gb' }, [
+        el('code', { textContent: `${g.code} · ${g.format}${g.installed ? ` · ${t('installed')}` : ''}` }),
+        el('b', { textContent: g.name }),
+        el('small', { textContent: `${categoryName(g.category)}${g.sectors.length ? ` · ${g.sectors.join(', ')}` : ''}` }),
+        el('div', { className: 'row' }, many ? [b1, b2] : [b1]),
+      ])]);
+    }));
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  q.oninput = () => { clearTimeout(timer); timer = setTimeout(() => void load(), 300); };
+  for (const s of [cat, fmt, sec]) s.onchange = () => void load();
+  modal([el('h2', { textContent: `🧩 ${t('galleryTitle')}` }), el('p', { className: 'help', textContent: t('galleryHelp') }), el('div', { className: 'gfilters' }, [q, cat, fmt, sec]), grid]);
+  q.focus();
+  await load();
+}
+
+/** Publish the current slide as a gallery template: side by side, your design and what goes out (no texts, photos or brand colors). */
+async function showPublish(): Promise<void> {
+  const s = slide();
+  const c = comp();
+  if (!s || !c || !campaign || !designId) return;
+  const [w, h] = SIZES[c.format] ?? [1080, 1080];
+  const k = 200 / w;
+  const mine = el('div', { className: 'shot' });
+  mine.style.height = `${h * k}px`;
+  const shot = el('img', { src: imgUrl(slideNo, `&v=${Date.now()}`), alt: '' });
+  shot.onerror = () => shot.remove();
+  mine.append(shot);
+  const out = el('div', { className: 'shot' });
+  out.style.height = `${h * k}px`;
+  const fr = el('iframe', { src: `/api/template-preview/${basePath()}/${slideNo}?t=${enc(token)}` });
+  fr.setAttribute('sandbox', 'allow-same-origin');
+  Object.assign(fr.style, { width: `${w}px`, height: `${h}px`, transform: `scale(${k})` });
+  out.append(fr);
+  const r = await api<GalleryAnswer>('/api/gallery?q=zz-none').catch(() => ({ entries: [], categories: ['offer', 'cover', 'carousel', 'announcement', 'event', 'quote', 'real-estate', 'food', 'education', 'other'], sectors: ['general'] } as GalleryAnswer));
+  const name = el('input', { type: 'text', value: designRow(designId)?.title.slice(0, 40) ?? '' });
+  const desc = el('input', { type: 'text' });
+  const cat = el('select', {}, r.categories.map((x) => el('option', { value: x, textContent: categoryName(x) })));
+  const sectors = el('div', { className: 'swatches' }, (r.sectors.length ? r.sectors : ['general']).map((x) => el('label', { className: 'swrow' }, [el('input', { type: 'checkbox', value: x, checked: x === 'general' }), x])));
+  const tags = el('input', { type: 'text', placeholder: 'sale, product' });
+  const read = (share: boolean): Record<string, unknown> => ({
+    name: name.value, description: desc.value, category: cat.value, share,
+    sectors: [...sectors.querySelectorAll<HTMLInputElement>('input:checked')].map((i) => i.value), tags: tags.value.split(',').map((x) => x.trim()).filter(Boolean),
+  });
+  const result = el('div', {});
+  const go = async (share: boolean, b: HTMLButtonElement): Promise<void> => {
+    if (share && !(await askInside(t('publishConfirm')))) return;
+    await busy(b, async () => {
+      try {
+        const x = await api<{ id: string; url: string | null }>(`/api/publish/${basePath()}/${slideNo}`, { method: 'POST', body: JSON.stringify(read(share)) });
+        result.replaceChildren(x.url
+          ? el('p', {}, [`✓ ${t('published')} `, el('a', { href: x.url, target: '_blank', rel: 'noopener', textContent: x.url })])
+          : el('p', { textContent: `✓ ${t('savedTemplate').replace('{n}', name.value)}` }));
+      } catch (e) {
+        const p = t('publishPrompt').replace('{n}', name.value).replace('{i}', name.value).replace('{s}', String(read(true).sectors));
+        result.replaceChildren(el('p', { className: 'warn', textContent: (e as Error).message }), el('p', { className: 'help', textContent: t('publishFailed') }), el('div', { className: 'prompt', textContent: p }),
+          button(`📋 ${t('copyPrompt')}`, () => void navigator.clipboard.writeText(p).then(() => toast(t('promptCopied')))));
+      }
+    });
+  };
+  const pub: HTMLButtonElement = button(`🧩 ${t('publishBtn')}`, () => void go(true, pub), { className: 'primary' });
+  const save: HTMLButtonElement = button(t('publishSaveOnly'), () => void go(false, save));
+  modal([
+    el('h2', { textContent: `🧩 ${t('publishTitle')}` }),
+    el('p', { className: 'help', textContent: t('publishHelp') }),
+    el('div', { className: 'pubgrid' }, [
+      el('div', {}, [el('h3', { textContent: t('yourDesign') }), mine]),
+      el('div', {}, [el('h3', { textContent: t('whatGoesOut') }), out]),
+      el('div', {}, [label(t('tplName'), name), label(t('tplDesc'), desc), label(t('category'), cat), label(t('sectors'), sectors), label(t('tags'), tags),
+        el('div', { className: 'row' }, [pub, save]), result]),
+    ]),
+  ]);
+}
+
+/** A yes / no question shown on top of an open dialog (the dialog stays). */
+function askInside(text: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const box = el('div', { className: 'card bad' });
+    const done = (v: boolean): void => { box.remove(); resolve(v); };
+    box.append(el('p', { textContent: text, className: 'ask' }), el('div', { className: 'row' }, [button(t('cancel'), () => done(false)), button(t('ok'), () => done(true), { className: 'primary' })]));
+    $('dialog').prepend(box);
+  });
+}
+
 function showKeys(): void {
   const rows: [string, string][] = [
     ['Ctrl+Z · Ctrl+Y', t('kUndo')], ['← ↑ → ↓', t('kMove')], ['Enter · F2', t('kEdit')], ['Supr / Del', t('kHide')],
@@ -1603,6 +1726,8 @@ $('redo').onclick = redo;
 $('snapBtn').onclick = () => { snapOn = !snapOn; $('snapBtn').classList.toggle('on', snapOn); };
 $('keysBtn').onclick = showKeys;
 $('formatsBtn').onclick = () => void showFormats();
+$('galleryBtn').onclick = () => void showGallery();
+$('publishBtn').onclick = () => void showPublish();
 document.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((b) => {
   b.onclick = () => { tab = (b.dataset.tab as Tab) ?? 'edit'; drawPanels(); };
 });
