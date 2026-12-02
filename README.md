@@ -18,23 +18,27 @@ You tell Claude what you want. promptpaint makes the image on your own computer,
 - **Community gallery.** [Search it](https://molidestroyer.github.io/promptpaint-gallery/) by sector, category, format or pack. Each template has a short code (`OFR-009`): say *"install OFR-009"*. Share yours with one pull request.
 - **Private.** Images are made with the Chrome or Edge of your computer. Nothing goes to a server.
 
-## Install: people who do not use a terminal
+## Install: download, double-click, done
 
-You need [Claude Desktop](https://claude.ai/download) and Google Chrome or Microsoft Edge.
+You need an AI app (Claude Desktop, Claude Code, Codex, Antigravity or Cursor) and Google Chrome or Microsoft Edge. Nothing else: no Node.js, no Git, no terminal.
 
-1. Open the [latest release](https://github.com/molidestroyer/promptpaint/releases/latest) and download the `promptpaint-….mcpb` file.
-2. Double-click the file. Claude Desktop opens and asks you to install promptpaint. Click **Install**.
-3. Start a new chat in Claude and write: **"Make me a post with promptpaint"**.
+| | |
+|---|---|
+| **Windows 10/11** | [promptpaint-windows.exe](https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-windows.exe) |
+| **Mac** (Apple chip or Intel) | [promptpaint-mac.pkg](https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-mac.pkg) |
 
-Claude asks you some questions about your brand the first time. Your work is saved in the `promptpaint` folder in your user folder.
+1. Double-click the file and click **Next** until it ends. It finds your AI apps and connects promptpaint to each one. If Claude Desktop is open, it closes it for a moment and opens it again.
+2. Start a new chat and write: **"Make me a post with promptpaint"**.
 
-If the double-click does nothing, open Claude Desktop, go to **Settings → Extensions**, and drag the `.mcpb` file into that window.
-If that also does not work, use the Windows install below.
+The installers are not signed yet. Windows: "Windows protected your PC" → **More info → Run anyway**. Mac: **System Settings → Privacy & Security → Open Anyway**. Details and what signing would cost: [installer/README.md](installer/README.md).
 
-## Install on Windows with one command (recommended on Windows)
+Update: open the newest installer again (or *Start → promptpaint → Update promptpaint*; on Mac *Applications → promptpaint → Actualizar promptpaint*). Remove: Windows *Settings → Apps → promptpaint*; Mac *Applications → promptpaint → Desinstalar promptpaint*. Your work in the `promptpaint` folder of your user folder is never touched.
 
-On some Windows computers the `.mcpb` file does not open with Claude Desktop (Windows does not know the file type).
-This install always works. You need [Node.js](https://nodejs.org) 20 or newer, [Git](https://git-scm.com), and Google Chrome or Microsoft Edge.
+**Claude Desktop extension (.mcpb):** download `promptpaint-….mcpb` from the [latest release](https://github.com/molidestroyer/promptpaint/releases/latest) and double-click it (or drag it to **Settings → Extensions**). Use it instead of the installer, not with it. On some Windows computers the double-click does nothing.
+
+## Install from the source on Windows (developers)
+
+You need [Node.js](https://nodejs.org) 20 or newer, [Git](https://git-scm.com), and Google Chrome or Microsoft Edge.
 
 1. **Quit Claude Desktop completely.** Right-click the Claude icon near the clock and click **Quit**.
    If Claude Desktop is open during step 3, it can write its settings file again and remove the change.
@@ -50,9 +54,9 @@ This install always works. You need [Node.js](https://nodejs.org) 20 or newer, [
 3. Open Claude Desktop. Start a new chat. In the **+** menu → **Connectors**, you see **promptpaint**.
 4. Write: **"Make me a post with promptpaint"**.
 
-`install` finds the AI apps on the computer (Claude Desktop, Codex, Antigravity, Cursor) and adds promptpaint to each one.
+`install` finds the AI apps on the computer (Claude Desktop, Claude Code, Codex, Antigravity, Cursor) and adds promptpaint to each one.
 It makes a backup of each settings file first (`<file>.<date>.bak`) and keeps all your other settings and servers.
-For one app only: `install --client claude` (or `codex`, `antigravity`, `cursor`). To remove it: `node bin\promptpaint.js uninstall`.
+For one app only: `install --client claude` (or `claude-code`, `codex`, `antigravity`, `cursor`). To remove it: `node bin\promptpaint.js uninstall`.
 
 Where Claude Desktop keeps its settings on Windows (`install` finds them for you):
 

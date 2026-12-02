@@ -1,10 +1,12 @@
 // Updates.
 // - Engine: once a day, a short check of the latest GitHub release (2 s limit, never blocks the start).
 //   The result is shown in the editor banner and once in get_state, never on stdout (stdout is the MCP channel).
-// - `promptpaint update`: for a git clone, git pull + npm install (build) in place. For the .mcpb install,
-//   it tells the user to download the new .mcpb. User data live in PROMPTPAINT_HOME, so nothing is lost.
-import { execFileSync } from 'node:child_process';
+// - `promptpaint update`: for a git clone, git pull + npm install (build) in place. For the one-click
+//   installers (Windows .exe, macOS .pkg), it downloads the newest installer and opens it. For the .mcpb
+//   install, it tells the user to download the new .mcpb. User data live in PROMPTPAINT_HOME, so nothing is lost.
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { PKG_ROOT } from './paths.js';
 import { getConfig, setConfig } from './store.js';
@@ -45,6 +47,32 @@ export async function checkForUpdate({ force = false } = {}): Promise<UpdateInfo
     }
   }
   return { current, latest, available: !!latest && newer(latest, current), url: RELEASES_URL };
+}
+
+// ── one-click installers ───────────────────────────────────────────────────
+// The installers put an `installer.json` next to package.json. The release assets keep the same
+// name in every version, so /releases/latest/download/<name> is always the newest one.
+export const INSTALLER_ASSETS = { win32: 'promptpaint-windows.exe', darwin: 'promptpaint-mac.pkg' } as const;
+export type InstallerPlatform = keyof typeof INSTALLER_ASSETS;
+export const installerUrl = (p: InstallerPlatform): string => `${RELEASES_URL}/download/${INSTALLER_ASSETS[p]}`;
+
+export function installedByInstaller(root: string = PKG_ROOT): boolean {
+  return fs.existsSync(path.join(root, 'installer.json'));
+}
+
+/** Download the newest installer for this computer and open it. Returns the lines to show. */
+export async function updateWithInstaller(platform: NodeJS.Platform = process.platform): Promise<string[]> {
+  if (platform !== 'win32' && platform !== 'darwin') return [`Download the newest version from ${RELEASES_URL}.`];
+  const u = await checkForUpdate({ force: true });
+  if (u.latest && !u.available) return [`promptpaint ${u.current} is the newest version.`];
+  const res = await fetch(installerUrl(platform), { signal: AbortSignal.timeout(10 * 60e3), headers: { 'User-Agent': 'promptpaint' } });
+  if (!res.ok) throw new Error(`Download failed (${res.status}). Get it from ${RELEASES_URL}`);
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'promptpaint-update-')), INSTALLER_ASSETS[platform]);
+  fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+  // The installer replaces these files, so this process must not wait for it.
+  const [cmd, args] = platform === 'win32' ? [file, []] : ['open', [file]];
+  spawn(cmd, args, { detached: true, stdio: 'ignore' }).unref();
+  return [`Opening the installer of promptpaint ${u.latest ?? ''}`.trim() + '.'];
 }
 
 /** Update a git clone in place. Returns the lines to show. */

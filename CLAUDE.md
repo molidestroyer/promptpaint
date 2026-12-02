@@ -11,10 +11,11 @@ npm run typecheck
 npm test                    # tsc + node --test dist/test/*.test.js: engine, MCP via in-memory client, editor server, gallery (~15 s, real renders)
 npm run scan                # secrets and personal data in the files that git tracks; must give 0 findings
 npm run pack:mcpb           # release/promptpaint-<version>.mcpb (Claude Desktop installer)
-node bin/promptpaint.js install|uninstall [--client claude|codex|antigravity|cursor|all] | update | version | mcp | editor | list | samples <dir> | render <slide.json> <out.png> | validate <dirs> | check <dirs> | index <dir> <rawBase> <out>
+node dist/scripts/build-installer.js --platform win|mac   # installer folder with its own Node.js (then Inno Setup / installer/macos/build-pkg.sh)
+node bin/promptpaint.js setup [--close-apps] | install|uninstall [--client claude|claude-code|codex|antigravity|cursor|all] | update | version | mcp | editor | list | samples <dir> | render <slide.json> <out.png> | validate <dirs> | check <dirs> | index <dir> <rawBase> <out>
 ```
 
-Release: same version in `package.json` and `manifest.json`, then push tag `v<version>`. `.github/workflows/release.yml` tests, packs and publishes the `.mcpb`.
+Release: same version in `package.json` and `manifest.json`, then push tag `v<version>`. `.github/workflows/release.yml` tests, packs and publishes the `.mcpb`, then `installers.yml` adds `promptpaint-windows.exe` and `promptpaint-mac.pkg` (fixed names: the landing links `releases/latest/download/<name>`).
 
 ## Structure
 
@@ -25,15 +26,16 @@ Release: same version in `package.json` and `manifest.json`, then push tag `v<ve
 - `src/web/`: editor. `server.ts` (node:http on 127.0.0.1), `editor.html`, `client/editor.ts` (browser code, compiled by tsc, type imports only).
 - `src/gallery.ts`: search the gallery index, install, `templateFromSlide`, `shareComponent` (gh fork + branch + PR).
 - `src/paths.ts`: package root found from the file (works from `src/` and `dist/`).
-- `scripts/`: `scan-secrets.ts`, `pack-mcpb.ts`. `manifest.json` = MCPB manifest.
+- `scripts/`: `scan-secrets.ts`, `pack-mcpb.ts`, `stage-app.ts` (program files + production packages, shared), `build-installer.ts` (stage + Node.js from nodejs.org, SHA-256 checked, universal binary on macOS). `manifest.json` = MCPB manifest.
+- `installer/`: one-click installers, see `installer/README.md` (Inno Setup `.iss` for Windows, per user, no admin; `.pkg` + postinstall + `.command` files for macOS; signing costs). `src/setup.ts` = `promptpaint setup`: close Claude Desktop (Windows: only the desktop `claude.exe`, by path, never Claude Code), install to detected apps, check the browser, reopen, short localized result. `installer.json` in the package root = installer copy (`update` downloads the newest installer).
 - `src/check.ts`: `promptpaint check` = rules + renders with a 2-word and a 10-word title on a light and a dark brand; layout problems fail. Gallery pull requests run it.
 - `src/exporter.ts`: own ZIP writer (deflate + CRC-32), PDF via Chromium print (one page per slide), cloud folder copy.
 - `src/web/share.ts`: QR "send to my phone": a SEPARATE server on the LAN address serves only `/m/<16-byte token>/…` for 15 min; the editor API stays on 127.0.0.1.
-- `src/update.ts`: daily GitHub release check (2 s timeout, cached in config), `update` = git pull + npm install for a git clone.
+- `src/update.ts`: daily GitHub release check (2 s timeout, cached in config), `update` = git pull + npm install for a git clone, or download + open the newest installer for an installer copy.
 - `docs/`: landing page (EN/ES), published by `.github/workflows/pages.yml` to https://molidestroyer.github.io/promptpaint/. Images in `docs/img/`.
 - `src/engine/theme.ts`: skin → full `--pp-*` variable set with WCAG contrast guarantees (text, muted, on-accent, accent-text, soft tint, surface, shadows, light/dark). Components use only these variables, never fallbacks or `!important` patches.
 - `src/engine/review.ts` + `png.ts`: automatic design review after each render (cut text, outside canvas, 9:16 app-UI zones top 180 / bottom 250 px, overlaps, tiny text, empty bands, contrast on the real pixels with all text hidden). `data-layer-bleed` = part leaves the edge on purpose; `data-layer-decor` = decorative text, no text checks.
-- `src/install.ts`: client adapters (Claude Desktop JSON, Antigravity `~/.gemini/antigravity/mcp_config.json`, Codex TOML `~/.codex/config.toml` table `[mcp_servers.promptpaint]` rewritten textually, Cursor `~/.cursor/mcp.json`). `install` = detected apps (config folder exists); `install-claude` = alias. Claude Desktop: writes `mcpServers.promptpaint` into every `claude_desktop_config.json` that exists (backup first, other keys kept, absolute `process.execPath`). Windows: the new Microsoft Store app reads `%LOCALAPPDATA%Claude-Dataaude_<id>`, NOT `%APPDATA%Claude`; older Store builds read `PackagesClaude_<id>ocalcacheroamingclaude`. run it with claude desktop closed (a running app can write the file again). plan b when the `.mcpb` double-click does nothing (no `.mcpb` file association on windows).
+- `src/install.ts`: client adapters (Claude Desktop JSON, Antigravity `~/.gemini/antigravity/mcp_config.json`, Codex TOML `~/.codex/config.toml` table `[mcp_servers.promptpaint]` rewritten textually, Cursor `~/.cursor/mcp.json`, Claude Code `~/.claude.json` top-level `mcpServers`, detected only when the file exists). `install` = detected apps (config folder exists); `install-claude` = alias. Claude Desktop: writes `mcpServers.promptpaint` into every `claude_desktop_config.json` that exists (backup first, other keys kept, absolute `process.execPath`). Windows: the new Microsoft Store app reads `%LOCALAPPDATA%Claude-Dataaude_<id>`, NOT `%APPDATA%Claude`; older Store builds read `PackagesClaude_<id>ocalcacheroamingclaude`. run it with claude desktop closed (a running app can write the file again). plan b when the `.mcpb` double-click does nothing (no `.mcpb` file association on windows).
 
 ## Rules
 

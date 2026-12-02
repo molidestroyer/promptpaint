@@ -1,0 +1,12 @@
+## Install / Instalar
+
+- **Windows:** download **promptpaint-windows.exe** and double-click it. / Descarga **promptpaint-windows.exe** y haz doble clic.
+- **Mac:** download **promptpaint-mac.pkg** and double-click it. / Descarga **promptpaint-mac.pkg** y haz doble clic.
+
+The installers bring their own Node.js and connect promptpaint to Claude Desktop, Claude Code, Codex, Antigravity and Cursor. Then start a new chat and write: *Make me a post with promptpaint*.
+Los instaladores llevan su propio Node.js y conectan promptpaint con Claude Desktop, Claude Code, Codex, Antigravity y Cursor. Después empieza un chat nuevo y escribe: *Hazme un post con promptpaint*.
+
+They are not signed yet: on Windows click **More info → Run anyway**; on Mac open **System Settings → Privacy & Security → Open Anyway**.
+Aún no están firmados: en Windows pulsa **Más información → Ejecutar de todas formas**; en Mac abre **Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente**.
+
+Claude Desktop only: **promptpaint-….mcpb** is the Claude Desktop extension (use it instead of the installer, not with it).

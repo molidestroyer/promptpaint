@@ -1,6 +1,7 @@
 name: Release
 # Push a tag like v0.2.0 (the same version as package.json and manifest.json).
-# The workflow tests, builds promptpaint-<version>.mcpb and attaches it to a GitHub release.
+# The workflow tests, builds promptpaint-<version>.mcpb and attaches it to a GitHub release, then
+# builds the one-click installers (installers.yml) and adds them to the same release.
 on:
   push:
     tags: ['v*']
@@ -34,4 +35,10 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" release/*.mcpb \
             --title "promptpaint $GITHUB_REF_NAME" \
-            --notes "Double-click **promptpaint-${GITHUB_REF_NAME#v}.mcpb** to install it in Claude Desktop. Then start a new chat and say: *make me a post*."
+            --notes-file installer/RELEASE_NOTES.md
+
+  installers:
+    needs: release
+    uses: ./.github/workflows/installers.yml
+    with:
+      tag: ${{ github.ref_name }}

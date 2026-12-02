@@ -1,0 +1,11 @@
+#!/bin/bash
+# Runs as root at the end of the .pkg install. The AI apps are configured for the person who is
+# logged in, in their own session, so that their home folder and Claude Desktop are the right ones.
+APP="/Applications/promptpaint/app"
+U="$(stat -f%Su /dev/console)"
+if [ -z "$U" ] || [ "$U" = "root" ] || [ "$U" = "loginwindow" ]; then
+  exit 0
+fi
+UID_NUM="$(id -u "$U")"
+launchctl asuser "$UID_NUM" sudo -u "$U" -H "$APP/runtime/node" "$APP/bin/promptpaint.js" setup --close-apps --dialog || true
+exit 0
