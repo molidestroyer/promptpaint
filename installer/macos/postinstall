@@ -2,6 +2,8 @@
 # Runs as root at the end of the .pkg install. The AI apps are configured for the person who is
 # logged in, in their own session, so that their home folder and Claude Desktop are the right ones.
 APP="/Applications/promptpaint/app"
+# Older versions had Spanish names for the two .command files.
+rm -f "/Applications/promptpaint/Actualizar promptpaint.command" "/Applications/promptpaint/Desinstalar promptpaint.command"
 U="$(stat -f%Su /dev/console)"
 if [ -z "$U" ] || [ "$U" = "root" ] || [ "$U" = "loginwindow" ]; then
   exit 0

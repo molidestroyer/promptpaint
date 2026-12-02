@@ -39,8 +39,9 @@ UninstallDisplayName=promptpaint
 UninstallDisplayIcon={app}\runtime\node.exe
 
 [Languages]
-Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
+; English first: it is the main language (and the one used when the system language is neither).
 Name: "en"; MessagesFile: "compiler:Default.isl"
+Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [Messages]
 es.WelcomeLabel2=Esto instala promptpaint y lo conecta con tus apps de IA (Claude Desktop, Claude Code, Codex, Antigravity o Cursor). No necesitas instalar nada más.%n%nSi Claude Desktop está abierto, se cerrará un momento y se volverá a abrir.
