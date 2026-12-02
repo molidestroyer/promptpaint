@@ -407,3 +407,55 @@ export async function layersOf(campaign: string, design: string, slideNo: number
   if (!slide) throw new Error(`Design ${design} has ${d.slides.length} slide(s), not ${slideNo}`);
   return inspectLayers(slide, { skin: activeSkin().skin, componentDirs: componentDirs(), position: positionOf(d, slideNo - 1), theme: d.theme });
 }
+
+/** Fields that mean the same thing in different templates (first = most usual name). */
+const FIELD_ROLES: string[][] = [
+  ['title', 'name', 'headline'], ['subtitle', 'sub', 'subheadline'], ['kicker', 'eyebrow', 'tag'], ['text', 'body', 'description', 'quote'],
+  ['image', 'photo', 'hero_image', 'heroImage'], ['cta', 'link', 'button'], ['price'], ['oldPrice'], ['badge', 'pill', 'stamp'],
+  ['discount'], ['footnote', 'note'], ['brand'], ['brandLogo'],
+];
+
+/**
+ * Texts and photos of one template → the fields of another: the same key first, then a field with the same
+ * meaning (title ↔ name ↔ headline, image ↔ photo…). A photo never goes into a text field, or the other way.
+ */
+export function mapFields(from: { key: string; type?: 'text' | 'image' | undefined }[], props: Record<string, string>, to: { key: string; type?: 'text' | 'image' | undefined }[]): Record<string, string> {
+  const kind = (list: typeof from, k: string): string => list.find((p) => p.key === k)?.type ?? (k === 'brandLogo' ? 'image' : 'text');
+  const out: Record<string, string> = {};
+  const used = new Set<string>();
+  const give = (target: string, source: string): void => { out[target] = props[source] ?? ''; used.add(source); };
+  for (const p of to) if (props[p.key] && kind(from, p.key) === kind(to, p.key)) give(p.key, p.key);
+  for (const p of to) {
+    if (out[p.key] !== undefined) continue;
+    const role = FIELD_ROLES.find((r) => r.includes(p.key));
+    const source = role?.find((k) => props[k] && !used.has(k) && kind(from, k) === kind(to, p.key));
+    if (source) give(p.key, source);
+  }
+  return out;
+}
+
+/**
+ * A gallery (or any) template applied to a design, as a new version: each slide (or only `slideNo`) uses the
+ * template, with its texts and photos moved to the matching fields. Moves and field styles do not carry over
+ * (another layout); brand look, background and extra texts / pictures do.
+ */
+export function applyTemplate(campaign: string, design: string, component: string, slideNo?: number): { design: string } {
+  const c = getCampaign(campaign);
+  const d = getDesign(campaign, design).design;
+  const t = getComponent(component, componentDirs());
+  const slides = d.slides.map((s, i) => {
+    if (slideNo && slideNo !== i + 1) return structuredClone(s);
+    const from = getComponent(s.component, componentDirs());
+    const out: Slide = { component: t.id, props: mapFields(from.params, s.props ?? {}, [...t.params, { key: 'brand' }, { key: 'brandLogo', type: 'image' }]) };
+    for (const k of ['background', 'backgroundTint', 'theme', 'texts', 'images'] as const) if (s[k] !== undefined) (out as unknown as Record<string, unknown>)[k] = structuredClone(s[k]);
+    return checkSlide(out);
+  });
+  const id = nextDesignId(c);
+  const now = new Date().toISOString();
+  c.designs[id] = {
+    slides, createdAt: now, updatedAt: now, origin: 'gallery', copyOf: design, note: `${design} with the template ${t.code ?? t.id}`,
+    ...(d.caption ? { caption: d.caption } : {}), ...(d.theme ? { theme: structuredClone(d.theme) } : {}),
+  };
+  saveCampaign(c);
+  return { design: id };
+}

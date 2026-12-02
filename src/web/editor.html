@@ -127,6 +127,20 @@
   #render.stale::after { content: ''; position: absolute; right: -4px; top: -4px; width: 11px; height: 11px; border-radius: 50%; background: var(--warn); border: 2px solid var(--bg); }
   #saving { cursor: help; }
   .ask { max-width: 420px; font-size: 14px; }
+  .gfilters { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 6px; margin: 8px 0; }
+  .ggrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; width: min(900px, 86vw); max-height: 60vh; overflow: auto; }
+  .gcard { border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); overflow: hidden; display: flex; flex-direction: column; }
+  .gcard img, .gcard .noimg { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; background: #0b0d13; display: block; }
+  .gcard .gb { padding: 8px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+  .gcard code { font-size: 11px; color: var(--accent); }
+  .gcard small { color: var(--muted); font-size: 11px; }
+  .gcard .row button { font-size: 12px; padding: 4px 8px; }
+  .pubgrid { display: grid; grid-template-columns: 200px 200px 1fr; gap: 16px; width: min(900px, 88vw); align-items: start; }
+  .pubgrid .shot { position: relative; width: 200px; overflow: hidden; border-radius: 10px; background: #000; }
+  .pubgrid .shot img { width: 100%; display: block; }
+  .pubgrid .shot iframe { border: 0; transform-origin: 0 0; position: absolute; left: 0; top: 0; pointer-events: none; }
+  .pubgrid h3 { margin-top: 0; }
+  .card.pub { margin-top: 4px; }
   .langsel { display: flex; align-items: center; gap: 6px; margin-top: 18px; color: var(--muted); font-size: 12px; }
   .langsel select { width: auto; padding: 3px 6px; font-size: 12px; }
   .brandbox { cursor: pointer; } .brandbox:hover { border-color: var(--accent); }
@@ -211,6 +225,7 @@
       <button id="keysBtn" class="icon" data-i18n-title="keys" title="Shortcuts">⌨</button>
       <span class="sep"></span>
       <button id="formatsBtn" data-i18n="formats">Formats</button>
+      <button id="galleryBtn">🧩 <span data-i18n="gallery">Gallery</span></button>
       <span class="spacer"></span>
       <span id="saving" class="muted" data-i18n-title="savingHelp"></span>
       <button id="reset" class="icon" data-i18n-title="resetHelp" title="Reset slide">↺</button>
@@ -235,6 +250,7 @@
     <div class="pane" id="pane-brand" hidden></div>
     <div class="pane" id="pane-layers" hidden></div>
     <div class="pane" id="pane-share" hidden>
+      <div class="card pub"><h3>🧩 <span data-i18n="publishTitle">Share in the public gallery</span></h3><p class="help" data-i18n="publishHelp"></p><button id="publishBtn" class="primary" data-i18n="publishBtn">Publish as template</button></div>
       <h2 data-i18n="share">Share</h2>
       <div class="row">
         <button id="copyImg" data-i18n="copyImg">Copy image</button>

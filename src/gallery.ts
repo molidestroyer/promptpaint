@@ -11,6 +11,7 @@ import { promisify } from 'node:util';
 import {
   BUILTIN_DIR, CATEGORIES, COMPONENT_ID, exampleProps, getComponent, isFormat, loadSkin, renderSlide, validateComponent,
 } from './engine/index.js';
+import { fieldStyleCss } from './engine/style.js';
 import { DEFAULT_SKIN_DIR } from './paths.js';
 import { componentDirs, home, userComponentsDir } from './store.js';
 import { lintGalleryRepo, listRepoComponents, nextCode } from './gallery-repo.js';
@@ -31,17 +32,20 @@ async function fetchText(url: string, maxBytes = 512 * 1024): Promise<string> {
   return text;
 }
 
-export interface GalleryData { components: GalleryEntry[]; collections: GalleryCollection[] }
+export interface GalleryData { components: GalleryEntry[]; collections: GalleryCollection[]; sectors: string[] }
 
 /** The gallery index (components + collections), cached for 1 hour in the data folder. */
 export async function galleryData({ refresh = false } = {}): Promise<GalleryData> {
   const cache = path.join(home(), 'cache', 'gallery-index.json');
   if (!refresh && fs.existsSync(cache) && Date.now() - fs.statSync(cache).mtimeMs < CACHE_MS) {
     const c = JSON.parse(fs.readFileSync(cache, 'utf8')) as Partial<GalleryData> | GalleryEntry[];
-    if (!Array.isArray(c) && Array.isArray(c.components)) return { components: c.components, collections: c.collections ?? [] };
+    if (!Array.isArray(c) && Array.isArray(c.components)) return { components: c.components, collections: c.collections ?? [], sectors: c.sectors ?? [] };
   }
-  const data = JSON.parse(await fetchText(INDEX_URL(), 5 * 1024 * 1024)) as Partial<GalleryData>;
-  const out: GalleryData = { components: Array.isArray(data.components) ? data.components : [], collections: Array.isArray(data.collections) ? data.collections : [] };
+  const data = JSON.parse(await fetchText(INDEX_URL(), 5 * 1024 * 1024)) as Partial<GalleryData> & { taxonomy?: { sectors?: Record<string, unknown> } };
+  const out: GalleryData = {
+    components: Array.isArray(data.components) ? data.components : [], collections: Array.isArray(data.collections) ? data.collections : [],
+    sectors: Object.keys(data.taxonomy?.sectors ?? {}),
+  };
   fs.mkdirSync(path.dirname(cache), { recursive: true });
   fs.writeFileSync(cache, JSON.stringify(out));
   return out;
@@ -129,6 +133,29 @@ export function saveComponent(id: string, manifest: ComponentManifest, html: str
   return { id, dir: writeComponent(id, manifest, html) };
 }
 
+/**
+ * Field styles of a design that may go into a shared template: sizes, weights, fonts, crop and brand color
+ * tokens. A fixed hex color is the brand of the user: it stays out (the template follows each brand).
+ */
+export function shareableStyle(style: Slide['style']): Slide['style'] {
+  const out: NonNullable<Slide['style']> = {};
+  for (const [k, s] of Object.entries(style ?? {})) {
+    const clean = { ...s };
+    if (clean.color?.startsWith('#')) delete clean.color;
+    if (clean.fill?.startsWith('#')) delete clean.fill;
+    if (Object.keys(clean).length) out[k] = clean;
+  }
+  return out;
+}
+
+/** What a shared template shows: the layout of the slide with the example texts, no photos, the default brand. */
+export function sanitizedSlide(slide: Slide): Slide {
+  const comp = getComponent(slide.component, componentDirs());
+  const props = exampleProps(comp);
+  for (const p of comp.params) if (p.type === 'image') props[p.key] = '';
+  return { component: slide.component, props, ...(slide.format ? { format: slide.format } : {}), ...(slide.adjust ? { adjust: slide.adjust } : {}), style: shareableStyle(slide.style) ?? {}, ...(slide.css ? { css: slide.css } : {}) };
+}
+
 /** A design slide → the HTML of a new component: the base template with the manual moves fixed into its CSS. */
 export function templateFromSlide(slide: Slide): string {
   const comp = getComponent(slide.component, componentDirs());
@@ -142,7 +169,7 @@ export function templateFromSlide(slide: Slide): string {
     ].filter(Boolean);
     return rules.length ? `  [data-layer-id="${layer}"] { ${rules.join('; ')}; }` : '';
   }).filter(Boolean).join('\n');
-  const css = [adjust, (slide.css ?? '').replace(/</g, '')].filter(Boolean).join('\n');
+  const css = [adjust, fieldStyleCss(shareableStyle(slide.style)), (slide.css ?? '').replace(/</g, '')].filter(Boolean).join('\n');
   if (!css) return comp.html;
   const block = `<style id="from-design">\n${css}\n</style>`;
   return comp.html.includes('</head>') ? comp.html.replace('</head>', `${block}\n</head>`) : block + comp.html;

@@ -10,9 +10,10 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { composeSlide, FONT_CHOICES, FORMATS, isFormat, listComponents } from '../engine/index.js';
+import { CATEGORIES, composeSlide, FONT_CHOICES, FORMATS, getComponent, isFormat, listComponents, loadSkin } from '../engine/index.js';
+import { galleryData, installComponent, sanitizedSlide, saveComponent, searchEntries, shareComponent, templateFromSlide } from '../gallery.js';
 import {
-  duplicateSlide, layersOf, makeVariant, patchSlide, renderDesign, reorderSlides, restoreDesign, setCaption, setDesignTheme, staleSlides, variantComponents,
+  applyTemplate, duplicateSlide, layersOf, makeVariant, patchSlide, renderDesign, reorderSlides, restoreDesign, setCaption, setDesignTheme, staleSlides, variantComponents,
   type DesignSnapshot, type SlidePatch,
 } from '../designs.js';
 import {
@@ -22,12 +23,12 @@ import {
 import { exportPdf, exportToCloud, exportZip } from '../exporter.js';
 import { checkForUpdate } from '../update.js';
 import { shareToPhone } from './share.js';
-import { ASSETS_DIR, PKG_ROOT } from '../paths.js';
+import { ASSETS_DIR, DEFAULT_SKIN_DIR, PKG_ROOT } from '../paths.js';
 import {
   activeSkin, addBrandAsset, brandKit, campaignDir, editBrandAsset, setBrandLogo, type BrandKit, componentDirs, getCampaign, getConfig, getDesign, markSupportShown, MAX_UPLOAD, renderFile, saveUpload,
-  SUPPORT_URL, supportDue, updateSkinLook,
+  slugify, SUPPORT_URL, supportDue, updateSkinLook,
 } from '../store.js';
-import type { Campaign, LayerAdjust, ThemeOverride } from '../types.js';
+import type { Campaign, ComponentManifest, LayerAdjust, ThemeOverride } from '../types.js';
 
 /** The campaign as the editor needs it: plus the slides whose PNG is out of date, per design. */
 const IMAGE_TYPES: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.svg': 'image/svg+xml' };
@@ -85,7 +86,8 @@ async function readBody(req: http.IncomingMessage): Promise<unknown> {
 }
 
 // frame-ancestors 'none': no other web site can show the editor (and read the token) in a frame.
-const PAGE_CSP = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'";
+// Gallery thumbnails come from the gallery repository (raw files pinned to a commit).
+const PAGE_CSP = "default-src 'self'; img-src 'self' data: https://raw.githubusercontent.com; style-src 'self' 'unsafe-inline'; frame-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'";
 // The preview: NO scripts (sandbox without allow-scripts), only https/data for fonts and images.
 // allow-same-origin lets the EDITOR page reach into the preview (measure the parts, draw moves and
 // colors live, edit a text in place) without a slow headless-browser round trip. The preview itself
@@ -159,6 +161,54 @@ function handler(token: string, port: number) {
           default: throw new HttpError(400, 'action: copy, rename, archive, unarchive, trash, untrash or delete');
         }
         return json(res, { campaigns: library(), campaign: campaignView(c), open });
+      }
+      // The community gallery: search, apply to a design (a new version), publish a slide as a template.
+      if (what === 'gallery' && req.method === 'GET') {
+        let data;
+        try { data = await galleryData(); } catch { throw new HttpError(502, 'The gallery is not reachable (no internet?)'); }
+        const q = (k: string): string | undefined => url.searchParams.get(k) || undefined;
+        const local = new Set(listComponents(componentDirs()).map((x) => x.id));
+        const entries = searchEntries(data.components, { query: q('q'), category: q('category'), format: q('format'), sector: q('sector'), limit: 60 });
+        return json(res, {
+          entries: entries.map((e) => ({ code: e.code, id: e.id, name: e.name, description: e.description, format: e.format, category: e.category, tags: e.tags, sectors: e.sectors ?? [], thumbnail: e.thumbnail, installed: local.has(e.id) })),
+          categories: CATEGORIES, sectors: data.sectors,
+        });
+      }
+      if (what === 'gallery-apply' && c && d && req.method === 'POST') {
+        const b = (await readBody(req)) as { ref?: string; id?: string; slide?: number };
+        const ref = String(b.ref ?? '').trim();
+        // Already on this computer (built in, or installed before): no download.
+        const local = listComponents(componentDirs()).find((x) => x.id === b.id || x.id === ref || (!!x.code && x.code.toUpperCase() === ref.toUpperCase()));
+        const id = local?.id ?? (await installComponent(ref)).id;
+        const v = applyTemplate(c, d, id, b.slide ? Number(b.slide) : undefined);
+        await renderDesign(c, v.design, { thumbnails: false });
+        return json(res, { design: v.design, campaign: campaignView(c) });
+      }
+      if (what === 'template-preview' && c && d && n && req.method === 'GET') {
+        const slide = getDesign(c, d).design.slides[slideNo - 1];
+        if (!slide) throw new HttpError(404, 'No such slide');
+        const doc = composeSlide(sanitizedSlide(slide), { skin: loadSkin(DEFAULT_SKIN_DIR), componentDirs: componentDirs() });
+        return send(res, 200, doc.html, 'text/html; charset=utf-8', { 'Content-Security-Policy': PREVIEW_CSP, 'Referrer-Policy': 'no-referrer' });
+      }
+      if (what === 'publish' && c && d && n && req.method === 'POST') {
+        const b = (await readBody(req)) as { name?: string; description?: string; category?: string; sectors?: string[]; tags?: string[]; share?: boolean };
+        const slide = getDesign(c, d).design.slides[slideNo - 1];
+        if (!slide) throw new HttpError(404, 'No such slide');
+        const base = getComponent(slide.component, componentDirs());
+        const name = String(b.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
+        if (!name) throw new HttpError(400, 'Give the template a name');
+        if (!(CATEGORIES as readonly string[]).includes(String(b.category))) throw new HttpError(400, `category: ${CATEGORIES.join(', ')}`);
+        const sectors = (b.sectors ?? []).map(String).filter(Boolean).slice(0, 5);
+        const id = `${slugify(name).slice(0, 40)}-${base.format.replace(':', 'x')}`;
+        const manifest: ComponentManifest = {
+          name, description: String(b.description ?? '').trim().slice(0, 300) || base.description, format: base.format,
+          category: String(b.category), tags: (b.tags ?? []).map((x) => String(x).trim().toLowerCase()).filter(Boolean).slice(0, 10), params: base.params,
+        };
+        saveComponent(id, manifest, templateFromSlide(slide));
+        if (!b.share) return json(res, { id, url: null });
+        if (!sectors.length) throw new HttpError(400, 'Choose at least one sector');
+        const r = await shareComponent(id, { sectors });
+        return json(res, { id, url: r.url, code: r.code });
       }
       if (what === 'components' && req.method === 'GET') {
         return json(res, Object.fromEntries(listComponents(componentDirs()).map((x) => [x.id, { name: x.name, format: x.format, params: x.params }])));
