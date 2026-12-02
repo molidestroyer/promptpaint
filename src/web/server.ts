@@ -11,10 +11,13 @@ import http from 'node:http';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { composeSlide } from '../engine/index.js';
-import { layersOf, patchSlide, renderDesign } from '../designs.js';
+import { duplicateSlide, layersOf, patchSlide, renderDesign, reorderSlides, setCaption } from '../designs.js';
+import { exportPdf, exportToCloud, exportZip } from '../exporter.js';
+import { checkForUpdate } from '../update.js';
+import { shareToPhone } from './share.js';
 import { ASSETS_DIR, PKG_ROOT } from '../paths.js';
 import {
-  activeSkin, campaignDir, componentDirs, getCampaign, getDesign, listCampaigns, markSupportShown, renderFile, SUPPORT_URL, supportDue,
+  activeSkin, campaignDir, componentDirs, getCampaign, getConfig, getDesign, listCampaigns, markSupportShown, renderFile, SUPPORT_URL, supportDue,
 } from '../store.js';
 import type { LayerAdjust } from '../types.js';
 
@@ -85,7 +88,11 @@ function handler(token: string, port: number) {
       const slideNo = Number(n);
 
       if (what === 'campaigns' && req.method === 'GET' && !c) {
-        return json(res, { campaigns: listCampaigns(), skin: activeSkin().slug, support: supportDue() ? { url: SUPPORT_URL } : null });
+        const update = await checkForUpdate();
+        return json(res, {
+          campaigns: listCampaigns(), skin: activeSkin().slug, support: supportDue() ? { url: SUPPORT_URL } : null,
+          update: update.available ? update : null, cloud: !!getConfig().exportFolder,
+        });
       }
       if (what === 'campaigns' && req.method === 'GET' && c) return json(res, getCampaign(c));
       if (what === 'image' && c && d && n && req.method === 'GET') {
@@ -95,9 +102,11 @@ function handler(token: string, port: number) {
         return send(res, 200, fs.readFileSync(file), 'image/png', headers);
       }
       if (what === 'preview' && c && d && n && req.method === 'GET') {
-        const slide = getDesign(c, d).design.slides[slideNo - 1];
+        const design = getDesign(c, d).design;
+        const slide = design.slides[slideNo - 1];
         if (!slide) throw new HttpError(404, 'No such slide');
-        const doc = composeSlide(slide, { skin: activeSkin().skin, componentDirs: componentDirs() });
+        const position = design.slides.length > 1 ? { index: slideNo, total: design.slides.length, seamless: !!design.seamless } : undefined;
+        const doc = composeSlide(slide, { skin: activeSkin().skin, componentDirs: componentDirs(), position });
         return send(res, 200, doc.html, 'text/html; charset=utf-8', { 'Content-Security-Policy': PREVIEW_CSP });
       }
       if (what === 'layers' && c && d && n && req.method === 'GET') return json(res, await layersOf(c, d, slideNo));
@@ -110,6 +119,38 @@ function handler(token: string, port: number) {
         return json(res, { renders: r.map((x) => ({ slide: x.slide, width: x.width, height: x.height, bytes: x.bytes })) });
       }
       if (what === 'support-shown' && req.method === 'POST') { markSupportShown(); return json(res, { ok: true }); }
+      // Carousel and sharing.
+      if (what === 'caption' && c && d && req.method === 'POST') {
+        const body = (await readBody(req)) as { caption?: string };
+        return json(res, setCaption(c, d, String(body.caption ?? '')));
+      }
+      if (what === 'order' && c && d && req.method === 'POST') {
+        const body = (await readBody(req)) as { order?: number[] };
+        reorderSlides(c, d, (body.order ?? []).map(Number));
+        await renderDesign(c, d, { thumbnails: false });   // numbers 1/5, 2/5… change with the order
+        return json(res, { ok: true });
+      }
+      if (what === 'duplicate' && c && d && n && req.method === 'POST') {
+        duplicateSlide(c, d, slideNo);
+        await renderDesign(c, d, { thumbnails: false });
+        return json(res, { ok: true });
+      }
+      if (what === 'export' && c && d && req.method === 'POST') {
+        const body = (await readBody(req)) as { format?: string };
+        if (body.format === 'cloud') return json(res, { folder: exportToCloud(c, d) });
+        const file = body.format === 'pdf' ? await exportPdf(c, d) : exportZip(c, d);
+        return json(res, { file, download: `/api/file/${encodeURIComponent(c)}/${encodeURIComponent(path.basename(file))}` });
+      }
+      if (what === 'file' && c && d && req.method === 'GET') {
+        const file = path.join(campaignDir(c), 'exports', path.basename(d));
+        if (!fs.existsSync(file)) throw new HttpError(404, 'Not found');
+        const type = file.endsWith('.pdf') ? 'application/pdf' : 'application/zip';
+        return send(res, 200, fs.readFileSync(file), type, { 'Content-Disposition': `attachment; filename="${path.basename(file)}"` });
+      }
+      if (what === 'share' && c && d && req.method === 'POST') {
+        const s = await shareToPhone(c, d);
+        return json(res, { url: s.url, expiresAt: s.expiresAt, qrSvg: s.qrSvg });
+      }
       throw new HttpError(404, 'Not found');
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 400;

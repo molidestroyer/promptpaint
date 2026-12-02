@@ -127,3 +127,9 @@ test('review finds cut text, overlaps and low contrast', { skip: !hasBrowser && 
   const ok = await renderSlide({ component: 'cover-16x9', props: { kicker: 'NEW', title: 'Only *1 in 10*|gets this right', sub: '10 questions, how many can you answer?' } }, { outFile: path.join(dir, 'ok.png'), review: true });
   assert.deepEqual(ok.review, []);
 });
+
+test('built-in components are elastic: short and long titles, light and dark brand', { skip: !hasBrowser && 'no Chrome or Edge' }, async () => {
+  const { checkComponentDir } = await import('../src/check.js');
+  const { BUILTIN_DIR } = await import('../src/engine/index.js');
+  for (const c of listComponents()) assert.deepEqual(await checkComponentDir(path.join(BUILTIN_DIR, c.id)), [], c.id);
+});

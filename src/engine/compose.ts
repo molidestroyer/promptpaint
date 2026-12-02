@@ -88,13 +88,17 @@ export function imagesHtml(images: ExtraImage[] | undefined): string {
   }).join('\n');
 }
 
-function backgroundCss(bg: string | undefined, tint: string | undefined): string {
+// seamless: one wide photo crosses all the slides of a carousel (each slide shows its part).
+function backgroundCss(bg: string | undefined, tint: string | undefined, seamless?: { index: number; total: number; width: number }): string {
   if (bg == null || bg === '') return '';
   const raw = String(bg).trim();
   const uri = imageToDataUri(raw);
   if (!/^(https:|data:image\/)/i.test(uri)) return `html, body { background: ${safeValue(raw)} !important; }`;
   const scrim = tint ? `linear-gradient(${safeValue(tint)}, ${safeValue(tint)}), ` : '';
-  return `html, body { background: ${scrim}url("${uri.replace(/"/g, '%22')}") center/cover no-repeat, #000 !important; }`;
+  const place = seamless && seamless.total > 1
+    ? `${-(seamless.index - 1) * seamless.width}px 0 / ${seamless.total * seamless.width}px 100%`
+    : 'center/cover';
+  return `html, body { background: ${scrim}url("${uri.replace(/"/g, '%22')}") ${place} no-repeat, #000 !important; }`;
 }
 
 // Fields that come from the skin when the slide does not give them.
@@ -103,6 +107,23 @@ const skinProps = (skin?: Skin): Record<string, string> => ({ brand: skin?.handl
 export interface ComposeOptions {
   skin?: Skin | undefined;
   componentDirs?: string[] | undefined;
+  /** Place of the slide in a carousel: fills `index` / `total` fields that the slide does not give. */
+  position?: { index: number; total: number; seamless?: boolean | undefined } | undefined;
+}
+
+const plainLength = (v: string): number => v.replace(/[*|]/g, ' ').replace(/\s+/g, ' ').trim().length;
+
+/**
+ * Elastic text: for each text field, --pp-fit-<key> is a size factor from its length
+ * (area grows with the number of characters, so the factor is sqrt(reference / length)).
+ * A component writes font-size: calc(120px * var(--pp-fit-title, 1)), and a title of
+ * 3 words or of 10 words both fit, in the PNG and in the editor preview (no JavaScript).
+ */
+export function fitCss(props: Record<string, string>, reference = 22): string {
+  const vars = Object.entries(props)
+    .filter(([k, v]) => /^[A-Za-z]\w*$/.test(k) && v && !v.startsWith('data:') && !/^https?:/.test(v))
+    .map(([k, v]) => `--pp-fit-${k}: ${Math.min(1.4, Math.max(0.62, Math.sqrt(reference / Math.max(1, plainLength(v))))).toFixed(3)};`);
+  return vars.length ? `:root { ${vars.join(' ')} }` : '';
 }
 
 export interface ComposedSlide {
@@ -113,13 +134,14 @@ export interface ComposedSlide {
   component: Component;
 }
 
-export function composeSlide(slide: Slide, { skin, componentDirs = [BUILTIN_DIR] }: ComposeOptions = {}): ComposedSlide {
+export function composeSlide(slide: Slide, { skin, componentDirs = [BUILTIN_DIR], position }: ComposeOptions = {}): ComposedSlide {
   if (!slide || !slide.component) throw new Error('The slide needs a "component" id');
   const comp = getComponent(slide.component, componentDirs);
   const format = slide.format || comp.format;
   const { w, h } = formatSize(format);
 
-  const props: Record<string, string> = { ...skinProps(skin), ...(slide.props ?? {}) };
+  const auto: Record<string, string> = position ? { index: String(position.index), total: String(position.total) } : {};
+  const props: Record<string, string> = { ...skinProps(skin), ...auto, ...(slide.props ?? {}) };
   for (const p of comp.params) {
     const v = props[p.key];
     if (p.type === 'image' && v) props[p.key] = imageToDataUri(v);
@@ -130,7 +152,8 @@ export function composeSlide(slide: Slide, { skin, componentDirs = [BUILTIN_DIR]
 ${skinCss(skin)}
 html, body { width: ${w}px; height: ${h}px; margin: 0; overflow: hidden; }
 img[src=""], img:not([src]) { display: none !important; }
-${backgroundCss(slide.background, slide.backgroundTint)}
+${fitCss(props)}
+${backgroundCss(slide.background, slide.backgroundTint, position?.seamless ? { ...position, width: w } : undefined)}
 ${adjustCss(slide.adjust)}
 ${safeCss(slide.css)}
 </style>`;

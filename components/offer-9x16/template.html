@@ -35,10 +35,10 @@
   body:has(.shot img[src=""]) .body { flex: 1; justify-content: center; gap: 56px; }
   body:has(.shot img[src=""]) .price { font-size: 200px; }
   .name {
-    font-family: var(--pp-font-heading); font-size: 84px; font-weight: 900; line-height: 1.02; letter-spacing: -2px;
+    font-family: var(--pp-font-heading); font-size: calc(84px * var(--pp-fit-name, 1)); font-weight: 900; line-height: 1.02; letter-spacing: -2px;
     text-shadow: var(--pp-text-shadow);
   }
-  body:has(.shot img[src=""]) .name { font-size: 150px; }
+  body:has(.shot img[src=""]) .name { font-size: calc(150px * var(--pp-fit-name, 1)); }
   .name em { font-style: normal; color: var(--pp-accent-text); }
   .prices { display: flex; align-items: baseline; gap: 26px; flex-wrap: wrap; }
   .price { font-family: var(--pp-font-heading); font-size: 140px; font-weight: 900; line-height: .9; letter-spacing: -4px; color: var(--pp-accent-text); }

@@ -93,13 +93,27 @@ export interface RenderResult {
   review?: { layer: string; kind: string; message: string }[];
 }
 
+export interface ManualEdit {
+  slide: number;
+  layer: string;
+  /** null = the user reset this layer. */
+  adjust: LayerAdjust | null;
+  at: string;
+}
+
 export interface Design {
   slides: Slide[];
   note?: string;
+  /** Text of the post (copy + hashtags), for a carousel or a single image. */
+  caption?: string;
+  /** One background photo crosses all the slides (carousel). */
+  seamless?: boolean;
   createdAt: string;
   updatedAt?: string;
   /** Set by the visual editor: the AI must keep these manual changes. */
   manualEditAt?: string;
+  /** Manual edits that the AI has not seen yet, keyed "<slide>:<layer>". Cleared when a tool shows them. */
+  pendingManual?: Record<string, ManualEdit>;
 }
 
 export interface Campaign {
@@ -129,6 +143,11 @@ export interface Config {
   activeSkin: string | null;
   renders: number;
   supportShownAt: string | null;
+  /** Optional folder synced by Drive / OneDrive / iCloud: "Send to my cloud" copies the exports there. */
+  exportFolder?: string | null;
+  /** Last check of GitHub releases (ISO date) and the newest version seen. */
+  updateCheckedAt?: string | null;
+  latestVersion?: string | null;
 }
 
 /** One entry of the gallery index (index.json on GitHub Pages). */

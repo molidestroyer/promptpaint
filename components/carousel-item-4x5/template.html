@@ -19,7 +19,7 @@
   }
   .tag { background: var(--pp-accent-soft); color: var(--pp-accent-text); border-radius: 999px; padding: 10px 24px; font-size: 26px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; }
   .count { margin-left: auto; font-size: 30px; font-weight: 700; color: var(--pp-muted); letter-spacing: 2px; }
-  .title { font-family: var(--pp-font-heading); font-size: 80px; font-weight: 900; line-height: 1.03; letter-spacing: -2px; }
+  .title { font-family: var(--pp-font-heading); font-size: calc(80px * var(--pp-fit-title, 1)); font-weight: 900; line-height: 1.03; letter-spacing: -2px; }
   .title em { font-style: normal; color: var(--pp-accent-text); }
   .shot { flex: 1 1 0; min-height: 360px; border-radius: 40px; overflow: hidden; background: var(--pp-surface); box-shadow: var(--pp-shadow); }
   .shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -29,7 +29,7 @@
   body:has(.shot img[src=""]) .content { flex: 1; justify-content: center; gap: 36px; }
   .text { font-size: 40px; font-weight: 500; line-height: 1.32; }
   body:has(.shot img[src=""]) .text { font-size: 62px; font-weight: 600; }
-  body:has(.shot img[src=""]) .title { font-size: 104px; }
+  body:has(.shot img[src=""]) .title { font-size: calc(104px * var(--pp-fit-title, 1)); }
   body:has(.shot img[src=""]) .pill { font-size: 72px; }
   .text em { font-style: normal; color: var(--pp-accent-text); font-weight: 800; }
   .chips { display: flex; flex-wrap: wrap; gap: 12px; }

@@ -19,8 +19,8 @@
     align-self: flex-start; background: var(--pp-accent); color: var(--pp-on-accent);
     border-radius: 999px; padding: 14px 34px; font-size: 38px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase;
   }
-  .title { font-family: var(--pp-font-heading); font-size: 128px; font-weight: 900; line-height: .98; letter-spacing: -3px; text-shadow: var(--pp-text-shadow); }
-  body:has(.shot img[src=""]) .title { font-size: 168px; }
+  .title { font-family: var(--pp-font-heading); font-size: calc(128px * var(--pp-fit-title, 1)); font-weight: 900; line-height: .98; letter-spacing: -3px; text-shadow: var(--pp-text-shadow); }
+  body:has(.shot img[src=""]) .title { font-size: calc(168px * var(--pp-fit-title, 1)); }
   .title em { font-style: normal; color: var(--pp-accent-text); }
   .sub { font-size: 46px; font-weight: 500; color: var(--pp-muted); }
   .brand { display: flex; align-items: center; gap: 16px; font-size: 34px; font-weight: 700; color: var(--pp-muted); margin-top: 16px; }

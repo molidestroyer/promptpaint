@@ -1,10 +1,12 @@
 // Design operations shared by the MCP server and the visual editor.
 // A design is a list of slides in a campaign (v1, v2, …). Each slide renders to one PNG.
+// A design with 2+ slides is a carousel: slides get their number automatically (index/total)
+// and can share one background photo (seamless).
 import { inspectLayers, renderSlide, getComponent, isFormat, LAYER_ID, type LayerReport } from './engine/index.js';
 import {
   activeSkin, componentDirs, countRender, getCampaign, getDesign, nextDesignId, renderFile, saveCampaign, thumbFile,
 } from './store.js';
-import type { LayerAdjust, RenderResult, Slide } from './types.js';
+import type { Design, LayerAdjust, RenderResult, Slide } from './types.js';
 
 /** Check a slide before it is saved: a bad slide must fail here, not later in the editor. */
 export function checkSlide(raw: unknown): Slide {
@@ -26,27 +28,44 @@ export interface RenderedSlide extends RenderResult {
   slide: number;
 }
 
-export async function renderDesign(campaign: string, design: string, { thumbnails = true } = {}): Promise<RenderedSlide[]> {
+const positionOf = (d: Design, i: number) => (d.slides.length > 1 ? { index: i + 1, total: d.slides.length, seamless: !!d.seamless } : undefined);
+
+export async function renderSlideOf(campaign: string, design: string, slideNo: number, { thumbnail = true } = {}): Promise<RenderedSlide> {
   const { design: d } = getDesign(campaign, design);
-  const { skin } = activeSkin();
+  const slide = d.slides[slideNo - 1];
+  if (!slide) throw new Error(`Design ${design} has ${d.slides.length} slide(s), not ${slideNo}`);
+  const r = await renderSlide(slide, {
+    skin: activeSkin().skin, componentDirs: componentDirs(), outFile: renderFile(campaign, design, slideNo),
+    thumbnail: thumbnail ? { file: thumbFile(campaign, design, slideNo) } : undefined,
+    review: true, position: positionOf(d, slideNo - 1),
+  });
+  return { ...r, slide: slideNo };
+}
+
+/**
+ * Render all the slides (or only `only`), one after the other.
+ * Not in parallel: headless Chromium can wait forever on a screenshot of a page that is not in front.
+ */
+export async function renderDesign(campaign: string, design: string, { thumbnails = true, only }: { thumbnails?: boolean; only?: number[] | undefined } = {}): Promise<RenderedSlide[]> {
+  const { design: d } = getDesign(campaign, design);
+  const todo = (only?.length ? only : d.slides.map((_, i) => i + 1)).filter((n) => n >= 1 && n <= d.slides.length);
   const out: RenderedSlide[] = [];
-  for (const [i, slide] of d.slides.entries()) {
-    const n = i + 1;
-    const r = await renderSlide(slide, {
-      skin, componentDirs: componentDirs(), outFile: renderFile(campaign, design, n),
-      thumbnail: thumbnails ? { file: thumbFile(campaign, design, n) } : undefined,
-      review: true,
-    });
-    out.push({ ...r, slide: n });
-  }
+  for (const n of todo) out.push(await renderSlideOf(campaign, design, n, { thumbnail: thumbnails }));
   const c = getCampaign(campaign);
   saveCampaign({ ...c, renders: c.renders + out.length });
   countRender(out.length);
-  return out;
+  return out.sort((a, b) => a.slide - b.slide);
+}
+
+export interface DesignOptions {
+  design?: string | undefined;
+  note?: string | undefined;
+  caption?: string | undefined;
+  seamless?: boolean | undefined;
 }
 
 /** Save a new design (or replace one) and render it. */
-export async function saveAndRender(campaign: string, slides: unknown[], { design, note }: { design?: string | undefined; note?: string | undefined } = {}) {
+export async function saveAndRender(campaign: string, slides: unknown[], { design, note, caption, seamless }: DesignOptions = {}) {
   if (!Array.isArray(slides) || !slides.length) throw new Error('Give at least one slide');
   if (slides.length > 10) throw new Error('Max 10 slides in one design');
   const clean = slides.map(checkSlide);
@@ -54,7 +73,12 @@ export async function saveAndRender(campaign: string, slides: unknown[], { desig
   if (c.archived) throw new Error(`Campaign "${campaign}" is closed. Make a new campaign and reference this one.`);
   const id = design || nextDesignId(c);
   const now = new Date().toISOString();
-  c.designs[id] = { slides: clean, ...(note ? { note } : {}), createdAt: c.designs[id]?.createdAt ?? now, updatedAt: now };
+  const old = c.designs[id];
+  c.designs[id] = {
+    slides: clean, createdAt: old?.createdAt ?? now, updatedAt: now,
+    ...(note ? { note } : {}), ...(caption != null ? { caption } : old?.caption ? { caption: old.caption } : {}),
+    ...(seamless ? { seamless: true } : {}),
+  };
   saveCampaign(c);
   return { design: id, renders: await renderDesign(campaign, id) };
 }
@@ -65,24 +89,31 @@ export interface SlidePatch {
   images?: Slide['images'] | undefined;
   css?: string | undefined;
   background?: string | undefined;
+  component?: string | undefined;
 }
 
 /**
  * Change one slide without writing it again. `adjust` values merge per layer
- * (null removes the adjustment of that layer). `source` "editor" marks a manual edit.
+ * (null removes the adjustment of that layer). `source` "editor" marks a manual edit
+ * and keeps it in `pendingManual` until the AI sees it.
  */
 export function patchSlide(campaign: string, design: string, slideNo: number, patch: SlidePatch, source: 'ai' | 'editor'): Slide {
   const { campaign: c, design: d } = getDesign(campaign, design);
   const slide = d.slides[slideNo - 1];
   if (!slide) throw new Error(`Design ${design} has ${d.slides.length} slide(s), not ${slideNo}`);
   const adjust: Record<string, LayerAdjust> = { ...(slide.adjust ?? {}) };
+  const now = new Date().toISOString();
   for (const [id, a] of Object.entries(patch.adjust ?? {})) {
     if (!LAYER_ID.test(id)) throw new Error(`Bad layer id "${id}"`);
     if (a === null) delete adjust[id];
     else adjust[id] = { ...(adjust[id] ?? {}), ...a };
+    if (source === 'editor') {
+      d.pendingManual = { ...(d.pendingManual ?? {}), [`${slideNo}:${id}`]: { slide: slideNo, layer: id, adjust: adjust[id] ?? null, at: now } };
+    }
   }
   const next = checkSlide({
     ...slide,
+    ...(patch.component ? { component: patch.component } : {}),
     adjust,
     props: { ...(slide.props ?? {}), ...(patch.props ?? {}) },
     ...(patch.images !== undefined ? { images: patch.images } : {}),
@@ -90,16 +121,80 @@ export function patchSlide(campaign: string, design: string, slideNo: number, pa
     ...(patch.background !== undefined ? { background: patch.background } : {}),
   });
   d.slides[slideNo - 1] = next;
-  const now = new Date().toISOString();
   d.updatedAt = now;
   if (source === 'editor') d.manualEditAt = now;
   saveCampaign(c);
   return next;
 }
 
+const describe = (e: { slide: number; layer: string; adjust: LayerAdjust | null }): string => {
+  if (!e.adjust) return `slide ${e.slide}: "${e.layer}" reset to its original place`;
+  const a = e.adjust;
+  const bits = [
+    a.x || a.y ? `moved ${a.x ?? 0},${a.y ?? 0} px` : '',
+    a.scale && a.scale !== 1 ? `scale ${a.scale}` : '',
+    a.rotate ? `turned ${a.rotate}°` : '',
+    a.hidden ? 'hidden' : '',
+    a.opacity != null && a.opacity !== 1 ? `opacity ${a.opacity}` : '',
+  ].filter(Boolean);
+  return `slide ${e.slide}: "${e.layer}" ${bits.join(', ') || 'back to normal'}`;
+};
+
+/**
+ * Manual edits made in the editor since the AI last saw this campaign, as short lines.
+ * Reading them clears them: each edit is told to the AI once, in the next tool result.
+ */
+export function takeManualEdits(campaign: string): string[] {
+  const c = getCampaign(campaign);
+  const lines: string[] = [];
+  let changed = false;
+  for (const [id, d] of Object.entries(c.designs)) {
+    const edits = Object.values(d.pendingManual ?? {});
+    if (!edits.length) continue;
+    lines.push(...edits.sort((a, b) => a.slide - b.slide).map((e) => `design ${id}, ${describe(e)}`));
+    delete d.pendingManual;
+    changed = true;
+  }
+  if (changed) saveCampaign(c);
+  return lines;
+}
+
+/** Carousel order: `order` is the new list of old slide numbers (1-based), e.g. [2, 1, 3]. Can drop slides. */
+export function reorderSlides(campaign: string, design: string, order: number[]): Design {
+  const { campaign: c, design: d } = getDesign(campaign, design);
+  if (!order.length || new Set(order).size !== order.length || order.some((n) => !d.slides[n - 1])) {
+    throw new Error(`order must list existing slide numbers once (1-${d.slides.length})`);
+  }
+  d.slides = order.map((n) => d.slides[n - 1] as Slide);
+  delete d.pendingManual;   // the slide numbers changed: the AI reads the design again
+  d.updatedAt = new Date().toISOString();
+  d.manualEditAt = d.updatedAt;
+  saveCampaign(c);
+  return d;
+}
+
+export function duplicateSlide(campaign: string, design: string, slideNo: number): Design {
+  const { campaign: c, design: d } = getDesign(campaign, design);
+  const s = d.slides[slideNo - 1];
+  if (!s) throw new Error(`No slide ${slideNo}`);
+  if (d.slides.length >= 10) throw new Error('Max 10 slides in one design');
+  d.slides.splice(slideNo, 0, structuredClone(s));
+  d.updatedAt = new Date().toISOString();
+  saveCampaign(c);
+  return d;
+}
+
+export function setCaption(campaign: string, design: string, caption: string): Design {
+  const { campaign: c, design: d } = getDesign(campaign, design);
+  d.caption = String(caption).slice(0, 2200);   // Instagram limit
+  d.updatedAt = new Date().toISOString();
+  saveCampaign(c);
+  return d;
+}
+
 export async function layersOf(campaign: string, design: string, slideNo: number): Promise<LayerReport> {
   const { design: d } = getDesign(campaign, design);
   const slide = d.slides[slideNo - 1];
   if (!slide) throw new Error(`Design ${design} has ${d.slides.length} slide(s), not ${slideNo}`);
-  return inspectLayers(slide, { skin: activeSkin().skin, componentDirs: componentDirs() });
+  return inspectLayers(slide, { skin: activeSkin().skin, componentDirs: componentDirs(), position: positionOf(d, slideNo - 1) });
 }

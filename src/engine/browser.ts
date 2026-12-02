@@ -66,7 +66,17 @@ export function isBrowserCrash(e: unknown): boolean {
   return /Target closed|Session closed|Connection closed|detached|timed out/i.test(String(e instanceof Error ? e.message : e));
 }
 
-export async function withPage<T>(fn: (page: Page) => Promise<T>): Promise<T> {
+// One page at a time. Headless Chromium can wait forever on a screenshot of a page that is
+// not in front, and the editor and the AI can ask for renders at the same moment.
+let queue: Promise<unknown> = Promise.resolve();
+
+export function withPage<T>(fn: (page: Page) => Promise<T>): Promise<T> {
+  const run = queue.then(() => onePage(fn), () => onePage(fn));
+  queue = run.catch(() => undefined);
+  return run;
+}
+
+async function onePage<T>(fn: (page: Page) => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     const page = await (await getBrowser()).newPage();
     try {

@@ -7,12 +7,17 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { CATEGORIES, closeBrowser, FORMATS, getComponent, listComponents } from '../engine/index.js';
-import { layersOf, patchSlide, renderDesign, saveAndRender, type RenderedSlide } from '../designs.js';
+import {
+  duplicateSlide, layersOf, patchSlide, renderDesign, reorderSlides, saveAndRender, setCaption, takeManualEdits, type RenderedSlide,
+} from '../designs.js';
+import { exportPdf, exportToCloud, exportZip } from '../exporter.js';
+import { checkForUpdate } from '../update.js';
+import { shareToPhone } from '../web/share.js';
 import { installComponent, saveComponent, searchGallery, shareComponent, templateFromSlide } from '../gallery.js';
 import { PKG_ROOT } from '../paths.js';
 import {
   activeSkin, addLearning, campaignSummary, closeCampaign, componentDirs, createCampaign, getCampaign, getConfig, getDesign,
-  getPlaybook, home, listCampaigns, listPlaybooks, listSkins, markSupportShown, saveSkin, savePlaybook, SUPPORT_URL, supportDue, useSkin,
+  getPlaybook, home, listCampaigns, listPlaybooks, listSkins, markSupportShown, saveSkin, savePlaybook, setConfig, SUPPORT_URL, supportDue, useSkin,
 } from '../store.js';
 import { editorLink, openInBrowser, startEditor } from '../web/server.js';
 import type { ComponentManifest } from '../types.js';
@@ -26,6 +31,14 @@ function needOnboarding(): void {
   if (!getConfig().onboardingCompleted) {
     throw new Error('The brand is not set up yet. Do the first-time interview (see get_state) and call save_skin first.');
   }
+}
+
+/** Manual edits of the editor that the AI has not seen yet. They are told once, at the top of the next result. */
+function manualNote(campaign: string): string[] {
+  const edits = takeManualEdits(campaign);
+  return edits.length
+    ? [`MANUAL EDITS by the user in the visual editor (keep them; never move these parts back):\n${edits.map((e) => `- ${e}`).join('\n')}`]
+    : [];
 }
 
 function notes(campaign: string): string[] {
@@ -42,10 +55,11 @@ function notes(campaign: string): string[] {
 }
 
 /** Text + review warnings + editor link + up to 4 thumbnails, so that the AI can check its own work. */
-async function renderResult(campaign: string, design: string, renders: RenderedSlide[], extra: string[] = []): Promise<CallToolResult> {
+async function renderResult(campaign: string, design: string, renders: RenderedSlide[], extra: string[] = [], before: string[] = []): Promise<CallToolResult> {
   const review = renders.flatMap((r) => (r.review ?? []).map((i) => `- slide ${r.slide}: ${i.message}`));
   const editor = await startEditor().then((e) => editorLink(e, campaign)).catch(() => null);
   const lines = [
+    ...before,
     `Design ${design} of campaign ${campaign}: ${renders.length} image(s).`,
     ...renders.map((r) => `- slide ${r.slide}: ${r.file} (${r.width}x${r.height}, ${Math.round(r.bytes / 1024)} KB)`),
     review.length
@@ -93,6 +107,7 @@ export function createServer(): McpServer {
   }, async () => {
     const cfg = getConfig();
     const s = activeSkin();
+    const update = await checkForUpdate();
     return text({
       onboardingCompleted: cfg.onboardingCompleted,
       ...(cfg.onboardingCompleted ? {} : { interview: 'Do Rule 0 of the instructions. Fill this template:', skinTemplate: s.skin, brandTemplate: s.brand }),
@@ -103,6 +118,8 @@ export function createServer(): McpServer {
       playbooks: listPlaybooks().map((p) => `${p.id}: ${p.title}`),
       formats: Object.fromEntries(Object.entries(FORMATS).map(([k, v]) => [k, `${v.w}x${v.h} ${v.label}`])),
       dataFolder: home(),
+      exportFolder: cfg.exportFolder ?? undefined,
+      ...(update.available ? { update: `promptpaint ${update.latest} is available (this is ${update.current}). Tell the user once: ${update.url}` } : {}),
     });
   });
 
@@ -169,11 +186,14 @@ export function createServer(): McpServer {
       campaign: z.string(), slides: z.array(slideSchema).min(1).max(10),
       design: z.string().optional().describe('give an existing id (v2) to replace it; empty = new design'),
       note: z.string().optional(),
+      caption: z.string().optional().describe('text of the post: copy + 3-5 hashtags (always write one)'),
+      seamless: z.boolean().optional().describe('carousel: one background photo crosses all slides (give the same `background` to each slide)'),
     },
-  }, async ({ campaign, slides, design, note }) => {
+  }, async ({ campaign, slides, design, note, caption, seamless }) => {
     needOnboarding();
-    const r = await saveAndRender(campaign, slides, { design, note });
-    return await renderResult(campaign, r.design, r.renders);
+    const before = manualNote(campaign);
+    const r = await saveAndRender(campaign, slides, { design, note, caption, seamless });
+    return await renderResult(campaign, r.design, r.renders, [], before);
   });
 
   server.registerTool('edit_slide', {
@@ -184,24 +204,90 @@ export function createServer(): McpServer {
       adjust: z.record(z.string(), adjustSchema.nullable()).optional(),
       props: z.record(z.string(), z.string()).optional(),
       images: z.array(imageSchema).optional(), css: z.string().optional(), background: z.string().optional(),
+      component: z.string().optional().describe('change the component of this slide (props of the same name are kept)'),
     },
-  }, async ({ campaign, design, slide, adjust, props, images, css, background }) => {
+  }, async ({ campaign, design, slide, adjust, props, images, css, background, component }) => {
     needOnboarding();
-    patchSlide(campaign, design, slide, { adjust, props, images, css, background }, 'ai');
-    return await renderResult(campaign, design, await renderDesign(campaign, design));
+    const before = manualNote(campaign);
+    patchSlide(campaign, design, slide, { adjust, props, images, css, background, component }, 'ai');
+    // Only this slide changes: render it alone (fast, and the other slides keep their files).
+    return await renderResult(campaign, design, await renderDesign(campaign, design, { only: [slide] }), [], before);
   });
 
   server.registerTool('inspect_layers', {
     title: 'Inspect layers', description: 'Where each movable part of a slide is (id, name, box in px, visible, text). Use before you move things.',
     inputSchema: { campaign: z.string(), design: z.string(), slide: z.number().int().min(1).default(1) },
     annotations: { readOnlyHint: true },
-  }, async ({ campaign, design, slide }) => text(await layersOf(campaign, design, slide)));
+  }, async ({ campaign, design, slide }) => text([...manualNote(campaign), JSON.stringify(await layersOf(campaign, design, slide), null, 1)].join('\n')));
 
   server.registerTool('get_design', {
     title: 'Get design', description: 'The slides of a design, with the manual changes of the editor (manualEditAt).',
     inputSchema: { campaign: z.string(), design: z.string() },
     annotations: { readOnlyHint: true },
-  }, async ({ campaign, design }) => text(getDesign(campaign, design).design));
+  }, async ({ campaign, design }) => {
+    const note = manualNote(campaign);
+    const { pendingManual: _p, ...d } = getDesign(campaign, design).design;
+    return text([...note, JSON.stringify(d, null, 1)].join('\n'));
+  });
+
+  server.registerTool('manage_slides', {
+    title: 'Carousel slides', description: 'Reorder, remove or duplicate slides of a design, then render it again (slide numbers update).',
+    inputSchema: {
+      campaign: z.string(), design: z.string(),
+      action: z.enum(['reorder', 'remove', 'duplicate']),
+      order: z.array(z.number().int().min(1)).optional().describe('reorder: the old slide numbers in the new order, e.g. [2,1,3]'),
+      slide: z.number().int().min(1).optional().describe('remove / duplicate: which slide'),
+    },
+  }, async ({ campaign, design, action, order, slide }) => {
+    needOnboarding();
+    const d = getDesign(campaign, design).design;
+    if (action === 'reorder') reorderSlides(campaign, design, order ?? []);
+    else if (action === 'remove') {
+      if (!slide || d.slides.length < 2) throw new Error('Give the slide to remove (a design keeps at least one slide)');
+      reorderSlides(campaign, design, d.slides.map((_, i) => i + 1).filter((n) => n !== slide));
+    } else {
+      if (!slide) throw new Error('Give the slide to duplicate');
+      duplicateSlide(campaign, design, slide);
+    }
+    return await renderResult(campaign, design, await renderDesign(campaign, design));
+  });
+
+  server.registerTool('set_caption', {
+    title: 'Set post text', description: 'Save the text of the post (copy + hashtags) of a design. It goes in exports and on the phone page.',
+    inputSchema: { campaign: z.string(), design: z.string(), caption: z.string().max(2200) },
+  }, async ({ campaign, design, caption }) => { setCaption(campaign, design, caption); return text('Caption saved.'); });
+
+  server.registerTool('export_design', {
+    title: 'Export', description: 'zip = numbered PNGs + caption.txt (Instagram, any network). pdf = one page per slide (LinkedIn carousel). cloud = copy to the cloud folder (set_export_folder).',
+    inputSchema: { campaign: z.string(), design: z.string(), format: z.enum(['zip', 'pdf', 'cloud']) },
+  }, async ({ campaign, design, format }) => {
+    if (format === 'cloud') return text(`Copied to ${exportToCloud(campaign, design)}. It appears on the phone in the Drive / OneDrive / iCloud app in a few seconds.`);
+    const file = format === 'pdf' ? await exportPdf(campaign, design) : exportZip(campaign, design);
+    return text(`File: ${file}${format === 'pdf' ? '\nOn LinkedIn: new post → add a document → this PDF. It shows as a swipeable carousel.' : ''}`);
+  });
+
+  server.registerTool('share_to_phone', {
+    title: 'Send to my phone', description: 'QR code for the phone (same Wi-Fi): a page to download the images and copy the text. Link valid 15 minutes.',
+    inputSchema: { campaign: z.string(), design: z.string() },
+    annotations: { openWorldHint: true },
+  }, async ({ campaign, design }) => {
+    const s = await shareToPhone(campaign, design);
+    return {
+      content: [
+        { type: 'text', text: `Scan this QR code with the phone camera (same Wi-Fi), or open ${s.url} on the phone. Valid until ${s.expiresAt}. If Windows asks about the firewall, allow private networks.` },
+        { type: 'image', data: s.qrPng.toString('base64'), mimeType: 'image/png' },
+      ],
+    };
+  });
+
+  server.registerTool('set_export_folder', {
+    title: 'Set cloud folder', description: 'Folder synced to the phone (OneDrive, Google Drive, iCloud Drive…). export_design format=cloud copies there.',
+    inputSchema: { folder: z.string() },
+  }, async ({ folder }) => {
+    if (!fs.existsSync(folder) || !fs.statSync(folder).isDirectory()) throw new Error(`Folder not found: ${folder}`);
+    setConfig({ exportFolder: path.resolve(folder) });
+    return text(`Cloud folder: ${path.resolve(folder)}`);
+  });
 
   server.registerTool('close_campaign', {
     title: 'Close campaign', description: 'Archive the campaign with a 5-10 line summary (goal, decisions, what worked). Later chats read it with references.',

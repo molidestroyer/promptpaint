@@ -24,8 +24,8 @@
   .main { flex: 1; display: grid; grid-template-columns: 1fr 380px; gap: 40px; align-items: center; }
   body:has(.peek img[src=""]) .main { grid-template-columns: 1fr; }
   .text { display: flex; flex-direction: column; gap: 32px; }
-  .title { font-family: var(--pp-font-heading); font-size: 112px; font-weight: 900; line-height: 1; letter-spacing: -3px; text-shadow: var(--pp-text-shadow); }
-  body:has(.peek img[src=""]) .title { font-size: 150px; }
+  .title { font-family: var(--pp-font-heading); font-size: calc(112px * var(--pp-fit-title, 1)); font-weight: 900; line-height: 1; letter-spacing: -3px; text-shadow: var(--pp-text-shadow); }
+  body:has(.peek img[src=""]) .title { font-size: calc(150px * var(--pp-fit-title, 1)); }
   body:has(.peek img[src=""]) .sub { font-size: 54px; }
   .title em { font-style: normal; color: var(--pp-accent-text); }
   .sub { font-size: 44px; font-weight: 500; line-height: 1.25; color: var(--pp-muted); }

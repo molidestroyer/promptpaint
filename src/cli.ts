@@ -1,10 +1,13 @@
 // promptpaint command line.
+//   promptpaint install [--client …]       add promptpaint to Claude Desktop, Antigravity, Codex, Cursor
+//   promptpaint update | version           update a git install / show the version and the newest release
 //   promptpaint mcp                         MCP server on stdio (what Claude Desktop / Claude Code start)
 //   promptpaint editor                      open the visual editor in the browser
 //   promptpaint list                        components and their fields
 //   promptpaint render <slide.json> <out.png> [--skin <skin folder>]
 //   promptpaint samples <out folder> [--skin <skin folder>]   one image per component, with the example texts
-//   promptpaint validate <component folder>…                  the gallery checks (exit code 1 on a problem)
+//   promptpaint validate <component folder>…                  the gallery rules (exit code 1 on a problem)
+//   promptpaint check <component folder>…                     rules + real renders (elastic titles, light/dark brand)
 //   promptpaint index <components folder> <raw base URL> <out index.json>   gallery index (CI)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,14 +15,17 @@ import { closeBrowser, exampleProps, listComponents, loadSkin, renderSlide, vali
 import type { ComponentManifest, GalleryEntry, Slide } from './types.js';
 
 const USAGE = `Usage:
-  promptpaint install-claude      (add promptpaint to Claude Desktop)
-  promptpaint uninstall-claude
+  promptpaint install [--client claude|antigravity|codex|cursor|all]   (default: the AI apps found on this computer)
+  promptpaint uninstall [--client …]
+  promptpaint update                  (git pull + build for a git install)
+  promptpaint version
   promptpaint mcp
   promptpaint editor
   promptpaint list
   promptpaint render <slide.json> <out.png> [--skin <folder>]
   promptpaint samples <out folder> [--skin <folder>]
   promptpaint validate <component folder>...
+  promptpaint check <component folder>...     (validate + render with short and long titles, light and dark brand)
   promptpaint index <components folder> <raw base URL> <out index.json>`;
 
 export async function cli(argv: string[]): Promise<number> {
@@ -44,15 +50,36 @@ export async function cli(argv: string[]): Promise<number> {
       openInBrowser(e.url);
       return -1;
     }
+    case 'install':
     case 'install-claude': {
-      const { installClaude } = await import('./install.js');
-      for (const r of installClaude()) console.log(`promptpaint added to ${r.file}${r.backup ? `  (backup: ${path.basename(r.backup)})` : ''}`);
-      console.log('Open Claude Desktop again. If it was open while you ran this, close it completely (also from the tray icon), run this again, and open it.');
+      const { install, detectClients, CLIENTS } = await import('./install.js');
+      const client = flag('--client');
+      const target = cmd === 'install-claude' ? ['claude' as const] : client === 'all' ? 'all' as const : client ? client.split(',') as never : 'detected' as const;
+      if (target === 'detected' && !detectClients().length) {
+        console.log(`No AI app found. Install one (${CLIENTS.map((c) => c.name).join(', ')}), or use --client <${CLIENTS.map((c) => c.id).join('|')}>.`);
+        return 1;
+      }
+      for (const r of install(target)) console.log(`✔ ${r.name}: ${r.file}${r.backup ? `  (backup: ${path.basename(r.backup)})` : ''}`);
+      console.log('Close the AI app completely (for Claude Desktop: the icon near the clock → Quit) and open it again.');
       return 0;
     }
+    case 'uninstall':
     case 'uninstall-claude': {
-      const { uninstallClaude } = await import('./install.js');
-      for (const r of uninstallClaude()) console.log(r.removed ? `promptpaint removed from ${r.file}` : `promptpaint was not in ${r.file}`);
+      const { uninstall } = await import('./install.js');
+      const client = flag('--client');
+      const target = cmd === 'uninstall-claude' ? ['claude' as const] : client && client !== 'all' ? client.split(',') as never : 'all' as const;
+      for (const r of uninstall(target)) console.log(r.removed ? `✔ removed from ${r.name}: ${r.file}` : `- not in ${r.name}: ${r.file}`);
+      return 0;
+    }
+    case 'update': {
+      const { updateInstall } = await import('./update.js');
+      for (const line of updateInstall()) console.log(line);
+      return 0;
+    }
+    case 'version': {
+      const { checkForUpdate } = await import('./update.js');
+      const u = await checkForUpdate({ force: true });
+      console.log(`promptpaint ${u.current}${u.available ? ` — version ${u.latest} is available: ${u.url}` : ' (newest)'}`);
       return 0;
     }
     case 'list':
@@ -83,6 +110,17 @@ export async function cli(argv: string[]): Promise<number> {
       let bad = 0;
       for (const dir of rest) {
         const errs = validateComponentDir(dir);
+        console.log(errs.length ? `✖ ${dir}\n  - ${errs.join('\n  - ')}` : `✔ ${dir}`);
+        if (errs.length) bad++;
+      }
+      return bad ? 1 : 0;
+    }
+    case 'check': {
+      if (!rest.length) break;
+      const { checkComponentDir } = await import('./check.js');
+      let bad = 0;
+      for (const dir of rest) {
+        const errs = await checkComponentDir(dir);
         console.log(errs.length ? `✖ ${dir}\n  - ${errs.join('\n  - ')}` : `✔ ${dir}`);
         if (errs.length) bad++;
       }

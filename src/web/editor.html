@@ -4,44 +4,69 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="pp-token" content="__TOKEN__">
-<title>promptpaint</title>
+<title>promptpaint · editor</title>
 <style>
-  :root { --bg: #0e1016; --panel: #161a23; --line: #262c3a; --text: #e8eaf0; --muted: #8b93a7; --accent: #ff5722; }
+  :root { --bg: #0e1016; --panel: #161a23; --panel2: #1c2130; --line: #262c3a; --text: #e8eaf0; --muted: #8b93a7; --accent: #ff5722; --ok: #22c55e; }
   * { box-sizing: border-box; }
-  body { margin: 0; height: 100vh; display: grid; grid-template-columns: 260px 1fr 260px; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }
-  aside, .layers { background: var(--panel); border-right: 1px solid var(--line); overflow: auto; padding: 14px; }
-  .layers { border-right: 0; border-left: 1px solid var(--line); }
+  [hidden] { display: none !important; }
+  body { margin: 0; height: 100vh; display: grid; grid-template-columns: 250px 1fr 290px; grid-template-rows: auto 1fr; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }
+  aside, main, .side { grid-row: 2; min-height: 0; }
+  .banner { grid-column: 1 / -1; grid-row: 1; display: none; background: #2a1c12; border-bottom: 1px solid #5a3418; padding: 8px 16px; font-size: 13px; }
+  .banner.show { display: block; } .banner a { color: var(--accent); font-weight: 700; }
+  aside, .side { background: var(--panel); border-right: 1px solid var(--line); overflow: auto; padding: 14px; }
+  .side { border-right: 0; border-left: 1px solid var(--line); }
   h1 { font-size: 18px; margin: 0 0 14px; } h1 span { color: var(--accent); }
-  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 18px 0 8px; }
-  button { background: #222838; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; cursor: pointer; font: inherit; }
-  button:hover { border-color: var(--accent); }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 18px 0 8px; }
+  button, .btn { background: #222838; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; cursor: pointer; font: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+  button:hover, .btn:hover { border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: wait; }
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
   .item { display: block; width: 100%; text-align: left; margin-bottom: 4px; }
   .item.active { border-color: var(--accent); }
   .item small { display: block; color: var(--muted); }
-  main { display: flex; flex-direction: column; min-width: 0; }
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   .bar { display: flex; gap: 8px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   .bar .spacer { flex: 1; }
-  .stage { flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 20px; }
+  .stage { flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 18px; min-height: 0; }
   .canvas { position: relative; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
   .canvas iframe { border: 0; transform-origin: 0 0; position: absolute; left: 0; top: 0; pointer-events: none; background: #000; }
-  .box { position: absolute; border: 1px dashed rgba(255,255,255,.35); cursor: move; }
+  .box { position: absolute; border: 1px dashed rgba(255,255,255,.35); cursor: move; transform-origin: center; }
   .box:hover, .box.sel { border: 2px solid var(--accent); background: rgba(255,87,34,.08); }
   .box .tag { position: absolute; top: -20px; left: -2px; background: var(--accent); color: #fff; font-size: 11px; padding: 1px 6px; border-radius: 4px; display: none; white-space: nowrap; }
   .box:hover .tag, .box.sel .tag { display: block; }
+  .film { display: flex; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--line); overflow-x: auto; min-height: 104px; align-items: center; }
+  .film:empty { display: none; }
+  .thumb { position: relative; flex: none; height: 84px; border-radius: 8px; overflow: hidden; border: 2px solid transparent; cursor: pointer; background: var(--panel2); }
+  .thumb img { height: 100%; display: block; }
+  .thumb.on { border-color: var(--accent); }
+  .thumb.drag-over { border-color: #4ade80; }
+  .thumb b { position: absolute; left: 4px; top: 4px; background: rgba(0,0,0,.7); color: #fff; font-size: 11px; padding: 1px 6px; border-radius: 6px; }
+  .thumb .dup { position: absolute; right: 3px; bottom: 3px; padding: 1px 6px; font-size: 11px; }
   .layer { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
   .layer button:first-child { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .layer.sel button:first-child { border-color: var(--accent); }
   .muted { color: var(--muted); }
   .empty { color: var(--muted); padding: 40px; text-align: center; max-width: 460px; }
-  .support { position: fixed; right: 18px; bottom: 18px; width: 300px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: none; gap: 12px; align-items: center; box-shadow: 0 12px 40px rgba(0,0,0,.5); }
+  textarea { width: 100%; min-height: 120px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: inherit; resize: vertical; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .help { font-size: 12px; color: var(--muted); margin-top: 10px; }
+  .toast { position: fixed; left: 50%; bottom: 24px; translate: -50% 0; background: #111827; border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px; display: none; z-index: 20; }
+  .toast.show { display: block; }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: none; align-items: center; justify-content: center; z-index: 10; }
+  .modal.show { display: flex; }
+  .dialog { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px; max-width: 92vw; max-height: 92vh; overflow: auto; }
+  .qr { background: #fff; border-radius: 12px; padding: 10px; width: 280px; height: 280px; margin: 10px auto; }
+  .qr svg { width: 100%; height: 100%; }
+  .swipe { display: flex; gap: 0; overflow-x: auto; scroll-snap-type: x mandatory; width: min(440px, 80vw); border-radius: 12px; background: #000; }
+  .swipe img { width: 100%; flex: none; scroll-snap-align: center; display: block; }
+  .support { position: fixed; right: 18px; bottom: 18px; width: 300px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: none; gap: 12px; align-items: center; box-shadow: 0 12px 40px rgba(0,0,0,.5); z-index: 5; }
   .support.show { display: flex; }
   .support img { width: 84px; }
   .support a { color: var(--accent); font-weight: 600; }
-  .help { font-size: 12px; color: var(--muted); margin-top: 14px; }
 </style>
 </head>
 <body>
+  <div class="banner" id="update"></div>
   <aside>
     <h1>prompt<span>paint</span></h1>
     <div id="skin" class="muted"></div>
@@ -53,19 +78,33 @@
   <main>
     <div class="bar">
       <div id="designs"></div>
-      <div id="slides"></div>
       <span class="spacer"></span>
       <button id="reset" data-i18n="reset">Reset slide</button>
       <button id="render" class="primary" data-i18n="render">Make PNG</button>
-      <a id="download" hidden><button data-i18n="download">Download</button></a>
     </div>
     <div class="stage" id="stage"><div class="empty" id="empty" data-i18n="empty">Ask the AI for a design. It shows here.</div></div>
+    <div class="film" id="film"></div>
   </main>
-  <div class="layers">
+  <div class="side">
+    <h2 data-i18n="share">Share</h2>
+    <div class="row">
+      <button id="copyImg" data-i18n="copyImg">Copy image</button>
+      <a class="btn" id="dlPng" data-i18n="download">Download PNG</a>
+      <button id="zip">ZIP</button>
+      <button id="pdf" title="LinkedIn">PDF</button>
+      <button id="phone" data-i18n="phone">To my phone</button>
+      <button id="cloud" data-i18n="cloud" hidden>To my cloud</button>
+      <button id="swipeBtn" data-i18n="swipe" hidden>Swipe preview</button>
+    </div>
+    <h2 data-i18n="caption">Post text</h2>
+    <textarea id="caption" placeholder="…"></textarea>
+    <div class="row"><button id="saveCap" data-i18n="save">Save</button><button id="copyCap" data-i18n="copyText">Copy text</button></div>
     <h2 data-i18n="layers">Layers</h2>
     <div id="layers"></div>
-    <p class="help" data-i18n="help">Drag a box to move it. Mouse wheel on a box to scale it. Arrow keys move the selected layer (Shift = 10 px). The AI sees your changes.</p>
+    <p class="help" data-i18n="help">Drag a box to move it. Mouse wheel on a box to scale it. Arrow keys move the selected layer (Shift = 10 px). Drag the slides below to change the order. The AI sees your changes.</p>
   </div>
+  <div class="modal" id="modal"><div class="dialog" id="dialog"></div></div>
+  <div class="toast" id="toast"></div>
   <div class="support" id="support">
     <img src="/support.webp" alt="">
     <div>

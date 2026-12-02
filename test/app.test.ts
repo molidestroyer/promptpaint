@@ -20,6 +20,7 @@ let hasBrowser = true;
 try { findBrowser(); } catch { hasBrowser = false; }
 const needsBrowser = { skip: !hasBrowser && 'no Chrome or Edge' };
 
+process.env.PROMPTPAINT_NO_UPDATE_CHECK = '1';
 beforeEach(() => { process.env.PROMPTPAINT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'promptpaint-home-')); });
 after(closeBrowser);
 
@@ -202,4 +203,79 @@ test('install-claude keeps other settings, makes a backup and can be undone', as
   } finally {
     delete process.env.PROMPTPAINT_CLAUDE_CONFIG;
   }
+});
+
+test('install for Codex (TOML) and Antigravity (JSON) keeps the other servers and can be undone', async () => {
+  const { install, uninstall, detectClients, tomlWith } = await import('../src/install.js');
+  const h = fs.mkdtempSync(path.join(os.tmpdir(), 'promptpaint-clients-'));
+  process.env.PROMPTPAINT_TEST_HOME = h;
+  process.env.PROMPTPAINT_CLAUDE_CONFIG = path.join(h, 'claude', 'claude_desktop_config.json');
+  try {
+    fs.mkdirSync(path.join(h, '.codex'));
+    fs.writeFileSync(path.join(h, '.codex', 'config.toml'), '# my settings\nmodel = "x"\n\n[mcp_servers.other]\ncommand = "a"\n');
+    fs.mkdirSync(path.join(h, '.gemini', 'antigravity'), { recursive: true });
+    fs.writeFileSync(path.join(h, '.gemini', 'antigravity', 'mcp_config.json'), '{"mcpServers":{"other":{"command":"b"}}}');
+    assert.deepEqual(detectClients().sort(), ['antigravity', 'codex']);
+    const r = install();
+    assert.deepEqual(r.map((x) => x.client).sort(), ['antigravity', 'codex']);
+    const toml = fs.readFileSync(path.join(h, '.codex', 'config.toml'), 'utf8');
+    assert.match(toml, /# my settings/);
+    assert.match(toml, /\[mcp_servers\.other\]\ncommand = "a"/);
+    assert.match(toml, /\[mcp_servers\.promptpaint\]\ncommand = ".+"\nargs = \[".+promptpaint\.js", "mcp"\]/);
+    assert.equal(tomlWith(toml).match(/\[mcp_servers\.promptpaint\]/g)?.length, 1, 'install twice = one table');
+    const ag = JSON.parse(fs.readFileSync(path.join(h, '.gemini', 'antigravity', 'mcp_config.json'), 'utf8')) as { mcpServers: Record<string, unknown> };
+    assert.ok(ag.mcpServers.other && ag.mcpServers.promptpaint);
+    uninstall('all');
+    assert.doesNotMatch(fs.readFileSync(path.join(h, '.codex', 'config.toml'), 'utf8'), /promptpaint/);
+    assert.match(fs.readFileSync(path.join(h, '.codex', 'config.toml'), 'utf8'), /mcp_servers\.other/);
+  } finally {
+    delete process.env.PROMPTPAINT_TEST_HOME;
+    delete process.env.PROMPTPAINT_CLAUDE_CONFIG;
+  }
+});
+
+test('carousel: auto numbers, manual edits reach the AI once, ZIP and PDF exports', needsBrowser, async () => {
+  const { patchSlide, takeManualEdits } = await import('../src/designs.js');
+  const { exportZip, exportPdf, crc32 } = await import('../src/exporter.js');
+  assert.equal(crc32(Buffer.from('123456789')), 0xcbf43926, 'standard CRC-32 check value');
+  const client = await connect();
+  await call(client, 'save_skin', { slug: 'valles', skin: SKIN, brand_md: '# B' });
+  await call(client, 'create_campaign', { title: 'Tips' });
+  const r = await call(client, 'render_design', {
+    campaign: 'tips', caption: 'Three tips #home',
+    slides: [{ component: 'carousel-item-4x5', props: { title: 'One' } }, { component: 'carousel-item-4x5', props: { title: 'Two' } }],
+  });
+  assert.ok(!r.isError, textOf(r));
+  const info = JSON.parse(textOf(await call(client, 'inspect_layers', { campaign: 'tips', design: 'v1', slide: 2 }))) as { layers: { id: string; text?: string }[] };
+  assert.equal(info.layers.find((l) => l.id === 'count')?.text, '2 / 2', 'index and total filled automatically');
+
+  patchSlide('tips', 'v1', 1, { adjust: { title: { x: 30 } } }, 'editor');
+  const e = await call(client, 'edit_slide', { campaign: 'tips', design: 'v1', slide: 2, props: { title: 'Two!' } });
+  assert.match(textOf(e), /MANUAL EDITS[\s\S]*slide 1: "title" moved 30,0 px/);
+  assert.deepEqual(takeManualEdits('tips'), [], 'told once');
+
+  const zip = fs.readFileSync(exportZip('tips', 'v1'));
+  assert.equal(zip.readUInt32LE(0), 0x04034b50);
+  assert.ok(zip.includes(Buffer.from('caption.txt')) && zip.includes(Buffer.from('02.png')));
+  const pdf = fs.readFileSync(await exportPdf('tips', 'v1'));
+  assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+  assert.equal((pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length, 2, 'one page per slide');
+});
+
+test('share to phone: LAN page with a token, nothing else reachable', needsBrowser, async () => {
+  const { shareToPhone, lanAddress } = await import('../src/web/share.js');
+  if (!lanAddress()) return;   // no network on this machine
+  store.saveSkin('valles', SKIN, '# B');
+  const { saveAndRender } = await import('../src/designs.js');
+  const c = store.createCampaign({ title: 'Phone' });
+  await saveAndRender(c.slug, [{ component: 'cover-16x9', props: { title: 'Hi' } }], { caption: 'Hello #x' });
+  const s = await shareToPhone(c.slug, 'v1');
+  assert.match(s.url, /^http:\/\/[\d.]+:\d+\/m\/[\w-]{20,}$/);
+  assert.equal(s.qrPng.readUInt32BE(0), 0x89504e47);
+  const page = await (await fetch(s.url)).text();
+  assert.match(page, /Hello #x/);
+  assert.equal((await fetch(`${s.url}/1.png`)).headers.get('content-type'), 'image/png');
+  const origin = new URL(s.url).origin;
+  assert.equal((await fetch(`${origin}/api/campaigns`)).status, 404, 'the editor API is not on the network');
+  assert.equal((await fetch(`${origin}/m/${'x'.repeat(22)}`)).status, 404, 'unknown token');
 });
