@@ -45,7 +45,11 @@
   .box.sel { border: 2px solid var(--accent); }
   .box.edit { border: 2px solid var(--ok); cursor: text; background: none; }
   .box.crop { border: 2px dashed var(--ok); cursor: grab; }
-  .box.locked { cursor: default; }
+  .box.locked { cursor: default; border-style: dotted; }
+  .box.issue { border: 2px solid #ef4444; }
+  .box.issue .tag { display: block; background: #ef4444; }
+  .card.bad { border-color: #7f1d1d; } .card.good { border-color: #14532d; }
+  .card .item { font-size: 12px; }
   .box .tag { position: absolute; top: -21px; left: -2px; background: var(--accent); color: #fff; font-size: 11px; padding: 1px 6px; border-radius: 4px; display: none; white-space: nowrap; pointer-events: none; }
   .box:hover .tag, .box.sel .tag { display: block; }
   .box.edit .tag, .box.crop .tag { display: block; background: var(--ok); }
@@ -130,6 +134,7 @@
       <button id="snapBtn" class="icon on" data-i18n-title="snap" title="Guides">🧲</button>
       <button id="keysBtn" class="icon" data-i18n-title="keys" title="Shortcuts">⌨</button>
       <span class="sep"></span>
+      <button id="formatsBtn" data-i18n="formats">Formats</button>
       <div id="designs"></div>
       <span class="spacer"></span>
       <span id="saving" class="muted"></span>

@@ -2,11 +2,13 @@
 // A design is a list of slides in a campaign (v1, v2, …). Each slide renders to one PNG.
 // A design with 2+ slides is a carousel: slides get their number automatically (index/total)
 // and can share one background photo (seamless).
-import { inspectLayers, renderSlide, getComponent, isFormat, LAYER_ID, cleanFieldStyle, cleanTheme, type LayerReport } from './engine/index.js';
+import {
+  inspectLayers, renderSlide, getComponent, isFormat, listComponents, LAYER_ID, cleanExtraText, cleanFieldStyle, cleanTheme, type LayerReport,
+} from './engine/index.js';
 import {
   activeSkin, componentDirs, countRender, getCampaign, getDesign, nextDesignId, renderFile, saveCampaign, thumbFile,
 } from './store.js';
-import type { Design, FieldStyle, LayerAdjust, RenderResult, Slide, ThemeOverride } from './types.js';
+import type { Design, ExtraText, FieldStyle, FormatId, LayerAdjust, RenderResult, Slide, ThemeOverride } from './types.js';
 
 /** Check a slide before it is saved: a bad slide must fail here, not later in the editor. */
 export function checkSlide(raw: unknown): Slide {
@@ -36,6 +38,11 @@ export function checkSlide(raw: unknown): Slide {
   if (s.theme) {
     const theme = cleanTheme(s.theme);
     if (theme.colors || theme.fonts) out.theme = theme;
+  }
+  delete out.texts;
+  if (s.texts != null) {
+    if (!Array.isArray(s.texts) || s.texts.length > 10) throw new Error('texts: a list of max 10 extra texts');
+    if (s.texts.length) out.texts = s.texts.map((x, i) => cleanExtraText(x, i));
   }
   return out;
 }
@@ -68,6 +75,8 @@ export async function renderDesign(campaign: string, design: string, { thumbnail
   const out: RenderedSlide[] = [];
   for (const n of todo) out.push(await renderSlideOf(campaign, design, n, { thumbnail: thumbnails }));
   const c = getCampaign(campaign);
+  const dd = c.designs[design];
+  if (dd) dd.review = { ...(dd.review ?? {}), ...Object.fromEntries(out.map((r) => [String(r.slide), r.review ?? []])) };
   saveCampaign({ ...c, renders: c.renders + out.length });
   countRender(out.length);
   return out.sort((a, b) => a.slide - b.slide);
@@ -111,6 +120,8 @@ export interface SlidePatch {
   style?: Record<string, FieldStyle | null> | undefined;
   /** Brand colors / fonts of this slide only; null removes them. */
   theme?: ThemeOverride | null | undefined;
+  /** The whole list of extra texts (replaces the old one). */
+  texts?: ExtraText[] | undefined;
 }
 
 const short = (v: string): string => (v.length > 70 ? `${v.slice(0, 67)}…` : v);
@@ -136,6 +147,9 @@ export function patchSlide(campaign: string, design: string, slideNo: number, pa
   const now = new Date().toISOString();
   for (const [id, a] of Object.entries(patch.adjust ?? {})) {
     if (!LAYER_ID.test(id)) throw new Error(`Bad layer id "${id}"`);
+    if (source === 'ai' && adjust[id]?.locked && (a === null || ['x', 'y', 'scale', 'rotate', 'hidden'].some((k) => k in a))) {
+      throw new Error(`Layer "${id}" is locked by the user in the editor: do not move it (ask the user to unlock it).`);
+    }
     if (a === null) delete adjust[id];
     else adjust[id] = { ...(adjust[id] ?? {}), ...a };
     if (source === 'editor') {
@@ -162,6 +176,7 @@ export function patchSlide(campaign: string, design: string, slideNo: number, pa
     adjust,
     props: { ...(slide.props ?? {}), ...(patch.props ?? {}) },
     ...(patch.images !== undefined ? { images: patch.images } : {}),
+    ...(patch.texts !== undefined ? { texts: patch.texts } : {}),
     ...(patch.css !== undefined ? { css: patch.css } : {}),
     ...(patch.background !== undefined ? { background: patch.background } : {}),
     ...(patch.backgroundTint !== undefined ? { backgroundTint: patch.backgroundTint } : {}),
@@ -178,6 +193,14 @@ export function patchSlide(campaign: string, design: string, slideNo: number, pa
       noteManual(d, `${slideNo}:style-${k}`, slideNo, v === null || !st ? `style of "${k}" reset` : `style of "${k}": ${styleWords(st)}`, now);
     }
     if (patch.theme !== undefined) noteManual(d, `${slideNo}:theme`, slideNo, next.theme ? `brand look of this slide: ${themeWords(next.theme)}` : 'slide brand look reset', now);
+    if (patch.texts !== undefined) {
+      noteManual(d, `${slideNo}:texts`, slideNo, next.texts?.length
+        ? `extra texts on top: ${next.texts.map((x, i) => `text-${i + 1} "${short(x.text)}" at ${x.x ?? 80},${x.y ?? 80}`).join('; ')}`
+        : 'extra texts removed', now);
+    }
+    if (patch.images !== undefined) {
+      noteManual(d, `${slideNo}:images`, slideNo, next.images?.length ? `extra pictures on top: ${next.images.length} (logo / sticker)` : 'extra pictures removed', now);
+    }
     if (patch.background !== undefined) noteManual(d, `${slideNo}:background`, slideNo, `background set to ${short(patch.background)}`, now);
   }
   d.slides[slideNo - 1] = next;
@@ -197,6 +220,8 @@ const describe = (e: { slide: number; layer: string; adjust: LayerAdjust | null;
     a.rotate ? `turned ${a.rotate}°` : '',
     a.hidden ? 'hidden' : '',
     a.opacity != null && a.opacity !== 1 ? `opacity ${a.opacity}` : '',
+    a.z != null ? (a.z > 0 ? 'brought to the front' : 'sent to the back') : '',
+    a.locked ? 'LOCKED by the user (never move it)' : '',
   ].filter(Boolean);
   return `slide ${e.slide}: "${e.layer}" ${bits.join(', ') || 'back to normal'}`;
 };
@@ -248,6 +273,46 @@ export function setDesignTheme(campaign: string, design: string, theme: ThemeOve
   }
   saveCampaign(c);
   return d;
+}
+
+/** Components that can carry a design to another format: same category, that format. */
+export function variantComponents(component: string, format: FormatId): string[] {
+  const from = getComponent(component, componentDirs());
+  return listComponents(componentDirs()).filter((c) => c.format === format && c.category === from.category).map((c) => c.id);
+}
+
+/**
+ * The same design in another format, as a new design: for each slide, a component of the same
+ * category in that format (the same component if it fits any format), with the same texts, photos,
+ * field styles and colors. Moves are not kept (the layout is different). Throws when a slide has
+ * no component for that format: then the AI must make it.
+ */
+export function makeVariant(campaign: string, design: string, format: FormatId): { design: string; slides: number } {
+  if (!isFormat(format)) throw new Error('format: use 9:16, 4:5, 1:1 or 16:9');
+  const c = getCampaign(campaign);
+  if (c.archived) throw new Error(`Campaign "${campaign}" is closed.`);
+  const d = getDesign(campaign, design).design;
+  const slides = d.slides.map((s, i) => {
+    const comp = getComponent(s.component, componentDirs());
+    const target = comp.format === format ? comp.id : variantComponents(s.component, format)[0];
+    if (!target) throw new Error(`Slide ${i + 1}: no "${comp.category}" template in ${format}. Ask the AI to make this format (or install one from the gallery).`);
+    const t = getComponent(target, componentDirs());
+    const keys = new Set([...t.params.map((p) => p.key), 'brand', 'brandLogo']);
+    const pick = <T>(rec: Record<string, T> | undefined): Record<string, T> => Object.fromEntries(Object.entries(rec ?? {}).filter(([k]) => keys.has(k)));
+    const out: Slide = { component: target, props: pick(s.props) };
+    const style = pick(s.style);
+    if (Object.keys(style).length) out.style = style;
+    for (const k of ['background', 'backgroundTint', 'theme', 'images', 'texts'] as const) if (s[k] !== undefined) (out as unknown as Record<string, unknown>)[k] = structuredClone(s[k]);
+    return checkSlide(out);
+  });
+  const id = nextDesignId(c);
+  const now = new Date().toISOString();
+  c.designs[id] = {
+    slides, createdAt: now, updatedAt: now, variantOf: design, note: `${format} version of ${design}`,
+    ...(d.caption ? { caption: d.caption } : {}), ...(d.theme ? { theme: structuredClone(d.theme) } : {}), ...(d.seamless ? { seamless: true } : {}),
+  };
+  saveCampaign(c);
+  return { design: id, slides: slides.length };
 }
 
 export interface DesignSnapshot {
