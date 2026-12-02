@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { PKG_ROOT } from './paths.js';
 
-export type ClientId = 'claude' | 'antigravity' | 'codex' | 'cursor';
+export type ClientId = 'claude' | 'claude-code' | 'antigravity' | 'codex' | 'cursor';
 const SERVER = 'promptpaint';
 
 function subdirs(dir: string, re: RegExp): string[] {
@@ -53,10 +53,14 @@ interface Client {
   /** Config files to write. Only the ones whose folder exists count as "installed". */
   files: () => string[];
   format: 'json' | 'toml';
+  /** The app counts as installed only when the file itself exists (not just its folder). */
+  needsFile?: boolean;
 }
 
 export const CLIENTS: Client[] = [
   { id: 'claude', name: 'Claude Desktop', files: claudeConfigPaths, format: 'json' },
+  // Claude Code keeps its user-scope MCP servers in ~/.claude.json (top-level mcpServers).
+  { id: 'claude-code', name: 'Claude Code', files: () => [path.join(home(), '.claude.json')], format: 'json', needsFile: true },
   { id: 'antigravity', name: 'Antigravity', files: () => [path.join(home(), '.gemini', 'antigravity', 'mcp_config.json')], format: 'json' },
   { id: 'codex', name: 'Codex', files: () => [path.join(home(), '.codex', 'config.toml')], format: 'toml' },
   { id: 'cursor', name: 'Cursor', files: () => [path.join(home(), '.cursor', 'mcp.json')], format: 'json' },
@@ -114,11 +118,11 @@ export function tomlWith(text: string): string {
 // ── install / uninstall ───────────────────────────────────────────────────
 export interface InstallResult { client: ClientId; name: string; file: string; backup: string | null; removed?: boolean }
 
-const dirExists = (file: string): boolean => fs.existsSync(path.dirname(file));
+const present = (c: Client, file: string): boolean => fs.existsSync(c.needsFile ? file : path.dirname(file));
 
-/** Clients with at least one config folder on this computer. */
+/** Clients with at least one config folder (or file) on this computer. */
 export function detectClients(): ClientId[] {
-  return CLIENTS.filter((c) => c.files().some(dirExists)).map((c) => c.id);
+  return CLIENTS.filter((c) => c.files().some((f) => present(c, f))).map((c) => c.id);
 }
 
 function pick(clients: ClientId[] | 'all' | 'detected'): Client[] {
@@ -132,7 +136,7 @@ export function install(clients: ClientId[] | 'all' | 'detected' = 'detected'): 
   const chosen = pick(clients);
   // Read every file first: a broken one stops the install before anything changes.
   const plan = chosen.flatMap((c) => {
-    const files = c.files().filter((f) => dirExists(f) || clients !== 'detected');
+    const files = c.files().filter((f) => present(c, f) || clients !== 'detected');
     return files.map((file) => ({ c, file, json: c.format === 'json' ? readJson(file) : null, text: c.format === 'toml' && fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '' }));
   });
   return plan.map(({ c, file, json, text }) => {

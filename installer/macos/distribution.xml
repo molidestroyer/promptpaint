@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>promptpaint</title>
+  <welcome file="welcome.html" mime-type="text/html"/>
+  <options customize="never" require-scripts="false" hostArchitectures="arm64,x86_64"/>
+  <domains enable_localSystem="true"/>
+  <choices-outline><line choice="default"/></choices-outline>
+  <choice id="default" title="promptpaint"><pkg-ref id="io.github.molidestroyer.promptpaint"/></choice>
+  <pkg-ref id="io.github.molidestroyer.promptpaint" version="@VERSION@" onConclusion="none">promptpaint-component.pkg</pkg-ref>
+</installer-gui-script>

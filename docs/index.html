@@ -36,6 +36,18 @@
   .works { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 26px; color: var(--muted); font-size: 14px; align-items: center; }
   .works span { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; color: var(--text); }
   .hero-img { width: 100%; border-radius: 18px; box-shadow: 0 30px 90px rgba(0,0,0,.55); }
+  .dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 18px; }
+  .dl a { display: flex; align-items: center; gap: 16px; background: var(--panel); border: 2px solid var(--line); border-radius: 18px; padding: 22px 24px; text-decoration: none; color: var(--text); }
+  .dl a:hover { border-color: var(--accent); }
+  .dl a.mine { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .dl a.mine small { color: #ffe3d8; }
+  .dl .os { font-size: 38px; line-height: 1; }
+  .dl b { display: block; font-size: 22px; } .dl small { color: var(--muted); font-size: 15px; }
+  .after { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; counter-reset: s; margin: 8px 0 18px; }
+  .after .step { padding: 18px; } .after .step p { font-size: 15px; }
+  .warn { background: #1b1610; border: 1px solid #4a2a14; border-radius: 14px; padding: 14px 18px; font-size: 15px; color: var(--muted); margin-bottom: 28px; }
+  .warn b { color: var(--text); }
+  @media (max-width: 760px) { .dl, .after { grid-template-columns: 1fr; } }
   .planb { margin-top: 44px; background: linear-gradient(90deg, #1b1610, #141826); border: 1px solid #4a2a14; border-radius: 16px; padding: 18px 22px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 18px; align-items: center; }
   .planb .icon { font-size: 28px; }
   .planb code { display: block; background: #070910; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 14px; color: #d6dbe8; overflow-x: auto; white-space: nowrap; margin-top: 6px; }
@@ -128,16 +140,15 @@
 </div>
 <div class="wrap">
   <div class="planb">
-    <div class="icon">⚡</div>
+    <div class="icon">⬇</div>
     <div>
-      <b lang="en">Windows, one command (quit Claude Desktop first):</b><b lang="es">Windows, un comando (cierra antes Claude Desktop):</b>
-      <code>git clone https://github.com/molidestroyer/promptpaint.git $HOME\promptpaint-app; cd $HOME\promptpaint-app; npm install; node bin\promptpaint.js install</code>
-      <p lang="en">It finds Claude Desktop (also the Microsoft Store version), Codex, Antigravity and Cursor, and connects promptpaint to each one, with a backup.</p>
-      <p lang="es">Encuentra Claude Desktop (también la versión de Microsoft Store), Codex, Antigravity y Cursor, y conecta promptpaint a cada uno, con copia de seguridad.</p>
+      <b lang="en">Download, double-click, done.</b><b lang="es">Descarga, doble clic y listo.</b>
+      <p lang="en">One installer for Windows or Mac. It brings everything it needs (no Node.js, no Git, no terminal) and connects promptpaint to Claude Desktop, Claude Code, Codex, Antigravity and Cursor.</p>
+      <p lang="es">Un instalador para Windows o Mac. Lleva todo lo que necesita (sin Node.js, sin Git, sin terminal) y conecta promptpaint con Claude Desktop, Claude Code, Codex, Antigravity y Cursor.</p>
     </div>
-    <button class="btn" id="copyCmd" type="button"><span lang="en">Copy</span><span lang="es">Copiar</span></button>
+    <a class="btn primary" href="#install"><span lang="en">Download</span><span lang="es">Descargar</span></a>
   </div>
-</div></header>
+</div></div></header>
 
 <section id="how"><div class="wrap">
   <span class="tag" lang="en">How it works</span><span class="tag" lang="es">Cómo funciona</span>
@@ -247,49 +258,59 @@
 <section id="install"><div class="wrap">
   <span class="tag" lang="en">Install</span><span class="tag" lang="es">Instalar</span>
   <h2 lang="en">Ready in two minutes</h2><h2 lang="es">Listo en dos minutos</h2>
-  <p class="sub" lang="en">You need an AI app with MCP (Claude Desktop, Claude Code, Codex, Antigravity or Cursor) and Google Chrome or Microsoft Edge.</p>
-  <p class="sub" lang="es">Necesitas una app de IA con MCP (Claude Desktop, Claude Code, Codex, Antigravity o Cursor) y Google Chrome o Microsoft Edge.</p>
-  <div class="tabs">
-    <button class="tab on" data-pane="p1" type="button"><span lang="en">One command</span><span lang="es">Un comando</span></button>
-    <button class="tab" data-pane="p2" type="button">Claude Desktop (.mcpb)</button>
-    <button class="tab" data-pane="p3" type="button"><span lang="en">Developers</span><span lang="es">Desarrolladores</span></button>
-    <button class="tab" data-pane="p4" type="button"><span lang="en">Update / remove</span><span lang="es">Actualizar / quitar</span></button>
+  <p class="sub" lang="en">You need an AI app (Claude Desktop, Claude Code, Codex, Antigravity or Cursor) and Google Chrome or Microsoft Edge. Nothing else.</p>
+  <p class="sub" lang="es">Necesitas una app de IA (Claude Desktop, Claude Code, Codex, Antigravity o Cursor) y Google Chrome o Microsoft Edge. Nada más.</p>
+  <div class="dl">
+    <a id="dlWin" href="https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-windows.exe"><span class="os">⊞</span><span><b lang="en">Download for Windows</b><b lang="es">Descargar para Windows</b><small lang="en">Windows 10 or 11 · .exe · no administrator needed</small><small lang="es">Windows 10 u 11 · .exe · no pide administrador</small></span></a>
+    <a id="dlMac" href="https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-mac.pkg"><span class="os"></span><span><b lang="en">Download for Mac</b><b lang="es">Descargar para Mac</b><small lang="en">macOS 12 or newer · .pkg · Apple chip and Intel</small><small lang="es">macOS 12 o más nuevo · .pkg · chip Apple e Intel</small></span></a>
   </div>
-  <div class="pane on" id="p1">
-    <p lang="en">Needs <a href="https://nodejs.org">Node.js</a> 20+ and <a href="https://git-scm.com">Git</a>. Quit your AI app first (Claude Desktop: icon near the clock → Quit). Then in PowerShell or a terminal:</p>
-    <p lang="es">Necesitas <a href="https://nodejs.org">Node.js</a> 20+ y <a href="https://git-scm.com">Git</a>. Cierra antes tu app de IA (Claude Desktop: icono junto al reloj → Salir). Después, en PowerShell o una terminal:</p>
+  <div class="after">
+    <div class="step"><h3 lang="en">Open the file</h3><h3 lang="es">Abre el archivo</h3><p lang="en">Double-click what you downloaded and click Next until it ends.</p><p lang="es">Haz doble clic en lo que has descargado y pulsa Siguiente hasta el final.</p></div>
+    <div class="step"><h3 lang="en">It sets up your AI</h3><h3 lang="es">Configura tu IA</h3><p lang="en">It finds your AI apps and connects promptpaint. If Claude Desktop is open, it closes it for a moment and opens it again.</p><p lang="es">Busca tus apps de IA y conecta promptpaint. Si Claude Desktop está abierto, lo cierra un momento y lo vuelve a abrir.</p></div>
+    <div class="step"><h3 lang="en">Ask for a post</h3><h3 lang="es">Pide un post</h3><p lang="en">Start a new chat and write: <b>"Make me a post with promptpaint"</b>.</p><p lang="es">Empieza un chat nuevo y escribe: <b>«Hazme un post con promptpaint»</b>.</p></div>
+  </div>
+  <div class="warn" lang="en"><b>Windows says "Windows protected your PC"?</b> Click <b>More info → Run anyway</b>. <b>Mac says it cannot check the developer?</b> Open <b>System Settings → Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b>. This happens because promptpaint is a free project and its installers are not signed with a paid certificate. The code is public on <a href="https://github.com/molidestroyer/promptpaint">GitHub</a> and the installers are built there.</div>
+  <div class="warn" lang="es"><b>¿Windows dice «Windows protegió tu PC»?</b> Pulsa <b>Más información → Ejecutar de todas formas</b>. <b>¿El Mac dice que no puede comprobar el desarrollador?</b> Abre <b>Ajustes del Sistema → Privacidad y seguridad</b>, baja y pulsa <b>Abrir igualmente</b>. Pasa porque promptpaint es un proyecto gratuito y sus instaladores no están firmados con un certificado de pago. El código es público en <a href="https://github.com/molidestroyer/promptpaint">GitHub</a> y los instaladores se construyen allí.</div>
+  <div class="tabs">
+    <button class="tab on" data-pane="p4" type="button"><span lang="en">Update / remove</span><span lang="es">Actualizar / quitar</span></button>
+    <button class="tab" data-pane="p1" type="button"><span lang="en">Developers</span><span lang="es">Desarrolladores</span></button>
+    <button class="tab" data-pane="p2" type="button">Claude Desktop (.mcpb)</button>
+  </div>
+  <div class="pane on" id="p4">
+    <ul class="ticks" lang="en">
+      <li><b>Update:</b> download the installer again and open it. On Windows you can also use <b>Start → promptpaint → Update promptpaint</b>; on Mac, <b>Applications → promptpaint → Actualizar promptpaint</b>. The editor shows a banner when a new version is out.</li>
+      <li><b>Remove:</b> Windows: <b>Settings → Apps → promptpaint → Uninstall</b>. Mac: double-click <b>Applications → promptpaint → Desinstalar promptpaint</b>. promptpaint is removed from every AI app.</li>
+      <li>Your brand, campaigns and images live in the <code>promptpaint</code> folder of your user folder: updates and the uninstall never touch them.</li>
+    </ul>
+    <ul class="ticks" lang="es">
+      <li><b>Actualizar:</b> descarga el instalador otra vez y ábrelo. En Windows también puedes usar <b>Inicio → promptpaint → Actualizar promptpaint</b>; en Mac, <b>Aplicaciones → promptpaint → Actualizar promptpaint</b>. El editor avisa cuando sale una versión nueva.</li>
+      <li><b>Quitar:</b> Windows: <b>Configuración → Aplicaciones → promptpaint → Desinstalar</b>. Mac: doble clic en <b>Aplicaciones → promptpaint → Desinstalar promptpaint</b>. Se quita de todas las apps de IA.</li>
+      <li>Tu marca, tus campañas y tus imágenes viven en la carpeta <code>promptpaint</code> de tu usuario: ni las actualizaciones ni la desinstalación las tocan.</li>
+    </ul>
+  </div>
+  <div class="pane" id="p1">
+    <p lang="en">From the source, with <a href="https://nodejs.org">Node.js</a> 20+ and <a href="https://git-scm.com">Git</a>. Quit your AI app first. Then in PowerShell or a terminal:</p>
+    <p lang="es">Desde el código, con <a href="https://nodejs.org">Node.js</a> 20+ y <a href="https://git-scm.com">Git</a>. Cierra antes tu app de IA. Después, en PowerShell o una terminal:</p>
 <pre><code>git clone https://github.com/molidestroyer/promptpaint.git $HOME/promptpaint-app
 cd $HOME/promptpaint-app
 npm install
-node bin/promptpaint.js install</code></pre>
-    <p class="note" lang="en">Only one app? Add <code>--client claude</code>, <code>codex</code>, <code>antigravity</code> or <code>cursor</code>. Open the app: promptpaint is in the tools or connectors. Write: <b>"Make me a post with promptpaint"</b>.</p>
-    <p class="note" lang="es">¿Solo una app? Añade <code>--client claude</code>, <code>codex</code>, <code>antigravity</code> o <code>cursor</code>. Abre la app: promptpaint está en herramientas o conectores. Escribe: <b>«Hazme un post con promptpaint»</b>.</p>
-  </div>
-  <div class="pane" id="p2">
-    <ol lang="en">
-      <li>Download <code>promptpaint-….mcpb</code> from the <a href="https://github.com/molidestroyer/promptpaint/releases/latest">latest release</a>.</li>
-      <li>Double-click it, or drag it to <b>Settings → Extensions</b> in Claude Desktop, and click <b>Install</b>.</li>
-      <li>If nothing happens (some Windows computers), use the "One command" tab.</li>
-    </ol>
-    <ol lang="es">
-      <li>Descarga <code>promptpaint-….mcpb</code> de la <a href="https://github.com/molidestroyer/promptpaint/releases/latest">última versión</a>.</li>
-      <li>Haz doble clic, o arrástralo a <b>Ajustes → Extensiones</b> en Claude Desktop, y pulsa <b>Instalar</b>.</li>
-      <li>Si no pasa nada (pasa en algunos Windows), usa la pestaña «Un comando».</li>
-    </ol>
-  </div>
-  <div class="pane" id="p3">
-<pre><code>claude mcp add promptpaint -- node "$PWD/bin/promptpaint.js" mcp      # Claude Code
+node bin/promptpaint.js install       # --client claude|claude-code|codex|antigravity|cursor
+node bin/promptpaint.js update        # git pull + build; then reopen your AI app
+node bin/promptpaint.js uninstall     # remove promptpaint from every AI app
 # any MCP client:
 { "mcpServers": { "promptpaint": { "command": "node", "args": ["/path/promptpaint/bin/promptpaint.js", "mcp"] } } }</code></pre>
     <p class="note" lang="en">Strict TypeScript with tests. Templates are HTML and CSS only, rendered with JavaScript off. <code>promptpaint check</code> renders a template with short and long titles on a light and a dark brand. See the <a href="https://github.com/molidestroyer/promptpaint#make-a-component">template guide</a>.</p>
     <p class="note" lang="es">TypeScript estricto con tests. Las plantillas son solo HTML y CSS y se renderizan con JavaScript desactivado. <code>promptpaint check</code> renderiza una plantilla con títulos cortos y largos en una marca clara y en una oscura. Consulta la <a href="https://github.com/molidestroyer/promptpaint#make-a-component">guía de plantillas</a>.</p>
   </div>
-  <div class="pane" id="p4">
-<pre><code>node bin/promptpaint.js update        # git pull + build; then reopen your AI app
-node bin/promptpaint.js version       # your version and the newest one
-node bin/promptpaint.js uninstall     # remove promptpaint from every AI app</code></pre>
-    <p class="note" lang="en">The editor shows a banner when a new version is out. Your brand, campaigns and images live in the <code>promptpaint</code> folder of your user folder: updates never touch them.</p>
-    <p class="note" lang="es">El editor muestra un aviso cuando sale una versión nueva. Tu marca, tus campañas y tus imágenes viven en la carpeta <code>promptpaint</code> de tu usuario: las actualizaciones nunca las tocan.</p>
+  <div class="pane" id="p2">
+    <ol lang="en">
+      <li>Download <code>promptpaint-….mcpb</code> from the <a href="https://github.com/molidestroyer/promptpaint/releases/latest">latest release</a>.</li>
+      <li>Double-click it, or drag it to <b>Settings → Extensions</b> in Claude Desktop, and click <b>Install</b>. Use it instead of the installer above, not with it.</li>
+    </ol>
+    <ol lang="es">
+      <li>Descarga <code>promptpaint-….mcpb</code> de la <a href="https://github.com/molidestroyer/promptpaint/releases/latest">última versión</a>.</li>
+      <li>Haz doble clic, o arrástralo a <b>Ajustes → Extensiones</b> en Claude Desktop, y pulsa <b>Instalar</b>. Úsalo en lugar del instalador de arriba, no a la vez.</li>
+    </ol>
   </div>
 </div></section>
 
@@ -336,7 +357,10 @@ node bin/promptpaint.js uninstall     # remove promptpaint from every AI app</co
     document.querySelectorAll('.tab, .pane').forEach((x) => x.classList.remove('on'));
     t.classList.add('on'); document.getElementById(t.dataset.pane).classList.add('on');
   });
-  document.getElementById('copyCmd').onclick = () => navigator.clipboard.writeText(document.querySelector('.planb code').textContent);
+  // Highlight the download for this computer.
+  const ua = navigator.userAgent;
+  const mine = /Mac|iPhone|iPad/.test(ua) ? 'dlMac' : /Windows/.test(ua) ? 'dlWin' : '';
+  if (mine) { const a = document.getElementById(mine); a.classList.add('mine'); a.parentNode.prepend(a); }
 
   // Live gallery: the same index.json that the app searches (same origin on GitHub Pages).
   const GALLERY = 'https://molidestroyer.github.io/promptpaint-gallery/';

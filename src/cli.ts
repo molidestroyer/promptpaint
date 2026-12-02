@@ -15,9 +15,10 @@ import { closeBrowser, exampleProps, listComponents, loadSkin, renderSlide, vali
 import type { ComponentManifest, GalleryEntry, Slide } from './types.js';
 
 const USAGE = `Usage:
-  promptpaint install [--client claude|antigravity|codex|cursor|all]   (default: the AI apps found on this computer)
-  promptpaint uninstall [--client …]
-  promptpaint update                  (git pull + build for a git install)
+  promptpaint setup [--close-apps] [--lang es|en] [--result-file <file>] [--dialog]   (what the installers run)
+  promptpaint install [--client claude|claude-code|antigravity|codex|cursor|all]   (default: the AI apps found on this computer)
+  promptpaint uninstall [--client …] [--close-apps]
+  promptpaint update [--dialog]       (git install: git pull + build; installer: download and open the newest installer)
   promptpaint version
   promptpaint mcp
   promptpaint editor
@@ -33,6 +34,22 @@ export async function cli(argv: string[]): Promise<number> {
   const flag = (name: string): string | undefined => {
     const i = rest.indexOf(name);
     return i >= 0 ? rest.splice(i, 2)[1] : undefined;
+  };
+  const has = (name: string): boolean => {
+    const i = rest.indexOf(name);
+    if (i >= 0) rest.splice(i, 1);
+    return i >= 0;
+  };
+  const closeApps = has('--close-apps');
+  const dialog = has('--dialog');
+  const resultFile = flag('--result-file');
+  const lang = flag('--lang');
+  /** Print, and for the installers also write a file (UTF-8 with BOM, for Inno Setup) or show a window. */
+  const report = async (lines: string[]): Promise<void> => {
+    const text = lines.join('\n');
+    console.log(text);
+    if (resultFile) fs.writeFileSync(resultFile, '\uFEFF' + text.replace(/\n/g, '\r\n'));
+    if (dialog) (await import('./setup.js')).showDialog(text);
   };
   const skinDir = flag('--skin');
   const skin = skinDir ? loadSkin(skinDir) : undefined;
@@ -50,6 +67,12 @@ export async function cli(argv: string[]): Promise<number> {
       openInBrowser(e.url);
       return -1;
     }
+    case 'setup': {
+      const { runSetup, pickLang } = await import('./setup.js');
+      const r = await runSetup({ closeApps, lang: pickLang(lang) });
+      await report(r.lines);
+      return r.ok ? 0 : 1;
+    }
     case 'install':
     case 'install-claude': {
       const { install, detectClients, CLIENTS } = await import('./install.js');
@@ -65,6 +88,11 @@ export async function cli(argv: string[]): Promise<number> {
     }
     case 'uninstall':
     case 'uninstall-claude': {
+      if (closeApps) {
+        const { runUninstall, pickLang } = await import('./setup.js');
+        await report((await runUninstall({ closeApps, lang: pickLang(lang) })).lines);
+        return 0;
+      }
       const { uninstall } = await import('./install.js');
       const client = flag('--client');
       const target = cmd === 'uninstall-claude' ? ['claude' as const] : client && client !== 'all' ? client.split(',') as never : 'all' as const;
@@ -72,8 +100,13 @@ export async function cli(argv: string[]): Promise<number> {
       return 0;
     }
     case 'update': {
-      const { updateInstall } = await import('./update.js');
-      for (const line of updateInstall()) console.log(line);
+      const { updateInstall, updateWithInstaller, installedByInstaller } = await import('./update.js');
+      try {
+        await report(installedByInstaller() ? await updateWithInstaller() : updateInstall());
+      } catch (e) {
+        await report([`Error: ${(e as Error).message}`]);
+        return 1;
+      }
       return 0;
     }
     case 'version': {
