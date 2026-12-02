@@ -10,7 +10,7 @@ You tell Claude what you want. promptpaint makes the image on your own computer,
 - **Elastic templates.** A title of 2 words or of 10 words fits: the size follows the length of the text.
 - **Your brand first.** The first chat asks you about your business and makes your brand file. After that, every image uses it.
 - **Automatic design review.** After each image, promptpaint measures cut text, contrast on the real pixels, overlaps and empty areas. The AI fixes them before you see the image.
-- **A visual editor.** Every result in the chat has a link to it. Move and scale the parts of an image with the mouse, reorder carousel slides, edit the post text. The AI is told about your manual changes and keeps them.
+- **A visual editor.** Every result in the chat has a link to it. Double click a text to write on it; change its font, size, weight, alignment and color; change the brand colors and fonts for one slide, the design or the whole brand (contrast stays readable); drop or paste a photo and crop it; move, scale and turn parts with smart guides; undo and redo with Ctrl+Z (press `?` for all shortcuts). The AI is told about your manual changes and keeps them.
 - **Carousels.** Automatic slide numbers, a post text with hashtags, ZIP for Instagram and PDF for LinkedIn.
 - **Send to your phone.** A QR code opens the images and the text on your phone (same Wi-Fi, 15 minutes). Or copy the image, or save to your cloud folder.
 - **Memory.** Say "always put the logo at the top left" once. promptpaint remembers it in the next chats.
