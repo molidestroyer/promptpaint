@@ -7,6 +7,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { findBrowser } from './engine/browser.js';
 import { CLIENTS, detectClients, install, uninstall, type ClientId, type InstallResult } from './install.js';
+import { installSkill, uninstallSkill, writeSkillZip } from './skill.js';
 
 export interface Sys {
   platform: NodeJS.Platform;
@@ -131,6 +132,8 @@ const T = {
     removedNone: 'promptpaint no estaba en ninguna app de IA.',
     data: 'Tus marcas, campañas e imágenes siguen en la carpeta promptpaint de tu usuario. Bórrala si ya no las quieres.',
     failed: (msg: string) => `✖ No se ha podido configurar: ${msg}`,
+    skillCode: 'La skill de promptpaint (guía de diseño y flujos) está instalada en Claude Code.',
+    skillZip: (file: string) => `Para Claude Desktop o claude.ai, sube la skill en Personalizar → Skills → + → Subir una skill: ${file}`,
   },
   en: {
     done: '✔ promptpaint is installed.',
@@ -145,6 +148,8 @@ const T = {
     removedNone: 'promptpaint was not in any AI app.',
     data: 'Your brands, campaigns and images stay in the promptpaint folder of your user folder. Delete it if you no longer want them.',
     failed: (msg: string) => `✖ The setup failed: ${msg}`,
+    skillCode: 'The promptpaint skill (design guide and workflows) is installed in Claude Code.',
+    skillZip: (file: string) => `For Claude Desktop or claude.ai, upload the skill in Customize → Skills → + → Upload a skill: ${file}`,
   },
 } as const;
 
@@ -161,6 +166,19 @@ export interface SetupReport { ok: boolean; lines: string[]; results: InstallRes
 const browserFound = (): boolean => {
   try { findBrowser(); return true; } catch { return false; }
 };
+
+/** The skill: copied to Claude Code when it is there, and a ZIP to upload for Claude Desktop / claude.ai.
+ *  A problem here never fails the setup: the MCP server works without the skill. */
+function skillLines(t: (typeof T)[Lang], results: InstallResult[]): string[] {
+  const out: string[] = [];
+  try {
+    if (results.some((r) => r.client === 'claude-code')) { installSkill(); out.push(t.skillCode); }
+  } catch { /* another skill with the same name: leave it */ }
+  try {
+    if (results.some((r) => r.client === 'claude')) out.push(t.skillZip(writeSkillZip()));
+  } catch { /* no data folder: the ZIP can be made later with `promptpaint skill` */ }
+  return out;
+}
 
 export async function runSetup({ closeApps, lang, sys = realSys, hasBrowser = browserFound }: SetupOptions): Promise<SetupReport> {
   const t = T[lang];
@@ -185,6 +203,7 @@ export async function runSetup({ closeApps, lang, sys = realSys, hasBrowser = br
   }
   const others = results.map((r) => r.client).filter((c) => c !== 'claude');
   if (ok && others.length) lines.push(t.restartOthers(names(others)));
+  if (ok) lines.push(...skillLines(t, results));
   if (ok) lines.push(t.next);
   if (!hasBrowser()) lines.push(t.noBrowser);
   return { ok, lines, results };
@@ -194,6 +213,7 @@ export async function runUninstall({ closeApps, lang, sys = realSys }: Omit<Setu
   const t = T[lang];
   const wasOpen = closeApps ? await closeClaudeDesktop(sys) : false;
   const results = uninstall('all');
+  try { uninstallSkill(); } catch { /* a skill folder that is not ours stays */ }
   const removed = results.filter((r) => r.removed).map((r) => r.client);
   if (wasOpen) openClaudeDesktop(sys);
   return { ok: true, results, lines: [removed.length ? t.removed(names(removed)) : t.removedNone, t.data] };

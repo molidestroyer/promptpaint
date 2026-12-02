@@ -10,3 +10,6 @@ They are not signed yet: on Windows click **More info → Run anyway**; on Mac o
 Aún no están firmados: en Windows pulsa **Más información → Ejecutar de todas formas**; en Mac abre **Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente**.
 
 Claude Desktop only: **promptpaint-….mcpb** is the Claude Desktop extension (use it instead of the installer, not with it).
+
+**Skill:** **promptpaint-skill.zip** gives Claude Desktop and claude.ai the promptpaint know-how from the first chat: upload it in **Customize → Skills → + → Upload a skill**. The installers add it to Claude Code by themselves.
+**Skill:** **promptpaint-skill.zip** da a Claude Desktop y claude.ai el conocimiento de promptpaint desde el primer chat: súbelo en **Personalizar → Skills → + → Subir una skill**. Los instaladores lo añaden solos a Claude Code.

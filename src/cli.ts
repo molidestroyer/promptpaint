@@ -1,5 +1,6 @@
 // promptpaint command line.
 //   promptpaint install [--client …]       add promptpaint to Claude Desktop, Antigravity, Codex, Cursor
+//   promptpaint skill [--zip <file>]       the promptpaint skill: Claude Code + ZIP for Claude Desktop / claude.ai
 //   promptpaint update | version           update a git install / show the version and the newest release
 //   promptpaint mcp                         MCP server on stdio (what Claude Desktop / Claude Code start)
 //   promptpaint editor                      open the visual editor in the browser
@@ -18,6 +19,7 @@ const USAGE = `Usage:
   promptpaint setup [--close-apps] [--lang es|en] [--result-file <file>] [--dialog]   (what the installers run)
   promptpaint install [--client claude|claude-code|antigravity|codex|cursor|all]   (default: the AI apps found on this computer)
   promptpaint uninstall [--client …] [--close-apps]
+  promptpaint skill [--zip <file>] [--zip-only]   (skill to Claude Code + ZIP to upload in Claude Desktop / claude.ai)
   promptpaint update [--dialog]       (git install: git pull + build; installer: download and open the newest installer)
   promptpaint version
   promptpaint mcp
@@ -84,7 +86,12 @@ export async function cli(argv: string[]): Promise<number> {
         console.log(`No AI app found. Install one (${CLIENTS.map((c) => c.name).join(', ')}), or use --client <${CLIENTS.map((c) => c.id).join('|')}>.`);
         return 1;
       }
-      for (const r of install(target)) console.log(`✔ ${r.name}: ${r.file}${r.backup ? `  (backup: ${path.basename(r.backup)})` : ''}`);
+      const done = install(target);
+      for (const r of done) console.log(`✔ ${r.name}: ${r.file}${r.backup ? `  (backup: ${path.basename(r.backup)})` : ''}`);
+      if (done.some((r) => r.client === 'claude-code')) {
+        const { installSkill } = await import('./skill.js');
+        for (const r of installSkill()) console.log(`✔ skill → ${r.target}: ${r.dir}`);
+      }
       console.log('Close the AI app completely (for Claude Desktop: the icon near the clock → Quit) and open it again.');
       return 0;
     }
@@ -99,6 +106,19 @@ export async function cli(argv: string[]): Promise<number> {
       const client = flag('--client');
       const target = cmd === 'uninstall-claude' ? ['claude' as const] : client && client !== 'all' ? client.split(',') as never : 'all' as const;
       for (const r of uninstall(target)) console.log(r.removed ? `✔ removed from ${r.name}: ${r.file}` : `- not in ${r.name}: ${r.file}`);
+      if (target === 'all' || (target as string[]).includes('claude-code')) {
+        const { uninstallSkill } = await import('./skill.js');
+        for (const r of uninstallSkill()) if (r.removed) console.log(`✔ skill removed from ${r.target}: ${r.dir}`);
+      }
+      return 0;
+    }
+    case 'skill': {
+      // The promptpaint skill: copy it to Claude Code, and write the ZIP to upload in Claude Desktop / claude.ai.
+      const { installSkill, writeSkillZip } = await import('./skill.js');
+      const zip = flag('--zip');
+      if (!has('--zip-only')) for (const r of installSkill()) console.log(`✔ skill → ${r.target}: ${r.dir}`);
+      const file = zip ? writeSkillZip(path.resolve(zip)) : writeSkillZip();
+      console.log(`✔ ${file}\n  Claude Desktop / claude.ai: Customize → Skills → + → Upload a skill, and choose this file.`);
       return 0;
     }
     case 'update': {

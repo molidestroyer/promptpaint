@@ -20,6 +20,7 @@ import {
   getPlaybook, home, listCampaigns, listPlaybooks, listSkins, markSupportShown, saveSkin, savePlaybook, setConfig, SUPPORT_URL, supportDue, useSkin,
 } from '../store.js';
 import { editorLink, openInBrowser, startEditor } from '../web/server.js';
+import { registerKnowledge } from './knowledge.js';
 import type { ComponentManifest } from '../types.js';
 
 const VERSION = (JSON.parse(fs.readFileSync(path.join(PKG_ROOT, 'package.json'), 'utf8')) as { version: string }).version;
@@ -437,12 +438,7 @@ export function createServer(): McpServer {
   });
 
   for (const p of listPlaybooks()) registerPlaybookPrompt(server, p.id);
-  server.registerPrompt('new-campaign', {
-    title: 'New campaign', description: 'Start a new campaign with promptpaint',
-    argsSchema: { idea: z.string().optional() },
-  }, ({ idea }) => ({
-    messages: [{ role: 'user', content: { type: 'text', text: `Use promptpaint. Call get_state first. Then start a new campaign${idea ? ` for: ${idea}` : ''}.` } }],
-  }));
+  registerKnowledge(server);
   return server;
 }
 

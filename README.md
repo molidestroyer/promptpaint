@@ -14,6 +14,7 @@ You tell Claude what you want. promptpaint makes the image on your own computer,
 - **Carousels.** Automatic slide numbers, a post text with hashtags, ZIP for Instagram and PDF for LinkedIn.
 - **Send to your phone.** A QR code opens the images and the text on your phone (same Wi-Fi, 15 minutes). Or copy the image, or save to your cloud folder.
 - **Memory.** Say "always put the logo at the top left" once. promptpaint remembers it in the next chats.
+- **Ready from the first chat.** No Claude Project to set up: the **+** menu of Claude has *Make a post*, *Brand interview*, *New campaign*, *Carousel* and *Search the gallery*, and you can attach the design guide, your brand and the gallery catalog. The **promptpaint skill** carries the same know-how ([see below](#the-promptpaint-skill)).
 - **Recurring campaigns.** Save the posts that you make every week as a *playbook* and start them with one click.
 - **Community gallery.** [Search it](https://molidestroyer.github.io/promptpaint-gallery/) by sector, category, format or pack. Each template has a short code (`OFR-009`): say *"install OFR-009"*. Share yours with one pull request.
 - **Private.** Images are made with the Chrome or Edge of your computer. Nothing goes to a server.
@@ -35,6 +36,21 @@ The installers are not signed yet. Windows: "Windows protected your PC" → **Mo
 Update: open the newest installer again (or *Start → promptpaint → Update promptpaint*; on Mac *Applications → promptpaint → Actualizar promptpaint*). Remove: Windows *Settings → Apps → promptpaint*; Mac *Applications → promptpaint → Desinstalar promptpaint*. Your work in the `promptpaint` folder of your user folder is never touched.
 
 **Claude Desktop extension (.mcpb):** download `promptpaint-….mcpb` from the [latest release](https://github.com/molidestroyer/promptpaint/releases/latest) and double-click it (or drag it to **Settings → Extensions**). Use it instead of the installer, not with it. On some Windows computers the double-click does nothing.
+
+## The promptpaint skill
+
+promptpaint brings its know-how to every new chat in two ways:
+
+- **MCP prompts and resources** (any MCP client, nothing to do). Prompts in the **+** menu: `create-post`, `brand-interview`, `new-campaign`, `carousel`, `search-gallery` and one per playbook; titles follow the language of the computer (or `PROMPTPAINT_LANG=es|en`). Resources: `promptpaint://guide/design`, `promptpaint://guide/workflows`, `promptpaint://brand/active`, `promptpaint://gallery/catalog`.
+- **A skill** in the [Agent Skills](https://claude.com/docs/skills/how-to) format: [`skill/promptpaint/`](skill/promptpaint/SKILL.md) (`SKILL.md` + `references/guia-diseno.md` + `references/flujos.md`). The MCP prompts and resources use the same files.
+
+| App | How it gets the skill |
+|---|---|
+| Claude Code | The installer (or `install`) copies it to `~/.claude/skills/promptpaint/`. |
+| Claude Desktop, claude.ai | Upload `promptpaint-skill.zip` once: **Customize → Skills → + → Upload a skill** (code execution on in **Settings → Capabilities**). The installer leaves the ZIP in your `promptpaint` folder; it is also in each [release](https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-skill.zip). |
+| Others (Codex, Cursor, Antigravity) | They use the MCP prompts and the server instructions. |
+
+`node bin/promptpaint.js skill` copies the skill to Claude Code and writes the ZIP; `--zip <file>` chooses where, `--zip-only` skips Claude Code. The uninstall removes the Claude Code copy (only if it is ours).
 
 ## Install from the source on Windows (developers)
 

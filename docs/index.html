@@ -259,6 +259,23 @@
   </div>
 </div></section>
 
+<section id="knowledge"><div class="wrap">
+  <span class="tag" lang="en">Ready from the first chat</span><span class="tag" lang="es">Listo desde el primer chat</span>
+  <h2 lang="en">Your AI already knows how to design</h2><h2 lang="es">Tu IA ya sabe diseñar</h2>
+  <p class="sub" lang="en">No project to set up and nothing to paste. promptpaint brings its know-how with it: a design guide, the steps of each job and your brand.</p>
+  <p class="sub" lang="es">Sin proyectos que preparar ni textos que pegar. promptpaint trae su conocimiento: una guía de diseño, los pasos de cada trabajo y tu marca.</p>
+  <ul class="ticks" lang="en">
+    <li><b>One-click starts</b> in the <b>+</b> menu of Claude: <i>Make a post</i>, <i>Brand interview</i>, <i>New campaign</i>, <i>Carousel</i> and <i>Search the gallery</i>.</li>
+    <li><b>Context you can attach:</b> the design guide, the workflows, your active brand and the gallery catalog with every code.</li>
+    <li><b>The promptpaint skill:</b> the installer adds it to Claude Code. For Claude Desktop or claude.ai, upload <a href="https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-skill.zip">promptpaint-skill.zip</a> once in <b>Customize → Skills → + → Upload a skill</b>.</li>
+  </ul>
+  <ul class="ticks" lang="es">
+    <li><b>Atajos de un clic</b> en el menú <b>+</b> de Claude: <i>Crear post</i>, <i>Entrevista de marca</i>, <i>Campaña nueva</i>, <i>Carrusel</i> y <i>Buscar en la galería</i>.</li>
+    <li><b>Contexto que puedes adjuntar:</b> la guía de diseño, los flujos de trabajo, tu marca activa y el catálogo de la galería con todos los códigos.</li>
+    <li><b>La skill de promptpaint:</b> el instalador la añade a Claude Code. Para Claude Desktop o claude.ai, sube <a href="https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-skill.zip">promptpaint-skill.zip</a> una vez en <b>Personalizar → Skills → + → Subir una skill</b>.</li>
+  </ul>
+</div></section>
+
 <section id="install"><div class="wrap">
   <span class="tag" lang="en">Install</span><span class="tag" lang="es">Instalar</span>
   <h2 lang="en">Ready in two minutes</h2><h2 lang="es">Listo en dos minutos</h2>
@@ -279,6 +296,7 @@
     <button class="tab on" data-pane="p4" type="button"><span lang="en">Update / remove</span><span lang="es">Actualizar / quitar</span></button>
     <button class="tab" data-pane="p1" type="button"><span lang="en">Developers</span><span lang="es">Desarrolladores</span></button>
     <button class="tab" data-pane="p2" type="button">Claude Desktop (.mcpb)</button>
+    <button class="tab" data-pane="p5" type="button">Skill</button>
   </div>
   <div class="pane on" id="p4">
     <ul class="ticks" lang="en">
@@ -314,6 +332,18 @@ node bin/promptpaint.js uninstall     # remove promptpaint from every AI app
     <ol lang="es">
       <li>Descarga <code>promptpaint-….mcpb</code> de la <a href="https://github.com/molidestroyer/promptpaint/releases/latest">última versión</a>.</li>
       <li>Haz doble clic, o arrástralo a <b>Ajustes → Extensiones</b> en Claude Desktop, y pulsa <b>Instalar</b>. Úsalo en lugar del instalador de arriba, no a la vez.</li>
+    </ol>
+  </div>
+  <div class="pane" id="p5">
+    <ol lang="en">
+      <li>Download <a href="https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-skill.zip">promptpaint-skill.zip</a>. The installer also leaves a copy in your <code>promptpaint</code> folder.</li>
+      <li>In Claude Desktop or claude.ai, open <b>Customize → Skills</b>, click <b>+ → Upload a skill</b> and choose the ZIP. Code execution must be on (<b>Settings → Capabilities</b>).</li>
+      <li>Claude Code gets it by itself from the installer (<code>~/.claude/skills/promptpaint</code>). Developers: <code>node bin/promptpaint.js skill</code>.</li>
+    </ol>
+    <ol lang="es">
+      <li>Descarga <a href="https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-skill.zip">promptpaint-skill.zip</a>. El instalador también deja una copia en tu carpeta <code>promptpaint</code>.</li>
+      <li>En Claude Desktop o claude.ai, abre <b>Personalizar → Skills</b>, pulsa <b>+ → Subir una skill</b> y elige el ZIP. La ejecución de código debe estar activada (<b>Ajustes → Capacidades</b>).</li>
+      <li>Claude Code la recibe sola con el instalador (<code>~/.claude/skills/promptpaint</code>). Desarrolladores: <code>node bin/promptpaint.js skill</code>.</li>
     </ol>
   </div>
 </div></section>
