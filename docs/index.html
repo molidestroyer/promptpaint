@@ -267,12 +267,12 @@
   <ul class="ticks" lang="en">
     <li><b>One-click starts</b> in the <b>+</b> menu of Claude: <i>Make a post</i>, <i>Brand interview</i>, <i>New campaign</i>, <i>Carousel</i> and <i>Search the gallery</i>.</li>
     <li><b>Context you can attach:</b> the design guide, the workflows, your active brand and the gallery catalog with every code.</li>
-    <li><b>The promptpaint skill:</b> the installer adds it to Claude Code. For Claude Desktop or claude.ai, upload <a href="https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-skill.zip">promptpaint-skill.zip</a> once: <a href="#install" data-pane-link="p5">see the 3 steps</a>.</li>
+    <li><b>Nothing to upload:</b> all of this comes with the connection. Advanced users can also add the <b>promptpaint skill</b> (the installer puts it in Claude Code; for Claude Desktop or claude.ai, upload <a href="https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-skill.zip">promptpaint-skill.zip</a> once: <a href="#install" data-pane-link="p5">see how</a>).</li>
   </ul>
   <ul class="ticks" lang="es">
     <li><b>Atajos de un clic</b> en el menú <b>+</b> de Claude: <i>Crear post</i>, <i>Entrevista de marca</i>, <i>Campaña nueva</i>, <i>Carrusel</i> y <i>Buscar en la galería</i>.</li>
     <li><b>Contexto que puedes adjuntar:</b> la guía de diseño, los flujos de trabajo, tu marca activa y el catálogo de la galería con todos los códigos.</li>
-    <li><b>La skill de promptpaint:</b> el instalador la añade a Claude Code. Para Claude Desktop o claude.ai, sube <a href="https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-skill.zip">promptpaint-skill.zip</a> una vez: <a href="#install" data-pane-link="p5">mira los 3 pasos</a>.</li>
+    <li><b>Nada que subir:</b> todo esto llega con la conexión. Los usuarios avanzados pueden añadir además la <b>skill de promptpaint</b> (el instalador la pone en Claude Code; para Claude Desktop o claude.ai, sube <a href="https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-skill.zip">promptpaint-skill.zip</a> una vez: <a href="#install" data-pane-link="p5">mira cómo</a>).</li>
   </ul>
 </div></section>
 
@@ -288,7 +288,7 @@
   <div class="after">
     <div class="step"><h3 lang="en">Open the file</h3><h3 lang="es">Abre el archivo</h3><p lang="en">Double-click what you downloaded and click Next until it ends.</p><p lang="es">Haz doble clic en lo que has descargado y pulsa Siguiente hasta el final.</p></div>
     <div class="step"><h3 lang="en">It sets up your AI</h3><h3 lang="es">Configura tu IA</h3><p lang="en">It finds your AI apps and connects promptpaint. If Claude Desktop is open, it closes it for a moment and opens it again.</p><p lang="es">Busca tus apps de IA y conecta promptpaint. Si Claude Desktop está abierto, lo cierra un momento y lo vuelve a abrir.</p></div>
-    <div class="step"><h3 lang="en">Ask for a post</h3><h3 lang="es">Pide un post</h3><p lang="en">At the end, a start guide opens with the last steps. Start a new chat and write: <b>"Make me a post with promptpaint"</b>.</p><p lang="es">Al terminar se abre una guía de inicio con los últimos pasos. Empieza un chat nuevo y escribe: <b>«Hazme un post con promptpaint»</b>.</p></div>
+    <div class="step"><h3 lang="en">Ask for a post</h3><h3 lang="es">Pide un post</h3><p lang="en">At the end, a start guide opens with the first message to copy. Start a new chat and write: <b>"Make me a post with promptpaint"</b>.</p><p lang="es">Al terminar se abre una guía de inicio con el primer mensaje para copiar. Empieza un chat nuevo y escribe: <b>«Hazme un post con promptpaint»</b>.</p></div>
   </div>
   <div class="warn" lang="en"><b>Windows says "Windows protected your PC"?</b> Click <b>More info → Run anyway</b>. <b>Mac says it cannot check the developer?</b> Open <b>System Settings → Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b>. This happens because promptpaint is a free project and its installers are not signed with a paid certificate. The code is public on <a href="https://github.com/molidestroyer/promptpaint">GitHub</a> and the installers are built there.</div>
   <div class="warn" lang="es"><b>¿Windows dice «Windows protegió tu PC»?</b> Pulsa <b>Más información → Ejecutar de todas formas</b>. <b>¿El Mac dice que no puede comprobar el desarrollador?</b> Abre <b>Ajustes del Sistema → Privacidad y seguridad</b>, baja y pulsa <b>Abrir igualmente</b>. Pasa porque promptpaint es un proyecto gratuito y sus instaladores no están firmados con un certificado de pago. El código es público en <a href="https://github.com/molidestroyer/promptpaint">GitHub</a> y los instaladores se construyen allí.</div>
@@ -296,7 +296,7 @@
     <button class="tab on" data-pane="p4" type="button"><span lang="en">Update / remove</span><span lang="es">Actualizar / quitar</span></button>
     <button class="tab" data-pane="p1" type="button"><span lang="en">Developers</span><span lang="es">Desarrolladores</span></button>
     <button class="tab" data-pane="p2" type="button">Claude Desktop (.mcpb)</button>
-    <button class="tab" data-pane="p5" type="button">Skill</button>
+    <button class="tab" data-pane="p5" type="button"><span lang="en">Skill (advanced)</span><span lang="es">Skill (avanzado)</span></button>
   </div>
   <div class="pane on" id="p4">
     <ul class="ticks" lang="en">
@@ -335,15 +335,15 @@ node bin/promptpaint.js uninstall     # remove promptpaint from every AI app
     </ol>
   </div>
   <div class="pane" id="p5">
-    <p lang="en">Only once, for Claude Desktop and claude.ai (Claude Code gets it from the installer by itself):</p>
-    <p lang="es">Solo una vez, para Claude Desktop y claude.ai (Claude Code la recibe sola con el instalador):</p>
+    <p lang="en"><b>Optional.</b> promptpaint works without it: the connection already brings its instructions and shortcuts. The skill adds the full design guide as a Claude skill. Only once, for Claude Desktop and claude.ai (Claude Code gets it from the installer by itself):</p>
+    <p lang="es"><b>Opcional.</b> promptpaint funciona sin ella: la conexión ya trae sus instrucciones y atajos. La skill añade la guía de diseño completa como skill de Claude. Solo una vez, para Claude Desktop y claude.ai (Claude Code la recibe sola con el instalador):</p>
     <ol lang="en">
-      <li>Get the file <b>promptpaint-skill.zip</b>. The installer leaves it in your <code>promptpaint</code> folder and, at the end, can show it to you. Or <a href="https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-skill.zip">download it</a>.</li>
+      <li>Get the file <b>promptpaint-skill.zip</b>. The installer leaves it in your <code>promptpaint</code> folder. Or <a href="https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-skill.zip">download it</a>.</li>
       <li>Open <a href="https://claude.ai/customize/skills">claude.ai/customize/skills</a> with your Claude account. It is the <b>Customize → Skills</b> page of Claude.</li>
       <li>Click <b>+</b>, then <b>Create skill → Upload a skill</b>, and choose the ZIP. Do not unzip it.</li>
     </ol>
     <ol lang="es">
-      <li>Ten a mano el archivo <b>promptpaint-skill.zip</b>. El instalador lo deja en tu carpeta <code>promptpaint</code> y, al terminar, te lo puede mostrar. O <a href="https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-skill.zip">descárgalo</a>.</li>
+      <li>Ten a mano el archivo <b>promptpaint-skill.zip</b>. El instalador lo deja en tu carpeta <code>promptpaint</code>. O <a href="https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-skill.zip">descárgalo</a>.</li>
       <li>Abre <a href="https://claude.ai/customize/skills">claude.ai/customize/skills</a> con tu cuenta de Claude. Es la página <b>Customize → Skills</b> de Claude (con Claude en español, los nombres pueden salir traducidos).</li>
       <li>Pulsa <b>+</b>, luego <b>Create skill → Upload a skill</b>, y elige el ZIP. No lo descomprimas.</li>
     </ol>

@@ -110,3 +110,13 @@ it says there is no template for that format.
 ## Rule 10: support and updates
 
 If a tool result has a support note or an update note, show it once, in one short friendly line, at the end of your message.
+
+## Rule 11: design basics
+
+- One idea per image: one big thing first (title or photo), at most one second message and one call to action.
+- Title of 2-8 words. `*word*` in the accent color on 1-2 key words only. Prices and numbers big and alone.
+- Call to action with a verb ("Book", "Write to us"). Only one. No text too small to read on a phone.
+- 9:16: keep the top 180 px and the bottom 250 px free (app buttons). Default format for the feed: 4:5.
+- Real photos of the user's work before stock photos. No text over a face or the product.
+- Accent color only for what matters (price, key word, button). If everything is accent, nothing stands out.
+- The full guide is in the resources `promptpaint://guide/design` and `promptpaint://guide/workflows`.

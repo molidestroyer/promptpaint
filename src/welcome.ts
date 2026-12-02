@@ -1,23 +1,18 @@
 // The "start here" guide that the installers open at the end: a local HTML page for people who are not
-// technical. Big numbered steps, a Copy button for the first message, and (for Claude Desktop) the one-time
-// upload of the promptpaint skill: a button to the Skills page of Claude and a button that copies the path
-// of the ZIP (to paste in the file window). One file, no network, no external fonts or scripts.
+// technical. Two big numbered steps (open Claude with a new chat; paste the first message, with a Copy
+// button). promptpaint works without the skill (the server sends its instructions, prompts and resources),
+// so the skill upload is not a step here: it is an optional extra on the website.
+// One file, no network, no external fonts or scripts.
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Lang } from './setup.js';
 import { home } from './store.js';
 
 export const WELCOME_FILE = 'promptpaint-start.html';
-/** Where a person uploads a skill (Customize → Skills of claude.ai; the same account works in Claude Desktop). */
-export const SKILLS_URL = 'https://claude.ai/customize/skills';
 export const LANDING_URL = 'https://molidestroyer.github.io/promptpaint/';
 
 export interface WelcomeOptions {
   lang: Lang;
-  /** The skill ZIP to upload (Claude Desktop / claude.ai). No ZIP = no skill step. */
-  skillZip?: string | undefined;
-  /** The skill is already in Claude Code. */
-  claudeCode?: boolean;
   /** The AI apps that promptpaint was connected to (display names). */
   apps: string[];
 }
@@ -27,18 +22,8 @@ const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeA
 const T = {
   es: {
     title: 'promptpaint está listo',
-    lead: 'Unos pasos y a crear imágenes con tu marca.',
+    lead: 'Dos pasos y a crear imágenes con tu marca.',
     connected: (apps: string) => `Conectado a: ${apps}.`,
-    skillH: 'Enseña a Claude a diseñar',
-    skillOnce: 'Solo una vez',
-    skillP: 'Así Claude conoce las buenas prácticas de diseño de promptpaint desde el primer chat.',
-    skill1: 'Pulsa <b>Abrir Skills de Claude</b>. Se abre la página de Skills con tu cuenta de Claude.',
-    skill2: 'Pulsa <b>+</b>, luego <b>Create skill</b> y después <b>Upload a skill</b> (si tu Claude está en español, verás estos nombres traducidos).',
-    skill3: 'Elige el archivo <b>promptpaint-skill.zip</b>. Para encontrarlo: pulsa <b>Copiar la ruta</b> y pégala en la ventana de elegir archivo (en Windows con Ctrl+V en «Nombre»; en Mac pulsa Cmd+Mayús+G y pega).',
-    openSkills: 'Abrir Skills de Claude',
-    copyPath: 'Copiar la ruta',
-    noSkills: '¿No ves Skills? En Claude, abre Ajustes → Capacidades y activa «Code execution and file creation».',
-    codeHas: 'En Claude Code ya está: no tienes que hacer nada.',
     openH: 'Abre Claude y empieza un chat nuevo',
     openP: 'En Claude Desktop pulsa <b>Nuevo chat</b>. promptpaint ya está conectado.',
     askH: 'Pide tu primera imagen',
@@ -49,23 +34,12 @@ const T = {
     askNote: 'La primera vez, Claude te hará unas preguntas sobre tu negocio (nombre, colores, logo) para crear tu marca. Después, cada imagen la usa.',
     tipsH: 'Atajos',
     tips: 'En el menú <b>+</b> del chat tienes atajos de promptpaint: Crear post, Carrusel, Campaña nueva, Entrevista de marca y Buscar en la galería.',
-    file: 'Archivo',
     more: 'Más ayuda en la web de promptpaint',
   },
   en: {
     title: 'promptpaint is ready',
-    lead: 'A few steps and you are making images in your brand.',
+    lead: 'Two steps and you are making images in your brand.',
     connected: (apps: string) => `Connected to: ${apps}.`,
-    skillH: 'Teach Claude to design',
-    skillOnce: 'Only once',
-    skillP: 'Then Claude knows the design best practices of promptpaint from the first chat.',
-    skill1: 'Click <b>Open Claude Skills</b>. The Skills page opens with your Claude account.',
-    skill2: 'Click <b>+</b>, then <b>Create skill</b>, then <b>Upload a skill</b>.',
-    skill3: 'Choose the file <b>promptpaint-skill.zip</b>. To find it: click <b>Copy the path</b> and paste it in the file window (on Windows with Ctrl+V in "File name"; on Mac press Cmd+Shift+G and paste).',
-    openSkills: 'Open Claude Skills',
-    copyPath: 'Copy the path',
-    noSkills: 'No Skills there? In Claude, open Settings → Capabilities and turn on "Code execution and file creation".',
-    codeHas: 'Claude Code already has it: nothing to do there.',
     openH: 'Open Claude and start a new chat',
     openP: 'In Claude Desktop click <b>New chat</b>. promptpaint is already connected.',
     askH: 'Ask for your first image',
@@ -76,7 +50,6 @@ const T = {
     askNote: 'The first time, Claude asks a few questions about your business (name, colors, logo) to make your brand. Then every image uses it.',
     tipsH: 'Shortcuts',
     tips: 'The <b>+</b> menu of the chat has promptpaint shortcuts: Make a post, Carousel, New campaign, Brand interview and Search the gallery.',
-    file: 'File',
     more: 'More help on the promptpaint website',
   },
 } as const;
@@ -84,15 +57,6 @@ const T = {
 export function welcomeHtml(o: WelcomeOptions): string {
   const t = T[o.lang];
   const steps: string[] = [];
-  if (o.skillZip) {
-    steps.push(`<li class="step"><h2>${t.skillH} <span class="pill">${t.skillOnce}</span></h2>
-  <p>${t.skillP}</p>
-  <ol class="sub"><li>${t.skill1}</li><li>${t.skill2}</li><li>${t.skill3}</li></ol>
-  <div class="row"><a class="btn primary" href="${SKILLS_URL}" target="_blank" rel="noopener">${t.openSkills}</a>
-  <button class="btn" type="button" data-copy="${esc(o.skillZip)}" data-done="${t.copied}">${t.copyPath}</button></div>
-  <p class="path">${t.file}: <code>${esc(o.skillZip)}</code></p>
-  <p class="note">${t.noSkills}${o.claudeCode ? ` ${t.codeHas}` : ''}</p></li>`);
-  }
   steps.push(`<li class="step"><h2>${t.openH}</h2><p>${t.openP}</p></li>`);
   steps.push(`<li class="step"><h2>${t.askH}</h2><p>${t.askP}</p>
   <div class="prompt"><span>${t.prompt}</span><button class="btn primary" type="button" data-copy="${t.prompt}" data-done="${t.copied}">${t.copy}</button></div>

@@ -87,16 +87,14 @@ test('setup on macOS: closes Claude Desktop, configures the apps found, opens it
   assert.equal(cc.numStartups, 3, 'Claude Code settings kept');
   assert.ok(fs.existsSync(path.join(h, '.claude', 'skills', 'promptpaint', 'SKILL.md')), 'skill installed in Claude Code');
   assert.match(text, /skill de promptpaint .* instalada en Claude Code/);
-  assert.match(text, /subir la skill/);
   assert.match(text, /Hazme un post con promptpaint/);
   assert.ok(fs.existsSync(path.join(h, 'promptpaint', 'promptpaint-skill.zip')), 'skill ZIP for Claude Desktop');
   assert.equal(r.guide, path.join(h, 'promptpaint', 'promptpaint-start.html'));
   assert.match(text, /Guía de inicio/);
   const guide = fs.readFileSync(r.guide ?? '', 'utf8');
-  assert.match(guide, /claude\.ai\/customize\/skills/);
   assert.match(guide, /data-copy="Hazme un post con promptpaint"/);
-  assert.ok(guide.includes(`data-copy="${r.skillZip ?? '-'}"`), 'the path of the ZIP can be copied');
-  assert.match(guide, /En Claude Code ya está/);
+  assert.doesNotMatch(guide, /skill/i, 'the skill is optional: not a step of the guide');
+  assert.equal((guide.match(/<li class="step">/g) ?? []).length, 2);
 
   // macOS window at the end: the default (last) button opens the guide.
   const mac = fakeSys('darwin', false);
@@ -190,13 +188,11 @@ test('installer build: Node.js archives and their SHA-256 check', () => {
   assert.throws(() => shaFor(list, 'node-v24.1.0-darwin-x64.tar.gz'), /not in SHASUMS256/);
 });
 
-test('start guide: no skill step without Claude Desktop; texts are escaped', () => {
-  const html = welcomeHtml({ lang: 'en', apps: ['Cursor <x>'] });
-  assert.doesNotMatch(html, /customize\/skills" target/);
+test('start guide: two steps, texts are escaped', () => {
+  const html = welcomeHtml({ lang: 'en', apps: ['Cursor <x>', "o'brien"] });
   assert.match(html, /data-copy="Make me a post with promptpaint"/);
   assert.match(html, /Cursor &#60;x&#62;/);
-  const withZip = welcomeHtml({ lang: 'es', apps: [], skillZip: ['C:', 'Users', "o'brien", 'promptpaint', 'promptpaint-skill.zip'].join('\\') });
-  assert.match(withZip, /o&#39;brien/);
-  assert.doesNotMatch(withZip, /o'brien/);
-  assert.match(withZip, /<html lang="es">/);
+  assert.match(html, /o&#39;brien/);
+  assert.equal((html.match(/<li class="step">/g) ?? []).length, 2);
+  assert.match(welcomeHtml({ lang: 'es', apps: [] }), /<html lang="es">/);
 });

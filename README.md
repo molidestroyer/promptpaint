@@ -14,7 +14,7 @@ You tell Claude what you want. promptpaint makes the image on your own computer,
 - **Carousels.** Automatic slide numbers, a post text with hashtags, ZIP for Instagram and PDF for LinkedIn.
 - **Send to your phone.** A QR code opens the images and the text on your phone (same Wi-Fi, 15 minutes). Or copy the image, or save to your cloud folder.
 - **Memory.** Say "always put the logo at the top left" once. promptpaint remembers it in the next chats.
-- **Ready from the first chat.** No Claude Project to set up: the **+** menu of Claude has *Make a post*, *Brand interview*, *New campaign*, *Carousel* and *Search the gallery*, and you can attach the design guide, your brand and the gallery catalog. The **promptpaint skill** carries the same know-how ([see below](#the-promptpaint-skill)).
+- **Ready from the first chat.** No Claude Project to set up: the **+** menu of Claude has *Make a post*, *Brand interview*, *New campaign*, *Carousel* and *Search the gallery*, and you can attach the design guide, your brand and the gallery catalog. Nothing to upload. Advanced users can also add the optional **promptpaint skill** ([see below](#the-promptpaint-skill)).
 - **Recurring campaigns.** Save the posts that you make every week as a *playbook* and start them with one click.
 - **Community gallery.** [Search it](https://molidestroyer.github.io/promptpaint-gallery/) by sector, category, format or pack. Each template has a short code (`OFR-009`): say *"install OFR-009"*. Share yours with one pull request.
 - **Private.** Images are made with the Chrome or Edge of your computer. Nothing goes to a server.
@@ -29,7 +29,7 @@ You need an AI app (Claude Desktop, Claude Code, Codex, Antigravity or Cursor) a
 | **Mac** (Apple chip or Intel) | [promptpaint-mac.pkg](https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-mac.pkg) |
 
 1. Double-click the file and click **Next** until it ends. It finds your AI apps and connects promptpaint to each one. If Claude Desktop is open, it closes it for a moment and opens it again.
-2. A start guide opens (`promptpaint-start.html` in your `promptpaint` folder): big steps, the one-time skill upload for Claude Desktop, and the first message with a **Copy** button. Start a new chat and write: **"Make me a post with promptpaint"**.
+2. A start guide opens (`promptpaint-start.html` in your `promptpaint` folder) with the first message and a **Copy** button. Start a new chat and write: **"Make me a post with promptpaint"**.
 
 The installers are not signed yet. Windows: "Windows protected your PC" → **More info → Run anyway**. Mac: **System Settings → Privacy & Security → Open Anyway**. Details and what signing would cost: [installer/README.md](installer/README.md).
 
@@ -47,7 +47,7 @@ promptpaint brings its know-how to every new chat in two ways:
 | App | How it gets the skill |
 |---|---|
 | Claude Code | The installer (or `install`) copies it to `~/.claude/skills/promptpaint/`. |
-| Claude Desktop, claude.ai | Upload `promptpaint-skill.zip` once at [claude.ai/customize/skills](https://claude.ai/customize/skills): **+ → Create skill → Upload a skill** (code execution on: **Settings → Capabilities → Code execution and file creation**). The start guide that the installer opens at the end shows these steps with buttons. The installer leaves the ZIP in your `promptpaint` folder; it is also in each [release](https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-skill.zip). |
+| Claude Desktop, claude.ai | Optional, for advanced users (promptpaint works without it): upload `promptpaint-skill.zip` once at [claude.ai/customize/skills](https://claude.ai/customize/skills): **+ → Create skill → Upload a skill** (code execution on: **Settings → Capabilities → Code execution and file creation**). The installer leaves the ZIP in your `promptpaint` folder; it is also in each [release](https://github.com/molidestroyer/promptpaint/releases/latest/download/promptpaint-skill.zip). |
 | Others (Codex, Cursor, Antigravity) | They use the MCP prompts and the server instructions. |
 
 `node bin/promptpaint.js skill` copies the skill to Claude Code and writes the ZIP; `--zip <file>` chooses where, `--zip-only` skips Claude Code. The uninstall removes the Claude Code copy (only if it is ours).

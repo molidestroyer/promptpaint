@@ -134,7 +134,6 @@ const T = {
     data: 'Tus marcas, campañas e imágenes siguen en la carpeta promptpaint de tu usuario. Bórrala si ya no las quieres.',
     failed: (msg: string) => `✖ No se ha podido configurar: ${msg}`,
     skillCode: 'La skill de promptpaint (guía de diseño y flujos) está instalada en Claude Code.',
-    skillZip: 'Falta un paso para Claude Desktop: subir la skill de promptpaint. La guía de inicio te lo enseña.',
     guide: (file: string) => `Guía de inicio, con los pasos y el mensaje para copiar: ${file}`,
     openGuide: 'Abrir la guía de inicio',
     ok: 'Listo',
@@ -153,7 +152,6 @@ const T = {
     data: 'Your brands, campaigns and images stay in the promptpaint folder of your user folder. Delete it if you no longer want them.',
     failed: (msg: string) => `✖ The setup failed: ${msg}`,
     skillCode: 'The promptpaint skill (design guide and workflows) is installed in Claude Code.',
-    skillZip: 'One more step for Claude Desktop: upload the promptpaint skill. The start guide shows you how.',
     guide: (file: string) => `Start guide, with the steps and the message to copy: ${file}`,
     openGuide: 'Open the start guide',
     ok: 'Done',
@@ -180,8 +178,8 @@ const browserFound = (): boolean => {
   try { findBrowser(); return true; } catch { return false; }
 };
 
-/** The skill: copied to Claude Code when it is there, and a ZIP to upload for Claude Desktop / claude.ai.
- *  A problem here never fails the setup: the MCP server works without the skill. */
+/** The skill: copied to Claude Code when it is there, and a ZIP in the data folder for people who want to
+ *  upload it to Claude Desktop / claude.ai (optional: the MCP server works without it). Never fails the setup. */
 function setupSkill(results: InstallResult[]): { claudeCode: boolean; zip?: string } {
   let claudeCode = false;
   let zip: string | undefined;
@@ -222,10 +220,9 @@ export async function runSetup({ closeApps, lang, sys = realSys, hasBrowser = br
   lines.push(t.next);
   const skill = setupSkill(results);
   if (skill.claudeCode) lines.push(t.skillCode);
-  if (skill.zip) lines.push(t.skillZip);
   let guide: string | undefined;
   try {
-    guide = writeWelcome({ lang, skillZip: skill.zip, claudeCode: skill.claudeCode, apps: names(results.map((r) => r.client)).split(', ') });
+    guide = writeWelcome({ lang, apps: names(results.map((r) => r.client)).split(', ') });
     lines.push(t.guide(guide));
   } catch { /* no data folder: the text above is enough */ }
   return { ok, lines, results, ...(skill.zip ? { skillZip: skill.zip } : {}), ...(guide ? { guide } : {}) };

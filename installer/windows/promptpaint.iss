@@ -53,8 +53,6 @@ es.UpdateIcon=Actualizar promptpaint
 en.UpdateIcon=Update promptpaint
 es.UninstallIcon=Desinstalar promptpaint
 en.UninstallIcon=Uninstall promptpaint
-es.ShowSkillZip=Mostrar el archivo de la skill en la carpeta
-en.ShowSkillZip=Show the skill file in its folder
 es.OpenGuide=Abrir la guía de inicio (recomendado)
 en.OpenGuide=Open the start guide (recommended)
 
@@ -72,10 +70,9 @@ Name: "{autoprograms}\promptpaint\{cm:UpdateIcon}"; Filename: "{app}\runtime\nod
 Name: "{autoprograms}\promptpaint\{cm:UninstallIcon}"; Filename: "{uninstallexe}"
 
 [Run]
-; Last page: open the start guide (big steps, the first message to copy, the skill upload) and, if wanted,
-; show the skill ZIP. `setup` writes both into %USERPROFILE%\promptpaint.
+; Last page: open the start guide (big steps and the first message to copy). `setup` writes it into
+; %USERPROFILE%\promptpaint.
 Filename: "{code:DataFile|promptpaint-start.html}"; Description: "{cm:OpenGuide}"; Flags: postinstall shellexec nowait skipifsilent; Check: DataFileExists('promptpaint-start.html')
-Filename: "{win}\explorer.exe"; Parameters: "/select,""{code:DataFile|promptpaint-skill.zip}"""; Description: "{cm:ShowSkillZip}"; Flags: postinstall nowait skipifsilent unchecked; Check: DataFileExists('promptpaint-skill.zip')
 
 [UninstallRun]
 Filename: "{app}\runtime\node.exe"; Parameters: """{app}\bin\promptpaint.js"" uninstall --close-apps"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveFromAIApps"
@@ -123,7 +120,7 @@ begin
   begin
     WizardForm.FinishedLabel.Caption := ResultText;
     WizardForm.AdjustLabelHeight(WizardForm.FinishedLabel);
-    // The skill boxes go under the (long) result text, not on top of it.
+    // The box goes under the (long) result text, not on top of it.
     WizardForm.RunList.Top := WizardForm.FinishedLabel.Top + WizardForm.FinishedLabel.Height + ScaleY(12);
   end;
 end;
