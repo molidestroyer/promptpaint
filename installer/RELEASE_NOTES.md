@@ -1,5 +1,7 @@
 ## What's new
 
+- Windows: updating no longer fails with "Access denied" on node.exe when an AI app has promptpaint open (the installer closes it first)
+- Windows: the start guide opens at the end even if connecting the AI apps had a problem
 - Antigravity: promptpaint now shows up in the current Antigravity (it moved its MCP settings file)
 - The start guide shows only the steps of the AI apps you have
 - Share online: a link and QR that work anywhere (mobile data, your client), read-only, and stop by themselves
@@ -13,6 +15,8 @@
 
 ## Novedades
 
+- Windows: actualizar ya no falla con "Acceso denegado" en node.exe cuando una app de IA tiene promptpaint abierto (el instalador lo cierra antes)
+- Windows: la guía de inicio se abre al final aunque haya fallado la conexión con las apps de IA
 - Antigravity: promptpaint ya aparece en el Antigravity actual (cambió dónde guarda su configuración MCP)
 - La guía de inicio muestra solo los pasos de las apps de IA que tienes
 - Compartir online: un enlace y un QR que funcionan en cualquier sitio (datos móviles, tu cliente), solo para ver, y se apagan solos
