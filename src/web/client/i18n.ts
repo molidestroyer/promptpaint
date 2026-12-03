@@ -110,6 +110,11 @@ export const TEXT = {
     railIcon: 'Icon', addIconHelp: 'Add an icon in your brand colors', iconsTitle: 'Icons', iconsHelp: 'Line icons in your brand color. Search in English or Spanish; click one to add it.',
     iconSearch: 'Search: truck, price, star…', iconNone: 'No icon for these words. Try other words, in English.', iconsCredit: 'Icons: Lucide (lucide.dev), free to use (ISC license).',
     iconTitle: 'Icon', iconColor: 'Color (brand colors follow your brand)', iconChange: 'Another icon',
+    cutoutButton: 'Remove background', cutoutTitle: 'Remove the background',
+    cutoutHelp: 'Takes away a plain background (white or one color) so the logo looks clean on any slide. It works on your computer, nothing is sent anywhere.',
+    cutoutWorking: 'Working on it…', cutoutHoles: 'Also clear the inside of letters (O, A, e…). Turn it off if white parts of your logo vanish.',
+    cutoutSave: 'Use this one', cutoutBack: 'Back', cutoutSaved: 'Done: the background is transparent', cutoutAlready: 'This picture is already transparent: only the empty border was cut.',
+    lightMake: 'Make from main logo', lightRemake: 'Make again from main logo', lightMakeHelp: 'A white copy of your main logo, for dark backgrounds', lightMade: 'White logo ready',
   },
   es: {
     campaigns: 'Campañas', archived: 'Archivadas', reset: 'Restablecer', download: 'Descargar PNG',
@@ -205,6 +210,11 @@ export const TEXT = {
     railIcon: 'Icono', addIconHelp: 'Añadir un icono con los colores de tu marca', iconsTitle: 'Iconos', iconsHelp: 'Iconos de línea en el color de tu marca. Busca en español o en inglés; haz clic en uno para añadirlo.',
     iconSearch: 'Buscar: camión, precio, estrella…', iconNone: 'No hay iconos con esas palabras. Prueba otras, también en inglés.', iconsCredit: 'Iconos: Lucide (lucide.dev), de uso libre (licencia ISC).',
     iconTitle: 'Icono', iconColor: 'Color (los colores de marca siguen a tu marca)', iconChange: 'Otro icono',
+    cutoutButton: 'Quitar fondo', cutoutTitle: 'Quitar el fondo',
+    cutoutHelp: 'Quita un fondo liso (blanco o de un color) para que el logo quede limpio en cualquier diapositiva. Se hace en tu ordenador, no se envía nada.',
+    cutoutWorking: 'Un momento…', cutoutHoles: 'Quitar también el interior de las letras (O, A, e…). Desmárcalo si desaparecen partes blancas de tu logo.',
+    cutoutSave: 'Usar este', cutoutBack: 'Volver', cutoutSaved: 'Listo: el fondo es transparente', cutoutAlready: 'Esta imagen ya es transparente: solo se ha recortado el borde vacío.',
+    lightMake: 'Crear desde el logo principal', lightRemake: 'Volver a crear desde el principal', lightMakeHelp: 'Una copia en blanco de tu logo principal, para fondos oscuros', lightMade: 'Logo blanco listo',
   },
 } satisfies Record<Lang, Record<string, string>>;
 

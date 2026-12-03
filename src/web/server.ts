@@ -25,7 +25,7 @@ import { checkForUpdate, currentVersion, runUpdate } from '../update.js';
 import { shareToPhone } from './share.js';
 import { ASSETS_DIR, DEFAULT_SKIN_DIR, PKG_ROOT } from '../paths.js';
 import {
-  activeSkin, addBrandAsset, campaignSkin, listBrands, useSkin, brandKit, campaignDir, editBrandAsset, setBrandLogo, type BrandKit, componentDirs, getCampaign, getConfig, getDesign, markSupportShown, MAX_UPLOAD, renderFile, saveUpload,
+  activeSkin, addBrandAsset, campaignSkin, listBrands, useSkin, brandKit, cutoutBrandPicture, makeLightLogo, campaignDir, editBrandAsset, setBrandLogo, type BrandKit, componentDirs, getCampaign, getConfig, getDesign, markSupportShown, MAX_UPLOAD, renderFile, saveUpload,
   slugify, SUPPORT_URL, supportDue, updateSkinLook,
 } from '../store.js';
 import type { Campaign, ComponentManifest, LayerAdjust, ThemeOverride } from '../types.js';
@@ -307,6 +307,18 @@ function handler(token: string, port: number) {
       if (what === 'brand-logo' && (c === 'main' || c === 'light') && req.method === 'POST') {
         const raw = await readRaw(req, MAX_UPLOAD);
         setBrandLogo(c, raw.length ? raw : null);
+        return json(res, kitView());
+      }
+      // Transparent logos: preview (nothing saved) or save; the white logo made from the main one.
+      if (what === 'brand-cutout' && c && req.method === 'POST') {
+        const b = (await readBody(req)) as { holes?: boolean; save?: boolean };
+        const r = await cutoutBrandPicture(c, { holes: b.holes !== false, save: b.save === true });
+        if (b.save) return json(res, kitView());
+        return json(res, { preview: `data:image/png;base64,${r.png.toString('base64')}`, background: r.background });
+      }
+      if (what === 'brand-light-logo' && req.method === 'POST') {
+        const b = (await readBody(req)) as { holes?: boolean };
+        await makeLightLogo({ holes: b.holes !== false });
         return json(res, kitView());
       }
       if (what === 'brand-asset' && req.method === 'POST') {

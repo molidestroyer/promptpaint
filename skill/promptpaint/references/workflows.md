@@ -10,7 +10,8 @@ When `get_state` says `onboardingCompleted: false`. Never make images before.
    - 2 or 3 colors, or a feeling ("calm luxury", "bold and young");
    - the formats that they will use most;
    - what they never want ("no handwriting fonts").
-2. If they have a logo, ask for the path of the file.
+2. If they have a logo, ask for the path of the file. A white or flat background → `transparent_logo` first,
+   then use the transparent file as the logo. No logo yet → offer "Create a logo" (below), never block on it.
 3. Make `skin` (name, handle, sector, colors as hex, Google Fonts names, logo path)
    and a short `BRAND.md` (audience, tone, visual rules, forbidden things). Call `save_skin`.
 4. Say that the brand is ready and ask what the first image is.
@@ -23,6 +24,22 @@ A designer keeps one brand per client (a new interview + `save_skin` with a new 
 its brand, so old campaigns keep their look when another client is active. When the user names a client, `use_skin`
 first (or `create_campaign` with `brand`). For a Claude project per client (Claude Desktop → Projects → New project),
 `project_setup` with that `brand` gives the Name, the "What do you want to work on?" text and the folder for Context.
+
+## Create a logo, transparent logo
+
+promptpaint does not draw pictures; an image AI does, and promptpaint cleans the result.
+
+1. Ask 3 short questions: the name, what the business should feel like, 1 or 2 colors or a symbol.
+2. Write ONE prompt to paste in an image AI (ChatGPT, Gemini, …):
+   `Flat vector logo for "<Name>", <sector>. <symbol>, <minimal / bold / friendly> style. Colors: <colors>.
+   The name "<Name>" in a clean <serif / sans-serif> font next to the symbol. Plain pure white background,
+   no shadows, no gradients, no mockup, no extra text, centered with wide margins, square image.`
+3. When the user sends the file: `transparent_logo` (background away, white version for dark backgrounds,
+   both saved in the brand). LOOK at the preview: if white parts of the logo vanished, call it again with `holes: false`.
+4. A busy background (photo, gradient, mockup) is refused: ask for the picture again on a plain white background.
+   Misspelled name → ask the image AI again, or keep only the symbol and let promptpaint write the name.
+
+In the editor the same is in My brand → Remove background, and "Make from main logo" for the white one.
 
 ## Make a post
 

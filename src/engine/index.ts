@@ -32,3 +32,6 @@ export function exampleProps(component: Component): Record<string, string> {
   for (const p of component.params) if (p.example) out[p.key] = p.example;
   return out;
 }
+export { makeTransparent, makeWhiteVersion, cutoutPixels, recolorPixels, trimTransparent, CutoutError, type CutoutOptions } from './cutout.js';
+export { imageToPng, imageMime, transparentPreview } from './render.js';
+export { decodePng, encodePng } from './png.js';

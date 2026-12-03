@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { BUILTIN_DIR, isFormat, loadSkin } from './engine/index.js';
+import { BUILTIN_DIR, isFormat, loadSkin, makeTransparent, makeWhiteVersion, type CutoutOptions } from './engine/index.js';
 import { DEFAULT_SKIN_DIR } from './paths.js';
 import type { Campaign, Config, Design, Playbook, Skin } from './types.js';
 
@@ -191,6 +191,44 @@ export function editBrandAsset(id: string, change: { name?: string } | null): Sk
     if (!label) throw new Error('The name is empty');
     return { ...raw, assets: assets.map((a) => (a.id === id ? { ...a, name: label } : a)) };
   });
+}
+
+// ── transparent logos: take away a plain background (engine/cutout.ts) ──────
+/** The file of a brand picture: logo, logo-light or a library id. */
+function brandPictureFile(id: string): string {
+  const k = brandKit();
+  const file = id === 'logo' ? k.logo : id === 'logo-light' ? k.logoLight : k.assets.find((a) => a.id === id)?.file ?? null;
+  if (!file) throw new Error(`No brand picture "${id}"`);
+  const abs = path.isAbsolute(file) ? file : path.join(activeSkin().dir, file);
+  if (!fs.existsSync(abs)) throw new Error(`The file of "${id}" is missing`);
+  return abs;
+}
+
+/**
+ * A brand picture without its plain background. Without save it is only a preview (nothing changes);
+ * with save it replaces the picture (a new file: old PNGs keep the old one).
+ */
+export async function cutoutBrandPicture(id: string, opts: CutoutOptions & { save?: boolean } = {}): Promise<{ png: Buffer; background: string | null }> {
+  const t = await makeTransparent(fs.readFileSync(brandPictureFile(id)), opts);
+  if (opts.save) {
+    if (id === 'logo' || id === 'logo-light') setBrandLogo(id === 'logo' ? 'main' : 'light', t.png);
+    else {
+      editSkin((raw, dir) => {
+        const name = `assets/${id}-${crypto.createHash('sha256').update(t.png).digest('hex').slice(0, 8)}.png`;
+        fs.mkdirSync(path.join(dir, 'assets'), { recursive: true });
+        fs.writeFileSync(path.join(dir, name), t.png);
+        return { ...raw, assets: (raw.assets ?? []).map((a) => (a.id === id ? { ...a, file: name } : a)) };
+      });
+    }
+  }
+  return { png: t.png, background: t.background };
+}
+
+/** The white logo for dark backgrounds, made from the main logo (its background is taken away first). */
+export async function makeLightLogo(opts: CutoutOptions = {}): Promise<Buffer> {
+  const png = await makeWhiteVersion(fs.readFileSync(brandPictureFile('logo')), opts);
+  setBrandLogo('light', png);
+  return png;
 }
 
 const UPLOAD_TYPES: { ext: string; test: (b: Buffer) => boolean }[] = [

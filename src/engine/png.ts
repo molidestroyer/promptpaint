@@ -58,3 +58,47 @@ export function meanColor(px: Pixels): [number, number, number] {
   }
   return n ? [r / n, g / n, b / n] : [0, 0, 0];
 }
+
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc(buf: Buffer): number {
+  let c = 0xffffffff;
+  for (const b of buf) c = (CRC_TABLE[(c ^ b) & 0xff] ?? 0) ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function chunk(type: string, body: Buffer): Buffer {
+  const head = Buffer.alloc(8);
+  head.writeUInt32BE(body.length, 0);
+  head.write(type, 4, 'ascii');
+  const tail = Buffer.alloc(4);
+  tail.writeUInt32BE(crc(Buffer.concat([head.subarray(4), body])), 0);
+  return Buffer.concat([head, body, tail]);
+}
+
+/** 8-bit RGBA (or RGB) pixels → PNG file. */
+export function encodePng(px: Pixels): Buffer {
+  if (px.channels !== 3 && px.channels !== 4) throw new Error('encodePng: 3 or 4 channels');
+  const stride = px.width * px.channels;
+  const raw = Buffer.alloc((stride + 1) * px.height);
+  for (let y = 0; y < px.height; y++) {
+    raw[y * (stride + 1)] = 0;
+    raw.set(px.data.subarray(y * stride, (y + 1) * stride), y * (stride + 1) + 1);
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(px.width, 0);
+  ihdr.writeUInt32BE(px.height, 4);
+  ihdr[8] = 8; ihdr[9] = px.channels === 4 ? 6 : 2; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0)),
+  ]);
+}

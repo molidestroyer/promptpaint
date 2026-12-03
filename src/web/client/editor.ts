@@ -1759,6 +1759,8 @@ async function showBrandHub(): Promise<void> {
     const pic = has ? el('img', { src: brandFileUrl(id), alt: '' }) : el('div', { className: 'ph', textContent: '—' });
     return el('div', { className: `logo-slot${which === 'light' ? ' dark' : ''}` }, [pic, el('b', { textContent: name }), el('div', { className: 'row' }, [
       button(t('upload'), () => pickPhoto({ kind: 'logo', which })),
+      has ? button(`✨ ${t('cutoutButton')}`, () => void showCutout(id, name), { title: t('cutoutHelp') }) : '',
+      which === 'light' && k.logo ? button(`⚪ ${has ? t('lightRemake') : t('lightMake')}`, () => void makeLight(), { title: t('lightMakeHelp') }) : '',
       has ? button(t('removeIt'), () => void send(() => api<Kit>(`/api/brand-logo/${which}`, { method: 'POST', body: '' })).then((x) => { takeKit(x); void showBrandHub(); })) : '',
     ])]);
   };
@@ -1772,7 +1774,8 @@ async function showBrandHub(): Promise<void> {
       if (ok) void send(() => api<Kit>(`/api/brand-asset/${enc(a.id)}`, { method: 'POST', body: JSON.stringify({ action: 'remove' }) })).then(takeKit).catch((e: Error) => toast(e.message));
       void showBrandHub();
     }), { className: 'icon del', title: t('removeIt') });
-    return el('div', { className: 'asset' }, [el('img', { src: brandFileUrl(a.id), alt: '' }), name, del]);
+    const cut = button('✨', () => void showCutout(a.id, a.name), { className: 'icon cut', title: t('cutoutButton') });
+    return el('div', { className: 'asset' }, [el('img', { src: brandFileUrl(a.id), alt: '' }), name, del, cut]);
   });
   modal([
     el('h2', { textContent: `🎨 ${t('myBrand')} · ${k.name}` }),
@@ -1792,6 +1795,50 @@ async function showBrandHub(): Promise<void> {
       ]),
     ]),
   ]);
+}
+
+/** The white logo for dark backgrounds, made from the main logo. */
+async function makeLight(): Promise<void> {
+  toast(t('cutoutWorking'));
+  try {
+    takeKit(await send(() => api<Kit>('/api/brand-light-logo', { method: 'POST', body: JSON.stringify({ holes: true }) })));
+    toast(t('lightMade'));
+    loadFrame();
+  } catch (e) { toast((e as Error).message); }
+  void showBrandHub();
+}
+
+/** "Remove background": a preview on light and dark, then save (the picture is replaced) or go back. */
+async function showCutout(id: string, name: string): Promise<void> {
+  const holes = el('input', { type: 'checkbox', checked: true });
+  const area = el('div', { className: 'cutout' }, [el('p', { className: 'help', textContent: t('cutoutWorking') })]);
+  const save = button(`✓ ${t('cutoutSave')}`, () => void send(() => api<Kit>(`/api/brand-cutout/${enc(id)}`, { method: 'POST', body: JSON.stringify({ holes: holes.checked, save: true }) }))
+    .then((x) => { takeKit(x); toast(t('cutoutSaved')); loadFrame(); void showBrandHub(); }).catch((e: Error) => toast(e.message)), { className: 'primary' });
+  save.disabled = true;
+  const run = async (): Promise<void> => {
+    save.disabled = true;
+    try {
+      const r = await api<{ preview: string; background: string | null }>(`/api/brand-cutout/${enc(id)}`, { method: 'POST', body: JSON.stringify({ holes: holes.checked }) });
+      area.replaceChildren(
+        el('div', { className: 'cut-light' }, [el('img', { src: r.preview, alt: '' })]),
+        el('div', { className: 'cut-dark' }, [el('img', { src: r.preview, alt: '' })]),
+        el('div', { className: 'cut-check' }, [el('img', { src: r.preview, alt: '' })]),
+      );
+      if (!r.background) area.append(el('p', { className: 'help', textContent: t('cutoutAlready') }));
+      save.disabled = false;
+    } catch (e) {
+      area.replaceChildren(el('p', { className: 'help warn', textContent: (e as Error).message }));
+    }
+  };
+  holes.onchange = () => void run();
+  modal([
+    el('h2', { textContent: `✨ ${t('cutoutTitle')} · ${name}` }),
+    el('p', { className: 'help', textContent: t('cutoutHelp') }),
+    area,
+    el('label', { className: 'swrow' }, [holes, el('span', { textContent: t('cutoutHoles') })]),
+    el('div', { className: 'row' }, [save, button(t('cutoutBack'), () => void showBrandHub())]),
+  ]);
+  await run();
 }
 
 /** Choose a brand picture (logos + library) or upload a new file. */

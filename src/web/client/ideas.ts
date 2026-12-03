@@ -21,6 +21,16 @@ const COOKBOOK: Pair[] = [
     es: { title: 'Crear mi marca', when: 'La primera vez, o cuando cambie tu marca.', prompt: 'Crea mi marca en promptpaint: mi negocio es [nombre], vendemos [qué], mis colores son [colores]. Te paso mi logo.' },
   },
   {
+    en: {
+      title: 'Create my logo', when: 'No logo yet? Claude writes the prompt for an image AI; promptpaint makes the background transparent.',
+      prompt: 'Help me create a logo for [my business] with promptpaint: ask me 3 short questions, then write a prompt for an image AI (ChatGPT, Gemini…) for a flat logo on a plain white background. When I send you the picture, make its background transparent and save it in my brand with a white version.',
+    },
+    es: {
+      title: 'Crear mi logo', when: '¿Aún sin logo? Claude escribe el prompt para una IA de imágenes; promptpaint deja el fondo transparente.',
+      prompt: 'Ayúdame a crear un logo para [mi negocio] con promptpaint: hazme 3 preguntas cortas y escribe un prompt para una IA de imágenes (ChatGPT, Gemini…) de un logo plano sobre fondo blanco liso. Cuando te pase la imagen, deja su fondo transparente y guárdala en mi marca con una versión en blanco.',
+    },
+  },
+  {
     en: { title: 'Copy a style you like', when: 'Attach a picture you like (a post, an ad, a flyer).', prompt: 'Make a post like this image with promptpaint, but with my brand and this text: [your text].' },
     es: { title: 'Copiar un estilo que te gusta', when: 'Adjunta una imagen que te guste (un post, un anuncio, un cartel).', prompt: 'Hazme con promptpaint un post como esta imagen, pero con mi marca y este texto: [tu texto].' },
   },
@@ -131,8 +141,8 @@ export function editorIdeas(c: IdeaContext, lang: Lang): Recipe[] {
     ? { title: 'Convertirlo en carrusel', when: 'Contar más en varias diapositivas.', prompt: `${w}conviértelo en un carrusel de 4 diapositivas con el mismo estilo.` }
     : { title: 'Turn it into a carousel', when: 'Tell more over several slides.', prompt: `${w}turn it into a 4-slide carousel in the same style.` });
   if (!c.hasLogo) out.push(es
-    ? { title: 'Añadir tu logo', when: 'Tu marca aún no tiene logo.', prompt: 'Quiero añadir mi logo a mi marca de promptpaint. Te lo paso.' }
-    : { title: 'Add your logo', when: 'Your brand has no logo yet.', prompt: 'I want to add my logo to my promptpaint brand. Here it is.' });
+    ? { title: 'Añadir tu logo', when: 'Tu marca aún no tiene logo. ¿No tienes? Pide «Crear mi logo».', prompt: 'Quiero añadir mi logo a mi marca de promptpaint, con el fondo transparente y una versión en blanco. Te lo paso.' }
+    : { title: 'Add your logo', when: 'Your brand has no logo yet. None at all? Ask for "Create my logo".', prompt: 'I want to add my logo to my promptpaint brand, with a transparent background and a white version. Here it is.' });
   out.push(es
     ? { title: 'Añadir iconos', when: 'Iconos pequeños en el color de tu marca junto a los datos clave.', prompt: `${w}añade 2 o 3 iconos pequeños junto a los datos clave, en el color de mi marca.` }
     : { title: 'Add icons', when: 'Small icons in your brand color next to the key facts.', prompt: `${w}add 2 or 3 small icons next to the key facts, in my brand color.` });
