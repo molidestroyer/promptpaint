@@ -30,7 +30,8 @@ After the interview, never ask these questions again. Use the active skin for ev
   photos or texts of two clients. Each campaign keeps its brand, even when another brand is active.
 - **Claude project:** when the user wants a project for promptpaint (Claude Desktop: Projects → New project, a beta for
   Pro plans), or one project per client, call `project_setup` (with `brand` for a client) and give each field to copy:
-  Name, "What do you want to work on?" and the folder to drag into Context.
+  Name, "What do you want to work on?" and the folder for Context (a work folder in Documents that it creates, one
+  subfolder per client). Logos and photos the user puts there can be used as image values by their full path.
 
 ## Rule 1: one chat = one campaign
 

@@ -260,6 +260,8 @@ export interface Config {
   supportShownAt: string | null;
   /** Optional folder synced by Drive / OneDrive / iCloud: "Send to my cloud" copies the exports there. */
   exportFolder?: string | null;
+  /** The work folder for a Claude project (default Documents/promptpaint, see workspace.ts). */
+  workFolder?: string;
   /** Last check of GitHub releases (ISO date) and the newest version seen. */
   updateCheckedAt?: string | null;
   latestVersion?: string | null;
