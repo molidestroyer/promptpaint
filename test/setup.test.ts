@@ -216,3 +216,19 @@ test('start guide: two steps, texts are escaped', () => {
   assert.equal((html.match(/<li class="step">/g) ?? []).length, 4, 'two steps in each language');
   assert.match(welcomeHtml({ lang: 'es', apps: [] }), /<html lang="es" data-lang="es">/);
 });
+
+test('start guide: only the steps of the apps that are installed', () => {
+  const ag = welcomeHtml({ lang: 'en', apps: ['Antigravity'], clients: ['antigravity'] });
+  assert.match(ag, /In <b>Antigravity<\/b> open the agent panel/);
+  assert.match(ag, /Open your AI app and start a new chat/);
+  assert.match(ag, /chatting with your AI/);
+  assert.doesNotMatch(ag, /Claude Desktop|New project|class="tips"/, 'no Claude Desktop project or + menu without Claude Desktop');
+  const both = welcomeHtml({ lang: 'es', apps: ['Claude Desktop', 'Antigravity'], clients: ['claude', 'antigravity', 'antigravity'] });
+  assert.equal((both.match(/<ul class="apps-how">/g) ?? []).length, 2, 'a list of apps in each language');
+  assert.match(both, /En <b>Claude Desktop<\/b> pulsa <b>Nuevo chat<\/b>/);
+  assert.match(both, /En <b>Antigravity<\/b> abre el panel/);
+  assert.match(both, /Nuevo proyecto/);
+  const plain = welcomeHtml({ lang: 'en', apps: [] });
+  assert.match(plain, /Open Claude and start a new chat/);
+  assert.match(plain, /class="tips"/, 'no app known = Claude Desktop, as the installer prepares');
+});

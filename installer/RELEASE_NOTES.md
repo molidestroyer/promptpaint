@@ -1,5 +1,7 @@
 ## What's new
 
+- Antigravity: promptpaint now shows up in the current Antigravity (it moved its MCP settings file)
+- The start guide shows only the steps of the AI apps you have
 - Share online: a link and QR that work anywhere (mobile data, your client), read-only, and stop by themselves
 - A work folder in Documents › promptpaint for your Claude project, with a place for your logos and photos
 - A new start guide: clearer steps, the Claude project form with a Copy button on each field, light and dark mode
@@ -11,6 +13,8 @@
 
 ## Novedades
 
+- Antigravity: promptpaint ya aparece en el Antigravity actual (cambió dónde guarda su configuración MCP)
+- La guía de inicio muestra solo los pasos de las apps de IA que tienes
 - Compartir online: un enlace y un QR que funcionan en cualquier sitio (datos móviles, tu cliente), solo para ver, y se apagan solos
 - Una carpeta de trabajo en Documentos › promptpaint para tu proyecto de Claude, con sitio para tus logos y fotos
 - Una guía de inicio nueva: pasos más claros, el formulario del proyecto de Claude con un botón Copiar en cada campo, modo claro y oscuro

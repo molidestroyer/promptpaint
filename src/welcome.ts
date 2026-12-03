@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Lang } from './setup.js';
+import type { ClientId } from './install.js';
 import { home } from './store.js';
 import { cookbook } from './web/client/ideas.js';
 import { ensureProjectFolder, projectSetup, type ProjectSetup } from './claude-project.js';
@@ -24,6 +25,8 @@ export interface WelcomeOptions {
   lang: Lang;
   /** The AI apps that promptpaint was connected to (display names). */
   apps: string[];
+  /** The same apps by id: the steps name only these (none known = Claude Desktop, what the installer prepares). */
+  clients?: ClientId[];
   /** Texts for the "New project" form of Claude Desktop, in `lang` (default: the work folder of this computer). */
   project?: ProjectSetup;
   /** Version shown in the header (default: this package). */
@@ -37,15 +40,25 @@ const T = {
     title: 'promptpaint está listo',
     badge: 'Instalado',
     lead: 'Dos pasos y estarás creando imágenes con tu marca, hablando con Claude.',
+    leadAny: 'Dos pasos y estarás creando imágenes con tu marca, hablando con tu IA.',
     connected: 'Conectado a',
     startH: 'Empieza',
     openH: 'Abre Claude y empieza un chat nuevo',
-    openP: 'En Claude Desktop pulsa <b>Nuevo chat</b>. promptpaint ya está conectado: no tienes que configurar nada.',
+    openHAny: 'Abre tu app de IA y empieza un chat nuevo',
+    ready: 'promptpaint ya está conectado: no tienes que configurar nada.',
+    how: {
+      claude: 'En <b>Claude Desktop</b> pulsa <b>Nuevo chat</b>.',
+      'claude-code': 'En <b>Claude Code</b> empieza una sesión nueva.',
+      antigravity: 'En <b>Antigravity</b> abre el panel del agente y empieza una conversación nueva. Si no ves promptpaint, cierra Antigravity y ábrelo otra vez.',
+      codex: 'En <b>Codex</b> empieza un chat nuevo.',
+      cursor: 'En <b>Cursor</b> abre el chat del agente.',
+    },
     askH: 'Pide tu primera imagen',
     askP: 'Copia este mensaje y pégalo en el chat:',
     prompt: 'Hazme un post con promptpaint',
     copy: 'Copiar',
     copied: 'Copiado',
+    askNoteAny: 'La primera vez, tu IA te hará unas preguntas sobre tu negocio (nombre, colores, logo) para crear tu marca. Después, cada imagen la usa.',
     askNote: 'La primera vez, Claude te hará unas preguntas sobre tu negocio (nombre, colores, logo) para crear tu marca. Después, cada imagen la usa.',
     projKicker: 'Opcional',
     projH: 'Un proyecto de Claude para tu marca',
@@ -73,15 +86,25 @@ const T = {
     title: 'promptpaint is ready',
     badge: 'Installed',
     lead: 'Two steps and you are making images in your brand, by chatting with Claude.',
+    leadAny: 'Two steps and you are making images in your brand, by chatting with your AI.',
     connected: 'Connected to',
     startH: 'Get started',
     openH: 'Open Claude and start a new chat',
-    openP: 'In Claude Desktop click <b>New chat</b>. promptpaint is already connected: there is nothing to set up.',
+    openHAny: 'Open your AI app and start a new chat',
+    ready: 'promptpaint is already connected: there is nothing to set up.',
+    how: {
+      claude: 'In <b>Claude Desktop</b> click <b>New chat</b>.',
+      'claude-code': 'In <b>Claude Code</b> start a new session.',
+      antigravity: 'In <b>Antigravity</b> open the agent panel and start a new conversation. If promptpaint does not show, close Antigravity and open it again.',
+      codex: 'In <b>Codex</b> start a new chat.',
+      cursor: 'In <b>Cursor</b> open the agent chat.',
+    },
     askH: 'Ask for your first image',
     askP: 'Copy this message and paste it in the chat:',
     prompt: 'Make me a post with promptpaint',
     copy: 'Copy',
     copied: 'Copied',
+    askNoteAny: 'The first time, your AI asks a few questions about your business (name, colors, logo) to make your brand. Then every image uses it.',
     askNote: 'The first time, Claude asks a few questions about your business (name, colors, logo) to make your brand. Then every image uses it.',
     projKicker: 'Optional',
     projH: 'A Claude project for your brand',
@@ -125,11 +148,17 @@ const copyBtn = (value: string, label: string, done: string, cls = ''): string =
 function guideFor(lang: Lang, o: WelcomeOptions, p: ProjectSetup, version: string): string {
   const t = T[lang];
   const apps = o.apps.filter(Boolean);
+  // Only the apps of this computer: Claude Desktop gets the project and the + menu; Claude or not sets the words.
+  const clients: ClientId[] = o.clients?.length ? [...new Set(o.clients)] : ['claude'];
+  const desktop = clients.includes('claude');
+  const claude = desktop || clients.includes('claude-code');
+  const how = clients.map((c) => t.how[c]);
+  const open = how.length === 1 ? `<p>${how[0]} ${t.ready}</p>` : `<ul class="apps-how">${how.map((h) => `<li>${h}</li>`).join('')}</ul><p>${t.ready}</p>`;
   const steps = [
-    `<li class="step"><span class="num">1</span><div><h3>${t.openH}</h3><p>${t.openP}</p></div></li>`,
+    `<li class="step"><span class="num">1</span><div><h3>${claude && clients.length === 1 ? t.openH : t.openHAny}</h3>${open}</div></li>`,
     `<li class="step"><span class="num">2</span><div><h3>${t.askH}</h3><p>${t.askP}</p>
       <div class="bubble"><span class="say">${esc(t.prompt)}</span>${copyBtn(t.prompt, t.copy, t.copied, 'primary')}</div>
-      <p class="note">${t.askNote}</p></div></li>`,
+      <p class="note">${claude ? t.askNote : t.askNoteAny}</p></div></li>`,
   ];
   const field = (label: string, value: string, tall = false): string => `<div class="field"><div class="flabel">${label}</div>
         <div class="fbox${tall ? ' tall' : ''}"><span>${esc(value)}</span>${copyBtn(value, t.copy, t.copied, 'mini')}</div></div>`;
@@ -158,7 +187,7 @@ function guideFor(lang: Lang, o: WelcomeOptions, p: ProjectSetup, version: strin
     <div>
       <p class="kicker">${t.badge} · ${esc(t.version(version))}</p>
       <h1>${t.title}</h1>
-      <p class="lead">${t.lead}</p>
+      <p class="lead">${claude ? t.lead : t.leadAny}</p>
       ${apps.length ? `<p class="apps"><span>${t.connected}</span>${apps.map((a) => `<span class="chip">${esc(a)}</span>`).join('')}</p>` : ''}
     </div>
   </section>
@@ -168,7 +197,7 @@ function guideFor(lang: Lang, o: WelcomeOptions, p: ProjectSetup, version: strin
     ${steps.join('\n    ')}
     </ol>
   </section>
-  ${project}
+  ${desktop ? project : ''}
   <section class="book" aria-labelledby="book-${lang}">
     <h2 class="sect" id="book-${lang}">${ICON.spark}${t.bookH}</h2>
     <p class="muted">${t.bookP}</p>
@@ -176,7 +205,7 @@ function guideFor(lang: Lang, o: WelcomeOptions, p: ProjectSetup, version: strin
     ${recipes.join('\n    ')}
     </ul>
   </section>
-  <p class="tips"><b>${t.tipsH}.</b> ${t.tips}</p>
+  ${desktop ? `<p class="tips"><b>${t.tipsH}.</b> ${t.tips}</p>` : ''}
   <footer><a href="${LANDING_URL}${lang === 'es' ? '?lang=es' : ''}" target="_blank" rel="noopener">${t.more} →</a><span class="ver">promptpaint ${esc(version)}</span></footer>
 </main>`;
 }
@@ -248,6 +277,7 @@ export function welcomeHtml(o: WelcomeOptions): string {
     background: var(--soft); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); }
   .step h3 { font-size: 19px; line-height: 1.3; margin: 5px 0 6px; }
   .step p { color: var(--muted); font-size: 16px; }
+  .apps-how { color: var(--muted); font-size: 16px; margin: 0 0 8px; padding-left: 20px; display: grid; gap: 6px; }
   .bubble { margin-top: 14px; display: flex; align-items: center; gap: 12px; justify-content: space-between; flex-wrap: wrap;
     background: var(--panel2); border: 1px solid var(--line2); border-radius: 16px 16px 16px 4px; padding: 12px 12px 12px 18px; }
   .say { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
