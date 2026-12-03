@@ -18,6 +18,13 @@ When `get_state` says `onboardingCompleted: false`. Never make images before.
 
 After that, never ask these questions again. Several brands: `use_skin` changes the active one.
 
+### Several clients
+
+A designer keeps one brand per client (a new interview + `save_skin` with a new slug for each). Each campaign remembers
+its brand, so old campaigns keep their look when another client is active. When the user names a client, `use_skin`
+first (or `create_campaign` with `brand`). For a Claude project per client (Claude Desktop → Projects → New project),
+`project_setup` with that `brand` gives the Name, the "What do you want to work on?" text and the folder for Context.
+
 ## Create a logo, transparent logo
 
 promptpaint does not draw pictures; an image AI does, and promptpaint cleans the result.

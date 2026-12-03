@@ -172,6 +172,9 @@
   .btn.off { opacity: .4; pointer-events: none; }
   .ok { color: var(--ok); margin: 6px 0 2px; }
   code.path { display: block; font-size: 11px; word-break: break-all; opacity: .8; margin-bottom: 6px; }
+  .clientsel { display: flex; flex-direction: column; gap: 4px; margin: 8px 0 4px; color: var(--muted); font-size: 12px; }
+  .clientsel select { width: 100%; font-size: 13px; }
+  .appver { margin-top: 6px; color: var(--muted); font-size: 11px; opacity: .8; }
   .langsel { display: flex; align-items: center; gap: 6px; margin-top: 18px; color: var(--muted); font-size: 12px; }
   .langsel select { width: auto; padding: 3px 6px; font-size: 12px; }
   .brandbox { cursor: pointer; } .brandbox:hover { border-color: var(--accent); }
@@ -253,11 +256,13 @@
   <aside>
     <h1>prompt<span>paint</span></h1>
     <div id="skin" class="brandbox"></div>
+    <label class="clientsel" id="clientBox" hidden><span data-i18n="clientBrand">Working for</span><select id="clientSel"></select></label>
     <h2 data-i18n="campaigns">Campaigns</h2>
     <div id="campaigns"></div>
     <details class="sect" id="archivedBox"><summary id="archivedTitle"></summary><div id="archived"></div></details>
     <details class="sect" id="binBox"><summary id="binTitle"></summary><p class="help" data-i18n="binHelp"></p><div id="bin"></div></details>
     <label class="langsel"><span>🌐</span><select id="langSel" data-i18n-title="language"></select></label>
+    <div class="appver" id="appVersion"></div>
   </aside>
   <main>
     <div class="bar">

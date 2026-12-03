@@ -1,6 +1,7 @@
 // The "start here" guide that the installers open at the end: a local HTML page for people who are not
 // technical. Two big numbered steps (open Claude with a new chat; paste the first message, with a Copy
-// button). promptpaint works without the skill (the server sends its instructions, prompts and resources),
+// button). Then an optional Claude project (Claude Desktop "New project" form, field by field, with the real folder of
+// this computer to drag, see `claude-project.ts`). promptpaint works without the skill (the server sends its instructions, prompts and resources),
 // so the skill upload is not a step here: it is an optional extra on the website. Below the steps, a cookbook of
 // ready prompts (`ideas.ts`, the same source as the editor's Ideas).
 // One file, no network, no external fonts or scripts.
@@ -9,6 +10,8 @@ import path from 'node:path';
 import type { Lang } from './setup.js';
 import { home } from './store.js';
 import { cookbook } from './web/client/ideas.js';
+import { projectSetup, type ProjectSetup } from './claude-project.js';
+import { currentVersion } from './update.js';
 
 export const WELCOME_FILE = 'promptpaint-start.html';
 export const LANDING_URL = 'https://molidestroyer.github.io/promptpaint/';
@@ -17,6 +20,10 @@ export interface WelcomeOptions {
   lang: Lang;
   /** The AI apps that promptpaint was connected to (display names). */
   apps: string[];
+  /** Texts for the "New project" form of Claude Desktop (default: made from the promptpaint data folder). */
+  project?: ProjectSetup;
+  /** Version shown at the bottom (default: this package). */
+  version?: string;
 }
 
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -39,6 +46,16 @@ const T = {
     tipsH: 'Atajos',
     tips: 'En el menú <b>+</b> del chat tienes atajos de promptpaint: Crear post, Carrusel, Campaña nueva, Entrevista de marca y Buscar en la galería.',
     more: 'Más ayuda en la web de promptpaint',
+    projH: 'Extra: un proyecto de Claude para tu marca',
+    projBadge: 'beta · plan Pro',
+    projP: 'Un proyecto guarda tu marca y tus instrucciones: cada chat que abras dentro ya sabe con qué marca trabajar. En Claude Desktop pulsa <b>Proyectos</b> → <b>Nuevo proyecto</b> y rellena así:',
+    fName: 'Nombre',
+    fWork: '¿En qué quieres trabajar?',
+    fContext: 'Contexto',
+    fContextP: 'Arrastra esta carpeta al recuadro (o pulsa <b>+</b> y búscala):',
+    clientsH: '¿Diseñas para varios clientes?',
+    clientsP: 'Haz una marca y un proyecto por cliente. En un chat di: <b>«Crea la marca de mi cliente [nombre]»</b> y después <b>«Dame los textos del proyecto de Claude para [nombre]»</b>. Cada proyecto trabaja solo con su marca, y en el editor eliges el cliente en la barra lateral.',
+    version: (v: string) => `Versión ${v}`,
   },
   en: {
     title: 'promptpaint is ready',
@@ -57,6 +74,16 @@ const T = {
     tipsH: 'Shortcuts',
     tips: 'The <b>+</b> menu of the chat has promptpaint shortcuts: Make a post, Carousel, New campaign, Brand interview and Search the gallery.',
     more: 'More help on the promptpaint website',
+    projH: 'Extra: a Claude project for your brand',
+    projBadge: 'beta · Pro plan',
+    projP: 'A project keeps your brand and your instructions: every chat you open in it already knows which brand to use. In Claude Desktop click <b>Projects</b> → <b>New project</b> and fill it in like this:',
+    fName: 'Name',
+    fWork: 'What do you want to work on?',
+    fContext: 'Context',
+    fContextP: 'Drag this folder onto the box (or click <b>+</b> and find it):',
+    clientsH: 'Do you design for several clients?',
+    clientsP: 'Make one brand and one project per client. In a chat say: <b>"Make the brand of my client [name]"</b>, then <b>"Give me the Claude project texts for [name]"</b>. Each project works only with its brand, and in the editor you pick the client in the side bar.',
+    version: (v: string) => `Version ${v}`,
   },
 } as const;
 
@@ -67,6 +94,15 @@ export function welcomeHtml(o: WelcomeOptions): string {
   steps.push(`<li class="step"><h2>${t.askH}</h2><p>${t.askP}</p>
   <div class="prompt"><span>${t.prompt}</span><button class="btn primary" type="button" data-copy="${t.prompt}" data-done="${t.copied}">${t.copy}</button></div>
   <p class="note">${t.askNote}</p></li>`);
+  const p = o.project ?? projectSetup(o.lang);
+  const copyBox = (value: string, cls = 'small'): string => `<div class="prompt ${cls}"><span>${esc(value)}</span><button class="btn" type="button" data-copy="${esc(value)}" data-done="${t.copied}">${t.copy}</button></div>`;
+  const project = `<section class="proj"><h2>${t.projH} <span class="pill">${t.projBadge}</span></h2><p>${t.projP}</p>
+  <ol class="fields">
+    <li><h3>${t.fName}</h3>${copyBox(p.name)}</li>
+    <li><h3>${t.fWork}</h3>${copyBox(p.work)}</li>
+    <li><h3>${t.fContext}</h3><p>${t.fContextP}</p>${p.folders.map((f) => copyBox(f, 'small path')).join('')}<p class="note">${esc(p.folderNote)}</p></li>
+  </ol>
+  <h3 class="clients">${t.clientsH}</h3><p>${t.clientsP}</p></section>`;
   const recipes = cookbook(o.lang).map((r) => `<li class="recipe"><h3>${esc(r.title)}</h3><p>${esc(r.when)}</p>
     <div class="prompt small"><span>${esc(r.prompt)}</span><button class="btn" type="button" data-copy="${esc(r.prompt)}" data-done="${t.copied}">${t.copy}</button></div></li>`);
 
@@ -107,8 +143,13 @@ export function welcomeHtml(o: WelcomeOptions): string {
   .recipe { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; }
   .recipe h3 { font-size: 18px; } .recipe p { color: var(--muted); font-size: 15px; margin-top: 2px; flex: 1; }
   .prompt.small { padding: 10px 10px 10px 14px; } .prompt.small span { font-size: 15px; font-weight: 600; flex: 1 1 180px; }
+  .proj { margin-top: 36px; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 24px; }
+  .proj h2 { font-size: 24px; line-height: 1.25; } .proj > p { color: var(--muted); margin-top: 6px; }
+  ol.fields { margin: 14px 0 0 22px; padding: 0; display: grid; gap: 14px; } ol.fields h3 { font-size: 17px; } ol.fields p { color: var(--muted); font-size: 15px; }
+  .prompt.path span { font-family: ui-monospace, Consolas, monospace; font-size: 14px; overflow-wrap: anywhere; }
+  .proj h3.clients { font-size: 18px; margin-top: 18px; }
   .tips { margin-top: 24px; color: var(--muted); font-size: 16px; }
-  footer { margin-top: 28px; font-size: 15px; } footer a { color: var(--accent); }
+  footer { margin-top: 28px; font-size: 15px; color: var(--muted); } footer a { color: var(--accent); }
   @media (max-width: 560px) { h1 { font-size: 32px; } .step { padding: 74px 18px 20px; } .step::before { left: 18px; top: 18px; } }
 </style>
 </head>
@@ -120,12 +161,13 @@ export function welcomeHtml(o: WelcomeOptions): string {
   <ol class="steps">
   ${steps.join('\n  ')}
   </ol>
+  ${project}
   <section class="book"><h2>${t.bookH}</h2><p>${t.bookP}</p>
   <ul class="recipes">
   ${recipes.join('\n  ')}
   </ul></section>
   <p class="tips"><b>${t.tipsH}:</b> ${t.tips}</p>
-  <footer><a href="${LANDING_URL}" target="_blank" rel="noopener">${t.more}</a></footer>
+  <footer><a href="${LANDING_URL}" target="_blank" rel="noopener">${t.more}</a> · <span class="ver">${esc(t.version(o.version ?? currentVersion()))}</span></footer>
 </main>
 <script>
   document.querySelectorAll('[data-copy]').forEach(function (b) {
@@ -150,6 +192,8 @@ export function welcomeHtml(o: WelcomeOptions): string {
 /** Write the guide into the promptpaint data folder and return its path. */
 export function writeWelcome(o: WelcomeOptions, file: string = path.join(home(), WELCOME_FILE)): string {
   fs.mkdirSync(path.dirname(file), { recursive: true });
+  // The guide asks to drag the brands folder into a Claude project: it must exist before the first brand.
+  try { fs.mkdirSync(path.join(home(), 'skins'), { recursive: true }); } catch { /* the path in the guide is still right */ }
   fs.writeFileSync(file, welcomeHtml(o));
   return file;
 }

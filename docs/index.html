@@ -56,6 +56,7 @@
   h2 { font-size: clamp(30px, 3.8vw, 44px); letter-spacing: -1px; margin-bottom: 12px; line-height: 1.1; }
   .sub { color: var(--muted); max-width: 760px; margin-bottom: 36px; }
   .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; counter-reset: s; }
+  .steps.three { grid-template-columns: repeat(3, 1fr); }
   .step { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 24px; counter-increment: s; }
   .step::before { content: counter(s); display: inline-flex; width: 38px; height: 38px; border-radius: 11px; background: var(--accent); color: #fff; font-weight: 900; align-items: center; justify-content: center; margin-bottom: 14px; }
   .step h3 { font-size: 19px; margin-bottom: 8px; } .step p { color: var(--muted); font-size: 16px; }
@@ -112,13 +113,13 @@
   footer { padding: 40px 0 60px; color: var(--muted); font-size: 15px; border-top: 1px solid var(--line); }
   @media (max-width: 900px) {
     header .wrap, .split, .split.rev { grid-template-columns: 1fr; }
-    .steps, .grid3 { grid-template-columns: 1fr 1fr; }
+    .steps, .steps.three, .grid3 { grid-template-columns: 1fr 1fr; }
     nav .links a.hide-s { display: none; }
     .support { flex-direction: column; text-align: center; }
     .planb { grid-template-columns: minmax(0, 1fr); }
     header .wrap, .split, .split.rev { grid-template-columns: minmax(0, 1fr); }
   }
-  @media (max-width: 560px) { .steps, .grid3 { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) { .steps, .steps.three, .grid3 { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -451,6 +452,26 @@ node bin/promptpaint.js uninstall     # remove promptpaint from every AI app
     <p class="note" lang="en">No Skills page? Turn on <b>Code execution and file creation</b> in <b>Settings → Capabilities</b>. Developers: <code>node bin/promptpaint.js skill</code>.</p>
     <p class="note" lang="es">¿No ves Skills? Activa <b>Code execution and file creation</b> (ejecución de código) en <b>Settings → Capabilities</b>. Desarrolladores: <code>node bin/promptpaint.js skill</code>.</p>
   </div>
+</div></section>
+
+<section id="claude-project"><div class="wrap">
+  <span class="tag" lang="en">Claude project</span><span class="tag" lang="es">Proyecto de Claude</span>
+  <h2 lang="en">Optional: a Claude project for your brand</h2><h2 lang="es">Opcional: un proyecto de Claude para tu marca</h2>
+  <p class="sub" lang="en">Projects in Claude Desktop are a beta for the Pro plan for now. A project keeps your brand and your instructions, so every chat you open in it already knows which brand to use. Click <b>Projects → New project</b> and fill in the three fields. The start guide that opens after the install has these texts with a Copy button and the exact folder of your computer.</p>
+  <p class="sub" lang="es">Los proyectos de Claude Desktop son, de momento, una beta del plan Pro. Un proyecto guarda tu marca y tus instrucciones: cada chat que abras dentro ya sabe con qué marca trabajar. Pulsa <b>Proyectos → Nuevo proyecto</b> y rellena los tres campos. La guía de inicio que se abre al instalar trae estos textos con un botón Copiar y la carpeta exacta de tu ordenador.</p>
+  <div class="steps three">
+    <div class="step"><h3 lang="en">Name</h3><h3 lang="es">Nombre</h3>
+      <p lang="en"><b>Social media images</b>, or the name of your business.</p>
+      <p lang="es"><b>Imágenes para redes</b>, o el nombre de tu negocio.</p></div>
+    <div class="step"><h3 lang="en">What do you want to work on?</h3><h3 lang="es">¿En qué quieres trabajar?</h3>
+      <p lang="en">"Social media images for my business with promptpaint: posts, stories and carousels in my brand. Use promptpaint for every image: call get_state first, keep my brand and the rules I gave you, and give me the editor link to fine-tune."</p>
+      <p lang="es">«Imágenes para las redes de mi negocio con promptpaint: posts, stories y carruseles con mi marca. Usa promptpaint para cada imagen: llama primero a get_state, respeta mi marca y las reglas que te di, y dame el enlace del editor para retocar.»</p></div>
+    <div class="step"><h3 lang="en">Context</h3><h3 lang="es">Contexto</h3>
+      <p lang="en">Drag the folder of your brand: <code>promptpaint/skins/&lt;your-brand&gt;</code> in your user folder. It has BRAND.md (tone, rules), what Claude learned and your logos.</p>
+      <p lang="es">Arrastra la carpeta de tu marca: <code>promptpaint/skins/&lt;tu-marca&gt;</code> en tu carpeta de usuario. Tiene BRAND.md (tono, reglas), lo que Claude ha aprendido y tus logos.</p></div>
+  </div>
+  <div class="warn" lang="en" style="margin-top:20px"><b>Do you design for several clients?</b> Make one brand and one project per client. In a chat say <b>"Make the brand of my client [name]"</b>, then <b>"Give me the Claude project texts for [name]"</b>: Claude writes the three fields for that client, with the folder of its brand. Each campaign keeps the brand it was made for, and in the editor you pick the client at the top of the side bar.</div>
+  <div class="warn" lang="es" style="margin-top:20px"><b>¿Diseñas para varios clientes?</b> Haz una marca y un proyecto por cliente. En un chat di <b>«Crea la marca de mi cliente [nombre]»</b> y luego <b>«Dame los textos del proyecto de Claude para [nombre]»</b>: Claude te escribe los tres campos de ese cliente, con la carpeta de su marca. Cada campaña guarda la marca para la que se hizo, y en el editor eliges el cliente arriba en la barra lateral.</div>
 </div></section>
 
 <section><div class="wrap">

@@ -17,11 +17,12 @@ import { galleryData, ghReady, installComponent, prepareGalleryUpload, saveCompo
 import { PKG_ROOT } from '../paths.js';
 import {
   activeSkin, addLearning, brandKit, campaignSummary, closeCampaign, componentDirs, createCampaign, getCampaign, getConfig, getDesign,
-  getPlaybook, home, listCampaigns, listPlaybooks, listSkins, markSupportShown, saveSkin, savePlaybook, setBrandLogo, setConfig, slugify, SUPPORT_URL, supportDue, useSkin,
+  getPlaybook, home, listBrands, listCampaigns, listPlaybooks, listSkins, markSupportShown, saveSkin, savePlaybook, setBrandLogo, setConfig, slugify, SUPPORT_URL, supportDue, useSkin,
 } from '../store.js';
 import { editorLink, openInBrowser, startEditor } from '../web/server.js';
 import { takeArchivedInEditor } from '../library.js';
-import { registerKnowledge } from './knowledge.js';
+import { menuLang, registerKnowledge } from './knowledge.js';
+import { projectSetup } from '../claude-project.js';
 import type { ComponentManifest } from '../types.js';
 
 const VERSION = (JSON.parse(fs.readFileSync(path.join(PKG_ROOT, 'package.json'), 'utf8')) as { version: string }).version;
@@ -154,13 +155,22 @@ export function createServer(): McpServer {
     const cfg = getConfig();
     const s = activeSkin();
     const update = await checkForUpdate();
+    const brands = listBrands();
+    const open = listCampaigns().filter((c) => !c.archived && !c.trashedAt);
+    // With several brands (a designer with clients), the campaigns listed are those of the active brand.
+    const mine = (c: { skin: string | null }): boolean => brands.length < 2 || !c.skin || c.skin === s.slug;
     return text({
+      version: VERSION,
       onboardingCompleted: cfg.onboardingCompleted,
       ...(cfg.onboardingCompleted ? {} : { interview: 'Do Rule 0 of the instructions. Fill this template:', skinTemplate: s.skin, brandTemplate: s.brand }),
       activeSkin: s.slug, skins: listSkins(), skin: cfg.onboardingCompleted ? s.skin : undefined,
+      ...(brands.length > 1 ? {
+        brands: brands.map((b) => `${b.slug}: ${b.name}${b.sector ? ` (${b.sector})` : ''}, ${b.campaigns} open campaigns${b.active ? ' (active)' : ''}`),
+        brandsNote: 'Several brands (clients). Work for the one the user names: use_skin first. Campaigns below are those of the active brand; each campaign keeps its own brand.',
+      } : {}),
       brand: cfg.onboardingCompleted ? s.brand : undefined, learnings: s.learnings || undefined,
-      campaigns: listCampaigns().filter((c) => !c.archived && !c.trashedAt).slice(0, 10).map((c) => `${c.slug} (${c.designs} designs)`),
-      archivedCampaigns: listCampaigns().filter((c) => c.archived && !c.trashedAt).slice(0, 10).map((c) => c.slug),
+      campaigns: open.filter(mine).slice(0, 10).map((c) => `${c.slug} (${c.designs} designs)`),
+      archivedCampaigns: listCampaigns().filter((c) => c.archived && !c.trashedAt && mine(c)).slice(0, 10).map((c) => c.slug),
       ...archivedNote(),
       playbooks: listPlaybooks().map((p) => `${p.id}: ${p.title}`),
       ...brandPictures(),
@@ -244,9 +254,33 @@ export function createServer(): McpServer {
   });
 
   server.registerTool('use_skin', {
-    title: 'Switch brand', description: 'Make another saved skin active (for users with more than one brand).',
+    title: 'Switch brand',
+    description: 'Make another saved brand active: a designer keeps one brand per client. New campaigns, learnings and playbooks then belong to it; old campaigns keep their own brand.',
     inputSchema: { slug: z.string() },
-  }, async ({ slug }) => { useSkin(slug); return text(`Active brand: ${slug}`); });
+  }, async ({ slug }) => {
+    useSkin(slug);
+    const s = activeSkin();
+    const mine = listCampaigns().filter((c) => !c.archived && !c.trashedAt && c.skin === slug).slice(0, 10).map((c) => c.slug);
+    return text(`Active brand: ${s.skin.name} (${slug}).\nCampaigns of this brand: ${mine.join(', ') || 'none yet'}.\n\nBRAND.md:\n${s.brand}${s.learnings ? `\n\nLEARNINGS:\n${s.learnings}` : ''}`);
+  });
+
+  server.registerTool('project_setup', {
+    title: 'Claude project texts',
+    description: 'When the user wants a Claude project for promptpaint (Claude Desktop: Projects → New project), or one project per client: '
+      + 'what to type in Name and "What do you want to work on?", and which folder to drag into Context. Give each value in its own block to copy.',
+    inputSchema: {
+      brand: z.string().optional().describe('slug of a brand: the project of that client. Empty = one project for the active brand.'),
+      lang: z.enum(['en', 'es']).optional().describe('language of the texts = the language of the user'),
+    },
+    annotations: { readOnlyHint: true },
+  }, async ({ brand, lang }) => {
+    const p = projectSetup(lang ?? menuLang(), brand ?? null);
+    return text([
+      `Name:\n${p.name}`, `What do you want to work on?:\n${p.work}`,
+      `Context (drag this folder from the file explorer, or + → add):\n${p.folders.join('\n')}\n(${p.folderNote})`,
+      'Tell the user: Projects are in the left bar of the Claude desktop app (a beta, Pro plan for now). Every chat inside the project then knows its brand.',
+    ].join('\n\n'));
+  });
 
   server.registerTool('list_components', {
     title: 'List components',
@@ -284,13 +318,15 @@ export function createServer(): McpServer {
     inputSchema: {
       title: z.string(), playbook: z.string().optional(), references: z.array(z.string()).optional(),
       description: z.string().optional().describe('1-2 lines in the language of the user: what the campaign is for (shown in the editor)'),
+      brand: z.string().optional().describe('slug of the brand (client) it is for; it becomes the active brand. Empty = the active brand'),
     },
-  }, async ({ title, playbook, references, description }) => {
+  }, async ({ title, playbook, references, description, brand }) => {
     needOnboarding();
+    if (brand) useSkin(brand);
     if (playbook) getPlaybook(playbook);
     const c = createCampaign({ title, playbook: playbook ?? null, references: references ?? [], ...(description ? { description } : {}) });
     const refs = c.references.map((r) => `\n--- ${r} ---\n${campaignSummary(r)}`).join('');
-    return text(`Campaign "${c.slug}" created.${refs}`);
+    return text(`Campaign "${c.slug}" created for the brand ${activeSkin().skin.name}.${refs}`);
   });
 
   server.registerTool('render_design', {

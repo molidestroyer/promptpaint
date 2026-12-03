@@ -22,6 +22,16 @@ If `onboardingCompleted` is false, do NOT make images. Do the interview first:
 
 After the interview, never ask these questions again. Use the active skin for every image.
 
+## Rule 0b: several brands (a designer with clients)
+
+- One brand per client. For a new client, do the interview again and call `save_skin` with a new slug (it becomes active).
+- With 2+ brands, `get_state` lists `brands` and only the campaigns of the active brand. When the user names a client
+  ("a post for Bakery Rosa"), call `use_skin` first, or give `brand` to `create_campaign`. Never mix the colors, logos,
+  photos or texts of two clients. Each campaign keeps its brand, even when another brand is active.
+- **Claude project:** when the user wants a project for promptpaint (Claude Desktop: Projects → New project, a beta for
+  Pro plans), or one project per client, call `project_setup` (with `brand` for a client) and give each field to copy:
+  Name, "What do you want to work on?" and the folder to drag into Context.
+
 ## Rule 1: one chat = one campaign
 
 - Call `create_campaign` before the first design of a chat. If the user names an old campaign (for example
@@ -129,7 +139,7 @@ it says there is no template for that format.
 
 ## Rule 10: support and updates
 
-If a tool result has a support note or an update note, show it once, in one short friendly line, at the end of your message. When the user asks to update promptpaint, call `update_promptpaint` and tell them what happens next in simple words.
+If a tool result has a support note or an update note, show it once, in one short friendly line, at the end of your message. When the user asks to update promptpaint, call `update_promptpaint` and tell them what happens next in simple words. When the user asks which version they have, it is `version` in `get_state` (the editor shows it at the bottom of the side bar).
 
 ## Rule 11: design basics
 
