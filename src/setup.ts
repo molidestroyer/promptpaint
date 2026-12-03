@@ -222,7 +222,7 @@ export async function runSetup({ closeApps, lang, sys = realSys, hasBrowser = br
   if (skill.claudeCode) lines.push(t.skillCode);
   let guide: string | undefined;
   try {
-    guide = writeWelcome({ lang, apps: names(results.map((r) => r.client)).split(', ') });
+    guide = writeWelcome({ lang, apps: names(results.map((r) => r.client)).split(', '), clients: [...new Set(results.map((r) => r.client))] });
     lines.push(t.guide(guide));
   } catch { /* no data folder: the text above is enough */ }
   return { ok, lines, results, ...(skill.zip ? { skillZip: skill.zip } : {}), ...(guide ? { guide } : {}) };
