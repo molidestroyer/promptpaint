@@ -131,7 +131,7 @@ test('setup on Windows: ends only the Claude Desktop processes and reopens it fr
   const r = await runSetup({ closeApps: true, lang: 'es', sys, hasBrowser: () => true });
   assert.equal(r.ok, true);
   const kill = sys.calls.find((c) => c.startsWith('taskkill'));
-  assert.equal(kill, 'taskkill.exe /F /T /PID 11', 'Claude Code (12) keeps running');
+  assert.equal(kill, 'taskkill.exe /F /PID 11', 'Claude Code (12) keeps running; no tree kill (the installer can be a child)');
   assert.deepEqual(sys.started, ['explorer.exe shell:AppsFolder\\Claude_abc123!Claude']);
 });
 
