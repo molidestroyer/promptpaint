@@ -1845,7 +1845,9 @@ async function showGallery(opts: { addSlide?: boolean } = {}): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   q.oninput = () => { clearTimeout(timer); timer = setTimeout(() => void load(), 300); };
   for (const s of [cat, fmt, sec]) s.onchange = () => void load();
-  modal([el('h2', { textContent: `🧩 ${opts.addSlide ? t('slideGallery') : t('galleryTitle')}` }), el('p', { className: 'help', textContent: opts.addSlide ? t('slideGalleryHelp').replace('{f}', curFormat) : t('galleryHelp') }), el('div', { className: 'gfilters' }, [q, cat, fmt, sec]), grid]);
+  modal([el('h2', { textContent: `🧩 ${opts.addSlide ? t('slideGallery') : t('galleryTitle')}` }), el('p', { className: 'help', textContent: opts.addSlide ? t('slideGalleryHelp').replace('{f}', curFormat) : t('galleryHelp') }),
+    ...(opts.addSlide || !design() ? [] : [el('div', { className: 'row' }, [button(`🧩 ${t('publishBtn')}`, () => void showPublish())])]),
+    el('div', { className: 'gfilters' }, [q, cat, fmt, sec]), grid]);
   q.focus();
   await load();
 }
@@ -1878,32 +1880,89 @@ async function showPublish(): Promise<void> {
     name: name.value, description: desc.value, category: cat.value, share,
     sectors: [...sectors.querySelectorAll<HTMLInputElement>('input:checked')].map((i) => i.value), tags: tags.value.split(',').map((x) => x.trim()).filter(Boolean),
   });
+  // 1. Save the template on this computer (the AI and the gallery steps need its id).
+  const saveTemplate = async (extra: Record<string, unknown> = {}): Promise<{ id: string; url?: string | null; code?: string; folder?: string; uploadUrl?: string; dropped?: string[] }> =>
+    api(`/api/publish/${basePath()}/${slideNo}`, { method: 'POST', body: JSON.stringify({ ...read(false), ...extra }) });
+  const USER_KEY = 'pp-github-user';
+  const user = el('input', { type: 'text', placeholder: 'octocat', autocomplete: 'username', spellcheck: false });
+  try { user.value = localStorage.getItem(USER_KEY) ?? ''; } catch { /* private window */ }
+  const login = (): string => user.value.trim().replace(/^@/, '');
   const result = el('div', {});
-  const go = async (share: boolean, b: HTMLButtonElement): Promise<void> => {
-    if (share && !(await askInside(t('publishConfirm')))) return;
-    await busy(b, async () => {
+  const fail = (e: unknown): void => { result.replaceChildren(el('p', { className: 'warn', textContent: (e as Error).message })); };
+
+  // The browser path: no tools to install. Each step unlocks the next one.
+  const prepared = el('div', {});
+  const upload = el('a', { className: 'btn', target: '_blank', rel: 'noopener', textContent: `↗ ${t('pubOpenUpload')}` });
+  upload.classList.add('off');
+  const step4 = el('p', { textContent: t('pubStep4').replace('{i}', '…') });
+  const prep: HTMLButtonElement = button(`📁 ${t('pubPrepare')}`, () => {
+    if (!login()) { toast(t('pubNeedUser')); user.focus(); return; }
+    try { localStorage.setItem(USER_KEY, login()); } catch { /* private window */ }
+    void busy(prep, async () => {
       try {
-        const x = await api<{ id: string; url: string | null }>(`/api/publish/${basePath()}/${slideNo}`, { method: 'POST', body: JSON.stringify(read(share)) });
-        result.replaceChildren(x.url
-          ? el('p', {}, [`✓ ${t('published')} `, el('a', { href: x.url, target: '_blank', rel: 'noopener', textContent: x.url })])
-          : el('p', { textContent: `✓ ${t('savedTemplate').replace('{n}', name.value)}` }));
-      } catch (e) {
-        const p = t('publishPrompt').replace('{n}', name.value).replace('{i}', name.value).replace('{s}', String(read(true).sectors));
-        result.replaceChildren(el('p', { className: 'warn', textContent: (e as Error).message }), el('p', { className: 'help', textContent: t('publishFailed') }), el('div', { className: 'prompt', textContent: p }),
-          button(`📋 ${t('copyPrompt')}`, () => void navigator.clipboard.writeText(p).then(() => toast(t('promptCopied')))));
-      }
+        const x = await saveTemplate({ upload: true, open: true, author: login() });
+        upload.href = x.uploadUrl ?? '#';
+        upload.classList.remove('off');
+        step4.textContent = t('pubStep4').replace('{i}', x.id);
+        prepared.replaceChildren(
+          el('p', { className: 'ok', textContent: `✓ ${t('pubPrepared').replace('{c}', x.code ?? '').replace('{i}', x.id)}` }),
+          el('code', { className: 'path', textContent: x.folder ?? '' }),
+          ...(x.dropped?.length ? [el('p', { className: 'help', textContent: t('pubDropped').replace('{t}', x.dropped.join(', ')) })] : []),
+          button(t('pubOpenFolder'), () => void api('/api/upload-folder', { method: 'POST' }).catch(fail)),
+        );
+        result.replaceChildren();
+      } catch (e) { fail(e); }
     });
-  };
-  const pub: HTMLButtonElement = button(`🧩 ${t('publishBtn')}`, () => void go(true, pub), { className: 'primary' });
-  const save: HTMLButtonElement = button(t('publishSaveOnly'), () => void go(false, save));
+  }, { className: 'primary' });
+  const stepBox = (n: number, children: (Node | string)[]): HTMLElement => el('li', { className: 'pstep' }, [el('span', { className: 'pnum', textContent: String(n) }), el('div', {}, children)]);
+  const steps = el('ol', { className: 'psteps' }, [
+    stepBox(1, [el('p', { textContent: t('pubStep1') }), el('a', { className: 'btn', href: 'https://github.com/signup', target: '_blank', rel: 'noopener', textContent: `↗ ${t('pubSignup')}` })]),
+    stepBox(2, [el('p', { textContent: t('pubStep2') }), label(t('pubUser'), user), prep, prepared]),
+    stepBox(3, [el('p', { textContent: t('pubStep3') }), upload]),
+    stepBox(4, [step4]),
+    stepBox(5, [el('p', { textContent: t('pubStep5') })]),
+  ]);
+
+  // Claude path: the same template, then a ready message for the chat (share_component).
+  const copy: HTMLButtonElement = button(`📋 ${t('pubCopyPrompt')}`, () => void busy(copy, async () => {
+    try {
+      const x = await saveTemplate();
+      const p = t('publishPrompt').replace('{n}', name.value).replace('{i}', x.id).replace('{s}', (read(true).sectors as string[]).join(', ') || 'general')
+        + (login() ? t('publishPromptUser').replace('{u}', login()) : '');
+      await navigator.clipboard.writeText(p);
+      toast(t('promptCopied'));
+      result.replaceChildren(el('div', { className: 'prompt', textContent: p }));
+    } catch (e) { fail(e); }
+  }));
+  const ghBox = el('div', { hidden: true }, []);
+  const gh: HTMLButtonElement = button(`🧩 ${t('pubGhBtn')}`, () => void (async () => {
+    if (!(await askInside(t('publishConfirm')))) return;
+    await busy(gh, async () => {
+      try {
+        const x = await saveTemplate({ share: true });
+        if (x.url) result.replaceChildren(el('p', {}, [`✓ ${t('published')} `, el('a', { href: x.url, target: '_blank', rel: 'noopener', textContent: x.url })]));
+      } catch (e) { fail(e); }
+    });
+  })());
+  ghBox.append(el('h3', { textContent: t('pubGhTitle') }), gh);
+  void api<{ gh: boolean }>('/api/publish-status').then((x) => { ghBox.hidden = !x.gh; }).catch(() => undefined);
+  const save: HTMLButtonElement = button(t('publishSaveOnly'), () => void busy(save, async () => {
+    try { await saveTemplate(); result.replaceChildren(el('p', { textContent: `✓ ${t('savedTemplate').replace('{n}', name.value)}` })); } catch (e) { fail(e); }
+  }));
   modal([
     el('h2', { textContent: `🧩 ${t('publishTitle')}` }),
-    el('p', { className: 'help', textContent: t('publishHelp') }),
+    el('p', { className: 'help' }, [t('publishHelp'), ' ', el('a', { href: `https://molidestroyer.github.io/promptpaint/${lang === 'es' ? '?lang=es' : ''}#share-template`, target: '_blank', rel: 'noopener', textContent: `${t('pubGuide')} ↗` })]),
     el('div', { className: 'pubgrid' }, [
       el('div', {}, [el('h3', { textContent: t('yourDesign') }), mine]),
       el('div', {}, [el('h3', { textContent: t('whatGoesOut') }), out]),
-      el('div', {}, [label(t('tplName'), name), label(t('tplDesc'), desc), label(t('category'), cat), label(t('sectors'), sectors), label(t('tags'), tags),
-        el('div', { className: 'row' }, [pub, save]), result]),
+      el('div', {}, [label(t('tplName'), name), label(t('tplDesc'), desc), label(t('category'), cat), label(t('sectors'), sectors), label(t('tags'), tags)]),
+    ]),
+    el('div', { className: 'pubways' }, [
+      el('div', {}, [el('h3', { textContent: t('pubStepsTitle') }), steps]),
+      el('div', {}, [
+        el('h3', { textContent: t('pubClaudeTitle') }), el('p', { className: 'help', textContent: t('pubClaudeHelp') }), copy,
+        ghBox, el('div', { className: 'row' }, [save]), result,
+      ]),
     ]),
   ]);
 }

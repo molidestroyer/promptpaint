@@ -16,6 +16,7 @@ import { DEFAULT_SKIN_DIR } from './paths.js';
 import { componentDirs, home, userComponentsDir } from './store.js';
 import { lintGalleryRepo, listRepoComponents, nextCode } from './gallery-repo.js';
 import type { Category } from './engine/index.js';
+import type { Taxonomy } from './gallery-repo.js';
 import type { ComponentManifest, GalleryCollection, GalleryEntry, Slide } from './types.js';
 
 const run = promisify(execFile);
@@ -32,19 +33,23 @@ async function fetchText(url: string, maxBytes = 512 * 1024): Promise<string> {
   return text;
 }
 
-export interface GalleryData { components: GalleryEntry[]; collections: GalleryCollection[]; sectors: string[] }
+export interface GalleryData {
+  components: GalleryEntry[]; collections: GalleryCollection[]; sectors: string[];
+  /** The full taxonomy of the gallery (tags, retired codes…): used to check a template before it is uploaded. */
+  taxonomy?: Taxonomy | undefined;
+}
 
 /** The gallery index (components + collections), cached for 1 hour in the data folder. */
 export async function galleryData({ refresh = false } = {}): Promise<GalleryData> {
   const cache = path.join(home(), 'cache', 'gallery-index.json');
   if (!refresh && fs.existsSync(cache) && Date.now() - fs.statSync(cache).mtimeMs < CACHE_MS) {
     const c = JSON.parse(fs.readFileSync(cache, 'utf8')) as Partial<GalleryData> | GalleryEntry[];
-    if (!Array.isArray(c) && Array.isArray(c.components)) return { components: c.components, collections: c.collections ?? [], sectors: c.sectors ?? [] };
+    if (!Array.isArray(c) && Array.isArray(c.components)) return { components: c.components, collections: c.collections ?? [], sectors: c.sectors ?? [], taxonomy: c.taxonomy };
   }
-  const data = JSON.parse(await fetchText(INDEX_URL(), 5 * 1024 * 1024)) as Partial<GalleryData> & { taxonomy?: { sectors?: Record<string, unknown> } };
+  const data = JSON.parse(await fetchText(INDEX_URL(), 5 * 1024 * 1024)) as Partial<GalleryData>;
   const out: GalleryData = {
     components: Array.isArray(data.components) ? data.components : [], collections: Array.isArray(data.collections) ? data.collections : [],
-    sectors: Object.keys(data.taxonomy?.sectors ?? {}),
+    sectors: Object.keys(data.taxonomy?.sectors ?? {}), taxonomy: data.taxonomy,
   };
   fs.mkdirSync(path.dirname(cache), { recursive: true });
   fs.writeFileSync(cache, JSON.stringify(out));
@@ -195,7 +200,8 @@ export interface ShareOptions {
 
 const bumpPatch = (v: string): string => v.replace(/(\d+)$/, (n) => String(Number(n) + 1));
 
-export async function shareComponent(id: string, opts: ShareOptions): Promise<{ url: string; code: string; path: string; thumbnail: string }> {
+/** Check a saved user component and make its thumbnail with the default brand and the example texts. */
+async function shareReady(id: string): Promise<{ comp: ReturnType<typeof getComponent>; manifest: ComponentManifest; thumbFile: string }> {
   const comp = getComponent(id, [userComponentsDir()]);
   const manifest: ComponentManifest = {
     name: comp.name, description: comp.description, format: comp.format, category: comp.category, tags: comp.tags, params: comp.params,
@@ -203,7 +209,6 @@ export async function shareComponent(id: string, opts: ShareOptions): Promise<{ 
   const errs = validateComponent(manifest, comp.html, { id });
   if (errs.length) throw new Error(`Fix these problems before you share:\n- ${errs.join('\n- ')}`);
   if (!(CATEGORIES as readonly string[]).includes(comp.category) || !isFormat(comp.format)) throw new Error('Bad category or format');
-
   // Thumbnail with the default skin and the example texts: no brand of the user goes out.
   const thumbFile = path.join(comp.dir, 'thumb.jpg');
   const png = path.join(os.tmpdir(), `promptpaint-share-${id}.png`);
@@ -211,6 +216,16 @@ export async function shareComponent(id: string, opts: ShareOptions): Promise<{ 
     skin: loadSkin(DEFAULT_SKIN_DIR), componentDirs: componentDirs(), outFile: png, thumbnail: { file: thumbFile, width: 360 },
   });
   fs.rmSync(png, { force: true });
+  return { comp, manifest, thumbFile };
+}
+
+/** True when the GitHub CLI is installed and signed in: then promptpaint can open the pull request by itself. */
+export async function ghReady(): Promise<boolean> {
+  try { await run('gh', ['auth', 'status'], { windowsHide: true, timeout: 8000 }); return true; } catch { return false; }
+}
+
+export async function shareComponent(id: string, opts: ShareOptions): Promise<{ url: string; code: string; path: string; thumbnail: string }> {
+  const { comp, manifest, thumbFile } = await shareReady(id);
 
   const login = await gh(['api', 'user', '--jq', '.login']);
   await gh(['repo', 'fork', GALLERY_REPO, '--clone=false', '--remote=false']).catch(() => '');   // already forked = fine
@@ -253,4 +268,93 @@ export async function shareComponent(id: string, opts: ShareOptions): Promise<{ 
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }
+}
+
+// ---------- Upload with the browser: no GitHub CLI, no git ----------
+
+/** GitHub user names: letters, digits and single hyphens, at most 39 characters. */
+export const GITHUB_LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
+
+/** The GitHub page where a folder dropped from the computer becomes a pull request (GitHub makes the fork by itself). */
+export const galleryUploadUrl = (category: string): string => `https://github.com/${GALLERY_REPO}/upload/main/components/${encodeURIComponent(category)}`;
+
+/** The folder in the data folder where the templates ready to upload wait. */
+export const uploadRoot = (): string => path.join(home(), 'gallery-upload');
+
+export interface PreparedUpload {
+  id: string;
+  code: string;
+  /** The folder to drag onto the GitHub page (its name is the template id). */
+  dir: string;
+  /** The folder that holds it: the one to open for the person. */
+  parent: string;
+  uploadUrl: string;
+  /** Tags that the gallery does not know: left out. */
+  dropped: string[];
+}
+
+/**
+ * Prepare a saved template for the gallery without any tool: the folder `<id>/` with the full gallery manifest
+ * (next free code, author, version, license), the template and the thumbnail, checked with the same lint as the
+ * gallery CI. The person then drags this folder onto the GitHub upload page.
+ */
+export async function prepareGalleryUpload(id: string, opts: ShareOptions & { author: string }): Promise<PreparedUpload> {
+  const author = opts.author.trim().replace(/^@/, '');
+  if (!GITHUB_LOGIN.test(author)) throw new Error('Write your GitHub user name (letters, numbers and -), as it shows on github.com');
+  const sectors = opts.sectors.map(String).filter(Boolean).slice(0, 5);
+  if (!sectors.length) throw new Error('Choose at least one sector');
+  let data: GalleryData;
+  // The newest index gives the next free code; the cached one (1 hour) is enough when GitHub Pages is slow.
+  try { data = await galleryData({ refresh: true }); } catch {
+    try { data = await galleryData(); } catch { throw new Error('The gallery is not reachable (no internet?)'); }
+  }
+  if (!data.taxonomy) throw new Error('The gallery index has no taxonomy: try again later');
+  const tax = data.taxonomy;
+  const { comp, manifest, thumbFile } = await shareReady(id);
+  const unknownSector = sectors.find((x) => !tax.sectors[x]);
+  if (unknownSector) throw new Error(`"${unknownSector}" is not a sector of the gallery (${Object.keys(tax.sectors).join(', ')})`);
+  const tags = manifest.tags.filter((x) => tax.tags.includes(x));
+  const dropped = manifest.tags.filter((x) => !tax.tags.includes(x));
+  const existing = data.components.find((c) => c.id === id);
+  const code = existing?.code ?? nextCode(comp.category as Category, [...data.components.map((c) => c.code ?? ''), ...(tax.retiredCodes ?? [])]);
+  const full: ComponentManifest = {
+    schemaVersion: 1, code, ...manifest, tags, sectors, ...(opts.slideRole ? { slideRole: opts.slideRole } : {}),
+    author, version: existing?.version ? bumpPatch(existing.version) : '1.0.0', license: 'MIT',
+  };
+  const write = (dest: string): void => {
+    fs.rmSync(dest, { recursive: true, force: true });
+    fs.mkdirSync(dest, { recursive: true });
+    fs.writeFileSync(path.join(dest, 'manifest.json'), JSON.stringify(full, null, 2) + '\n');
+    fs.writeFileSync(path.join(dest, 'template.html'), comp.html);
+    fs.copyFileSync(thumbFile, path.join(dest, 'thumb.jpg'));
+  };
+  // The same checks as the gallery CI, on a small copy of the gallery (its taxonomy + this folder).
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'promptpaint-upload-'));
+  try {
+    fs.writeFileSync(path.join(work, 'taxonomy.json'), JSON.stringify(tax));
+    const probe = path.join(work, 'components', comp.category, id);
+    write(probe);
+    const problems = lintGalleryRepo(work, [probe]);
+    if (problems.length) throw new Error(`The gallery would refuse it:\n- ${problems.join('\n- ')}`);
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+  // Only this template in the folder, so that the person cannot drag an old one by mistake.
+  const parent = uploadRoot();
+  fs.rmSync(parent, { recursive: true, force: true });
+  const dir = path.join(parent, id);
+  write(dir);
+  return { id, code, dir, parent, uploadUrl: galleryUploadUrl(comp.category), dropped };
+}
+
+/** The steps after prepareGalleryUpload, in plain words (the AI repeats them in the language of the person). */
+export function uploadSteps(p: PreparedUpload): string[] {
+  return [
+    'Sign in to GitHub (a free account: https://github.com/signup).',
+    `Open the folder ${p.parent}. Inside is the folder "${p.id}": that is your template.`,
+    `Open ${p.uploadUrl} . If GitHub asks, press "Fork this repository".`,
+    `Drag the whole folder "${p.id}" (not the files inside) onto the page and wait until the 3 files show.`,
+    'Press the green button at the bottom (Commit changes / Propose changes), then "Create pull request".',
+    `Done: the gallery checks it by itself and the maintainer adds it. Its code will be ${p.code}.`,
+  ];
 }

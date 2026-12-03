@@ -111,7 +111,10 @@ it says there is no template for that format.
   Only after a clear yes: make a component with `save_component` (from the design, with general example texts,
   no names, phones, emails or prices of the user), choose a category, tags and 1-3 sectors, and call `share_component`.
   It gets the next free code and goes to `components/<category>/<id>/` of the gallery.
-  Sharing opens a pull request with the GitHub account of the user.
+  With the GitHub CLI signed in, it opens the pull request by itself. Without it (most people), it needs their GitHub user
+  name (`github_user`), prepares a checked folder and gives you the steps of the GitHub upload page: guide them one step at a
+  time, in their language. When the user pastes a message from the editor ("Share my promptpaint template … (id …)"), the
+  template is already saved: call `share_component` with that id directly.
 
 ## Rule 10: support and updates
 

@@ -9,7 +9,8 @@ import path from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { closeBrowser, findBrowser, validateComponent } from '../src/engine/index.js';
+import { BUILTIN_DIR, CATEGORIES, closeBrowser, findBrowser, validateComponent } from '../src/engine/index.js';
+import { CATEGORY_CODES } from '../src/engine/validate.js';
 import { createServer } from '../src/mcp/server.js';
 import { searchEntries, templateFromSlide } from '../src/gallery.js';
 import { startEditor } from '../src/web/server.js';
@@ -310,4 +311,32 @@ test('share to phone: LAN page with a token, nothing else reachable', needsBrows
   const origin = new URL(s.url).origin;
   assert.equal((await fetch(`${origin}/api/campaigns`)).status, 404, 'the editor API is not on the network');
   assert.equal((await fetch(`${origin}/m/${'x'.repeat(22)}`)).status, 404, 'unknown token');
+});
+
+test('MCP share_component without the GitHub CLI: asks for the GitHub name, then prepares the folder and gives the steps', async () => {
+  process.env.PROMPTPAINT_NO_OPEN = '1';
+  process.env.PROMPTPAINT_GALLERY_INDEX = 'http://127.0.0.1:9/index.json';
+  try {
+    const client = await connect();
+    const src = path.join(BUILTIN_DIR, 'offer-9x16');
+    const manifest = JSON.parse(fs.readFileSync(path.join(src, 'manifest.json'), 'utf8')) as Record<string, unknown>;
+    const saved = await call(client, 'save_component', {
+      id: 'shared-offer-9x16', template_html: fs.readFileSync(path.join(src, 'template.html'), 'utf8'),
+      manifest: { name: 'Shared offer', description: 'A big offer with a price and a photo', format: '9:16', category: 'offer', tags: ['sale'], params: manifest.params },
+    });
+    assert.ok(!saved.isError, JSON.stringify(saved.content));
+    fs.mkdirSync(path.join(store.home(), 'cache'), { recursive: true });
+    const taxonomy = { categories: Object.fromEntries(CATEGORIES.map((c) => [c, { code: CATEGORY_CODES[c], label: c, description: c }])), sectors: { general: { label: 'General' } }, tags: ['sale'] };
+    fs.writeFileSync(path.join(store.home(), 'cache', 'gallery-index.json'), JSON.stringify({ components: [], collections: [], sectors: ['general'], taxonomy }));
+    const ask = await call(client, 'share_component', { id: 'shared-offer-9x16', sectors: ['general'], method: 'browser', user_confirmed: true });
+    assert.match(textOf(ask), /GitHub user name/);
+    const ready = await call(client, 'share_component', { id: 'shared-offer-9x16', sectors: ['general'], method: 'browser', github_user: 'someone', user_confirmed: true });
+    assert.ok(!ready.isError, textOf(ready));
+    assert.match(textOf(ready), /OFR-001/);
+    assert.match(textOf(ready), /upload\/main\/components\/offer/);
+    assert.ok(fs.existsSync(path.join(store.home(), 'gallery-upload', 'shared-offer-9x16', 'thumb.jpg')));
+  } finally {
+    delete process.env.PROMPTPAINT_GALLERY_INDEX;
+    delete process.env.PROMPTPAINT_NO_OPEN;
+  }
 });

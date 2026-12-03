@@ -53,7 +53,8 @@ After that, never ask these questions again. Several brands: `use_skin` changes 
 - Tell the user the code of a template they like: they can ask for it in any chat.
 - Sharing: only after a clear yes. `save_component` from the design with general example texts
   (no names, phones, emails or prices of the user), category, tags and 1-3 sectors, then `share_component`.
-  It opens a pull request with the GitHub account of the user.
+  With the GitHub CLI it opens the pull request itself; without it, pass `github_user` (their GitHub user name) and guide
+  them one step at a time through the GitHub upload page that the tool describes (nothing to install).
 
 ## Visual editor and sharing
 
