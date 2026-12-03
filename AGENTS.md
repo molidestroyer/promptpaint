@@ -120,7 +120,7 @@ Let the user choose.
 ## Rule 8: visual editor
 
 In the editor the user can: edit texts in place (double click), change font, size, weight, alignment and color,
-change the brand colors and fonts (one slide, the design, or the brand), replace and crop photos (drop or paste),
+change the brand colors and fonts (one slide, the design, or the brand), replace photos (drop or paste), crop any picture or logo to a box (free or a shape) and reframe photos,
 move, scale and turn parts with guides, and undo / redo (also your changes). Call `open_editor` when the user wants
 to adjust by hand, or when they ask where the images are.
 The user can also lock a part (then `edit_slide` refuses to move it: ask the user to unlock it), change the

@@ -209,6 +209,18 @@
   .cutout .cut-dark { background: #111318; }
   .cutout .cut-check { background: repeating-conic-gradient(#c9ced8 0 25%, #f4f5f7 0 50%) 0 0 / 16px 16px; }
   .cutout > p { grid-column: 1 / -1; }
+  .asset .crop { position: absolute; top: 4px; left: 34px; padding: 1px 6px; min-width: 0; font-size: 11px; }
+  .crop-ratios { margin: 8px 0 10px; flex-wrap: wrap; }
+  .crop-stage { display: inline-block; padding: 10px; margin: 0 0 10px; line-height: 0; touch-action: none; cursor: crosshair; user-select: none; clip-path: inset(0 round 10px); background: #0b0d13; }
+  .crop-area { position: relative; background: repeating-conic-gradient(#2a3042 0 25%, #222838 0 50%) 0 0 / 14px 14px; }
+  .crop-area > img { display: block; max-width: min(760px, 84vw); max-height: 58vh; pointer-events: none; }
+  .crop-box { position: absolute; box-shadow: 0 0 0 9999px rgba(0,0,0,.55); outline: 2px solid #fff; cursor: move;
+    background-image: linear-gradient(rgba(255,255,255,.35), rgba(255,255,255,.35)), linear-gradient(rgba(255,255,255,.35), rgba(255,255,255,.35)), linear-gradient(90deg, rgba(255,255,255,.35), rgba(255,255,255,.35)), linear-gradient(90deg, rgba(255,255,255,.35), rgba(255,255,255,.35));
+    background-size: 100% 1px, 100% 1px, 1px 100%, 1px 100%; background-position: 0 33.33%, 0 66.66%, 33.33% 0, 66.66% 0; background-repeat: no-repeat; }
+  .crop-box .ch { position: absolute; width: 14px; height: 14px; background: #fff; border: 2px solid var(--accent); border-radius: 3px; margin: -7px 0 0 -7px; }
+  .ch-nw { left: 0; top: 0; cursor: nwse-resize; } .ch-n { left: 50%; top: 0; cursor: ns-resize; } .ch-ne { left: 100%; top: 0; cursor: nesw-resize; }
+  .ch-e { left: 100%; top: 50%; cursor: ew-resize; } .ch-se { left: 100%; top: 100%; cursor: nwse-resize; } .ch-s { left: 50%; top: 100%; cursor: ns-resize; }
+  .ch-sw { left: 0; top: 100%; cursor: nesw-resize; } .ch-w { left: 0; top: 50%; cursor: ew-resize; }
   .asset .del { position: absolute; top: 4px; right: 4px; padding: 1px 6px; min-width: 0; font-size: 11px; }
   .asset.pick { cursor: pointer; font-size: 12px; } .asset.pick:hover { border-color: var(--accent); }
   .asset.pick span { text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

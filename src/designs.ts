@@ -3,7 +3,7 @@
 // A design with 2+ slides is a carousel: slides get their number automatically (index/total)
 // and can share one background photo (seamless).
 import {
-  adaptBox, inspectLayers, renderSlide, getComponent, isFormat, FORMATS, listComponents, LAYER_ID, cleanExtraText, cleanFieldStyle, cleanTheme, type LayerReport,
+  adaptBox, darkBrand, imageToDataUri, resolveBrandRef, inspectLayers, renderSlide, getComponent, isFormat, FORMATS, listComponents, LAYER_ID, cleanExtraText, cleanFieldStyle, cleanTheme, type LayerReport,
 } from './engine/index.js';
 import {
   activeSkin, campaignSkin, componentDirs, countRender, getCampaign, getDesign, nextDesignId, renderFile, saveCampaign, thumbFile,
@@ -541,4 +541,30 @@ export function applyTemplate(campaign: string, design: string, component: strin
   };
   saveCampaign(c);
   return { design: id };
+}
+
+/** Which picture of a slide: a template field, the background or extra picture n (1, 2…). */
+export type SlidePart = { field: string } | { background: true } | { image: number };
+
+/**
+ * The picture that a part of a slide shows, as bytes (the editor "Crop" opens it). Only pictures of that slide:
+ * a local file, a brand picture or a data: image. Icons, colors and web addresses are refused.
+ */
+export function slidePicture(campaign: string, design: string, slideNo: number, part: SlidePart): { data: Buffer; type: string } {
+  const slide = getDesign(campaign, design).design.slides[slideNo - 1];
+  if (!slide) throw new Error(`No slide ${slideNo}`);
+  const skin = campaignSkin(campaign).skin;
+  let value = '';
+  if ('field' in part) {
+    value = slide.props?.[part.field] ?? '';
+    if (!value && part.field === 'brandLogo') value = (darkBrand(skin) && skin.logoLight) || skin.logo || '';
+  } else if ('background' in part) value = slide.background ?? '';
+  else value = slide.images?.[part.image - 1]?.src ?? '';
+  value = value.trim();
+  if (!value) throw new Error('This part has no picture');
+  if (value.startsWith('icon:')) throw new Error('Icons cannot be cropped');
+  const uri = imageToDataUri(resolveBrandRef(value, skin));
+  const m = /^data:(image\/(?:png|jpeg|webp|gif|avif|svg\+xml));base64,(.*)$/is.exec(uri);
+  if (!m?.[1] || m[2] == null) throw new Error(/^https:/i.test(uri) ? 'This picture is on the internet: download it and add it again to crop it' : 'This part has no picture');
+  return { data: Buffer.from(m[2], 'base64'), type: m[1].toLowerCase() };
 }

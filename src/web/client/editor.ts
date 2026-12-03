@@ -14,6 +14,7 @@ import { charsLeft, htmlToValue } from './rich.js';
 import { contentSummary, day, designTag, fieldLabel, formatName, layerLabel, clock } from './labels.js';
 import { LANG_NAMES, LANGS, pickLang, translate, type Lang } from './i18n.js';
 import { describeChanges } from './diff.js';
+import * as Crop from './crop.js';
 import { editorIdeas, ideasTarget, type IdeaContext } from './ideas.js';
 import type { DesignRow, LibraryRow as CampaignRow } from '../../library.js';
 
@@ -1176,6 +1177,149 @@ function pickPhoto(target: PhotoTarget): void {
   i.click();
 }
 
+// ---------- crop ----------
+/** "Crop": cut a picture to a box (free or a shape). A photo of the slide becomes a cropped copy for this design
+ * (Ctrl+Z brings the whole one back); a brand picture is replaced in My brand. */
+type CropTarget = { kind: 'field'; field: string } | { kind: 'background' } | { kind: 'extra'; index: number } | { kind: 'brand'; id: string; name: string };
+
+/** Width / height of the box the picture fills on the slide, when it has one. */
+function frameRatioOf(target: CropTarget): number | null {
+  if (target.kind === 'background') return size[0] / size[1];
+  if (target.kind === 'extra') {
+    const x = slide()?.images?.[target.index];
+    return x && Number(x.h) > 0 && Number(x.w) > 0 ? Number(x.w) / Number(x.h) : null;
+  }
+  if (target.kind === 'field') {
+    const f = doc?.querySelector<HTMLElement>(`[data-pp-field="${CSS.escape(target.field)}"]`);
+    const b = f?.getBoundingClientRect();
+    return b && b.width > 4 && b.height > 4 ? b.width / b.height : null;
+  }
+  return null;
+}
+
+async function cropPicture(target: CropTarget): Promise<void> {
+  const part = target.kind === 'field' ? `field:${target.field}` : target.kind === 'background' ? 'background' : target.kind === 'extra' ? `image:${target.index + 1}` : '';
+  const url = target.kind === 'brand' ? brandFileUrl(target.id) : `/api/picture/${basePath()}/${slideNo}?part=${enc(part)}`;
+  let blob: Blob;
+  try {
+    const res = await fetch(url, { headers: { 'X-PP-Token': token } });
+    if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? res.statusText);
+    blob = await res.blob();
+  } catch (e) { toast((e as Error).message); return; }
+  const src = URL.createObjectURL(blob);
+  const img = new Image();
+  img.src = src;
+  try { await img.decode(); } catch { URL.revokeObjectURL(src); toast(t('cropCantOpen')); return; }
+  const vector = blob.type === 'image/svg+xml';
+  const W = img.naturalWidth || 1000, H = img.naturalHeight || 1000;
+  const frame = frameRatioOf(target);
+  let ratioId: Crop.RatioId = 'free';
+  let rect = Crop.wholeRect(W, H);
+
+  const pic = el('img', { src, alt: '', draggable: false });
+  const box = el('div', { className: 'crop-box' });
+  for (const h of Crop.HANDLES) { const d = el('div', { className: `ch ch-${h}` }); d.dataset.h = h; box.append(d); }
+  const area = el('div', { className: 'crop-area' }, [pic, box]);
+  const stage = el('div', { className: 'crop-stage' }, [area]);
+  const info = el('span', { className: 'muted' });
+  const ratios = el('div', { className: 'seg crop-ratios' });
+  const k = (): number => (pic.clientWidth || 1) / W;
+  const apply = button(`✂ ${t('cropApply')}`, () => void done(), { className: 'primary' });
+  const draw = (): void => {
+    const z = k();
+    Object.assign(box.style, { left: `${rect.x * z}px`, top: `${rect.y * z}px`, width: `${rect.w * z}px`, height: `${rect.h * z}px` });
+    const o = Crop.outputSize(Crop.roundRect(rect, W, H), vector);
+    info.textContent = `${o.w} × ${o.h} px`;
+    apply.disabled = Crop.isWhole(rect, W, H);
+  };
+  const ratioName = (id: Crop.RatioId): string => (id === 'free' ? t('cropFree') : id === 'original' ? t('cropOriginal') : id === 'frame' ? t('cropFrame') : id);
+  const drawRatios = (): void => {
+    ratios.replaceChildren(...Crop.RATIO_IDS.filter((id) => id !== 'frame' || frame).map((id) => button(ratioName(id), () => {
+      ratioId = id;
+      rect = Crop.fitRatio(rect, Crop.ratioValue(id, W, H, frame), W, H);
+      drawRatios();
+      draw();
+    }, { className: ratioId === id ? 'on' : '', ...(id === 'frame' ? { title: t('cropFrameHelp') } : {}) })));
+  };
+  stage.onpointerdown = (ev) => {
+    if (ev.button !== 0) return;
+    ev.preventDefault();
+    const z = k();
+    const at = area.getBoundingClientRect();
+    const held = (ev.target as HTMLElement).dataset.h as Crop.Handle | undefined;
+    let handle: Crop.Handle = held ?? 'move';
+    let start = rect;
+    if (!held && ev.target !== box) {
+      // Outside the box: draw a new one from here.
+      start = Crop.clampRect({ x: (ev.clientX - at.left) / z, y: (ev.clientY - at.top) / z, w: 0, h: 0 }, W, H);
+      handle = 'se';
+    }
+    const x0 = ev.clientX, y0 = ev.clientY;
+    const ratio = Crop.ratioValue(ratioId, W, H, frame);
+    stage.setPointerCapture(ev.pointerId);
+    stage.onpointermove = (e) => { rect = Crop.dragRect(start, handle, (e.clientX - x0) / z, (e.clientY - y0) / z, W, H, ratio); draw(); };
+    stage.onpointerup = () => { stage.onpointermove = null; stage.onpointerup = null; };
+  };
+  const done = async (): Promise<void> => {
+    const r = Crop.roundRect(rect, W, H);
+    const o = Crop.outputSize(r, vector);
+    const canvas = el('canvas', { width: o.w, height: o.h });
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, -r.x * o.scale, -r.y * o.scale, W * o.scale, H * o.scale);
+    const type = Crop.outputType(blob.type);
+    const encode = (as: string, q?: number): Promise<Blob | null> => new Promise((res) => canvas.toBlob(res, as, q));
+    let file = await encode(type, 0.92);
+    if (file && file.size > 19 * 1024 * 1024) file = await encode('image/jpeg', 0.85);   // the upload limit is 20 MB
+    if (!file) { toast(t('cropCantOpen')); return; }
+    URL.revokeObjectURL(src);
+    $('modal').classList.remove('show');
+    await saveCrop(target, file, r);
+  };
+  modal([
+    el('h2', { textContent: `✂ ${t('cropTitle')}${target.kind === 'brand' ? ` · ${target.name}` : ''}` }),
+    el('p', { className: 'help', textContent: t(target.kind === 'brand' ? 'cropHelpBrand' : 'cropHelp') }),
+    el('div', {}, [ratios]),
+    el('div', {}, [stage]),
+    el('div', { className: 'row' }, [apply, button(`↺ ${t('cropWhole')}`, () => { rect = Crop.fitRatio(Crop.wholeRect(W, H), Crop.ratioValue(ratioId, W, H, frame), W, H); draw(); }), info]),
+  ]);
+  drawRatios();
+  requestAnimationFrame(draw);
+}
+
+async function saveCrop(target: CropTarget, file: Blob, r: Crop.Rect): Promise<void> {
+  try {
+    if (target.kind === 'brand') {
+      takeKit(await send(() => api<Kit>(`/api/brand-crop/${enc(target.id)}`, { method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream' } })));
+      toast(t('cropped'));
+      loadFrame();
+      void showBrandHub();
+      return;
+    }
+    if (!campaign) return;
+    const p = (await send(() => api<{ path: string }>(`/api/upload/${enc(campaign?.slug ?? '')}`, { method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream' } }))).path;
+    if (target.kind === 'field') {
+      const f = target.field;
+      // The crop decides what shows: a zoom or focus of the old picture would cut it again.
+      const reset = { zoom: null, focusX: null, focusY: null };
+      const hadStyle = !!slide()?.style?.[f];
+      commit({ props: { [f]: p }, ...(hadStyle ? { style: { [f]: reset } } : {}) }, {
+        reload: true,
+        mutate: (s) => { s.props = { ...(s.props ?? {}), [f]: p }; if (hadStyle) setStyle(f, reset, s); },
+      });
+    } else if (target.kind === 'background') {
+      commit({ background: p }, { reload: true, mutate: (s) => { s.background = p; } });
+    } else {
+      const s = slide();
+      if (!s?.images?.[target.index]) return;
+      const images = s.images.map((x, i) => (i === target.index ? { ...x, src: p, ...(Number(x.h) > 0 ? { h: Crop.heightFor(Number(x.w ?? 300), Number(x.h), r.w, r.h) } : {}) } : x));
+      commit({ images }, { reload: true, mutate: (x) => { x.images = images; } });
+    }
+    toast(t('cropped'));
+  } catch (e) { toast((e as Error).message); }
+}
+
 // ---------- panels ----------
 function drawPanels(): void {
   for (const id of ['edit', 'brand', 'layers', 'share'] as const) {
@@ -1283,6 +1427,7 @@ function partPanel(l: Layer): Node[] {
   ]));
   const img = extra?.[1] === 'image' ? slide()?.images?.[Number(extra[2]) - 1] : undefined;
   if (img?.src.startsWith('icon:') && extra) out.push(iconCard(Number(extra[2]) - 1, img.src));
+  else if (img && extra) out.push(el('div', { className: 'row' }, [button(`✂ ${t('cropCut')}`, () => void cropPicture({ kind: 'extra', index: Number(extra[2]) - 1 }), { title: t('cropCutHelp') })]));
   for (const f of l.fields) {
     const xi = extraIndex(f);
     if (xi != null) { out.push(extraTextCard(xi, f)); continue; }
@@ -1456,6 +1601,7 @@ function photoCard(field: string): HTMLElement {
     el('div', { className: 'row' }, [
       button(t('changePhoto'), () => pickPhoto({ kind: 'field', field })),
       button(t('fromBrand'), () => void pickBrandPicture((ref) => commit({ props: { [field]: ref } }, { reload: true, mutate: (s) => { s.props = { ...(s.props ?? {}), [field]: ref }; } }), () => pickPhoto({ kind: 'field', field }))),
+      button(`✂ ${t('cropCut')}`, () => void cropPicture({ kind: 'field', field }), { title: t('cropCutHelp') }),
       button(`✥ ${t('crop')}`, () => { cropField = cropField === field ? null : field; drawOverlay(); drawPanels(); }, { className: cropField === field ? 'on' : '' }),
     ]),
     cropField === field ? el('p', { className: 'help', textContent: t('cropHint') }) : '',
@@ -1506,6 +1652,7 @@ function slidePanel(s: Slide, c: CompInfo): Node[] {
     color,
     button(`🖼 ${t('bgPhoto')}`, () => pickPhoto({ kind: 'background' })),
     button('🎨', () => void pickBrandPicture((ref) => commit({ background: ref }, { reload: true, mutate: (x) => { x.background = ref; } }), () => pickPhoto({ kind: 'background' })), { title: t('fromBrand') }),
+    bgIsPhoto ? button('✂', () => void cropPicture({ kind: 'background' }), { title: t('cropCut') }) : '',
     button('∅', () => commit({ background: '', backgroundTint: '' }, { reload: true, mutate: (x) => { delete x.background; delete x.backgroundTint; } }), { title: t('clear') }),
   ]));
   if (bgIsPhoto) {
@@ -1763,6 +1910,7 @@ async function showBrandHub(): Promise<void> {
     return el('div', { className: `logo-slot${which === 'light' ? ' dark' : ''}` }, [pic, el('b', { textContent: name }), el('div', { className: 'row' }, [
       button(t('upload'), () => pickPhoto({ kind: 'logo', which })),
       has ? button(`✨ ${t('cutoutButton')}`, () => void showCutout(id, name), { title: t('cutoutHelp') }) : '',
+      has ? button(`✂ ${t('cropCut')}`, () => void cropPicture({ kind: 'brand', id, name })) : '',
       which === 'light' && k.logo ? button(`⚪ ${has ? t('lightRemake') : t('lightMake')}`, () => void makeLight(), { title: t('lightMakeHelp') }) : '',
       has ? button(t('removeIt'), () => void send(() => api<Kit>(`/api/brand-logo/${which}`, { method: 'POST', body: '' })).then((x) => { takeKit(x); void showBrandHub(); })) : '',
     ])]);
@@ -1778,7 +1926,8 @@ async function showBrandHub(): Promise<void> {
       void showBrandHub();
     }), { className: 'icon del', title: t('removeIt') });
     const cut = button('✨', () => void showCutout(a.id, a.name), { className: 'icon cut', title: t('cutoutButton') });
-    return el('div', { className: 'asset' }, [el('img', { src: brandFileUrl(a.id), alt: '' }), name, del, cut]);
+    const crop = button('✂', () => void cropPicture({ kind: 'brand', id: a.id, name: a.name }), { className: 'icon crop', title: t('cropCut') });
+    return el('div', { className: 'asset' }, [el('img', { src: brandFileUrl(a.id), alt: '' }), name, del, cut, crop]);
   });
   modal([
     el('h2', { textContent: `🎨 ${t('myBrand')} · ${k.name}` }),
