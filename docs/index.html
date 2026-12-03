@@ -90,7 +90,7 @@
   .msg.you { background: #26304a; justify-self: end; }
   .msg.ai { background: #1b2030; border: 1px solid var(--line); }
   .msg small { display: block; color: var(--muted); margin-top: 6px; font-size: 14px; }
-  .msg .warn { color: #fbbf24; }
+  .msg .kept { color: #fbbf24; }
   .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 24px; }
   .card h3 { font-size: 19px; margin-bottom: 8px; } .card p { color: var(--muted); font-size: 16px; }
@@ -345,8 +345,8 @@
   <div class="chat" aria-label="Example chat">
     <div class="msg you" lang="en">Make the title longer: "The best winter offers for your home are here this week".</div>
     <div class="msg you" lang="es">Pon un título más largo: «Las mejores ofertas de invierno para tu casa ya están aquí».</div>
-    <div class="msg ai" lang="en">Done. The title got smaller to fit, the photo kept its place. <small>Review: no problems. <span class="warn">You moved the price by hand: kept.</span></small></div>
-    <div class="msg ai" lang="es">Hecho. El título se ha hecho más pequeño para caber y la foto sigue en su sitio. <small>Revisión: sin problemas. <span class="warn">Moviste el precio a mano: lo he respetado.</span></small></div>
+    <div class="msg ai" lang="en">Done. The title got smaller to fit, the photo kept its place. <small>Review: no problems. <span class="kept">You moved the price by hand: kept.</span></small></div>
+    <div class="msg ai" lang="es">Hecho. El título se ha hecho más pequeño para caber y la foto sigue en su sitio. <small>Revisión: sin problemas. <span class="kept">Moviste el precio a mano: lo he respetado.</span></small></div>
     <div class="msg you" lang="en">Always put the logo at the top left.</div>
     <div class="msg you" lang="es">Pon siempre el logo arriba a la izquierda.</div>
     <div class="msg ai" lang="en">Remembered for every new chat.</div>
