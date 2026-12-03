@@ -4,6 +4,7 @@
 - + Slide: grow a carousel from the editor
 - When the AI changes your design, you see what changed and can go back
 - Update now: one button in the editor (or ask your AI to "update promptpaint")
+- Publish your design to the gallery without tools: 5 guided steps, or a message for Claude
 
 ## Novedades
 
@@ -11,6 +12,7 @@
 - + Diapositiva: haz crecer un carrusel desde el editor
 - Cuando la IA cambia tu diseño, ves qué cambió y puedes volver atrás
 - Actualizar ahora: un botón en el editor (o pídele a tu IA «actualiza promptpaint»)
+- Publica tu diseño en la galería sin herramientas: 5 pasos guiados o un mensaje para Claude
 
 ## Install / Instalar
 
