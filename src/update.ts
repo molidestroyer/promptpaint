@@ -106,8 +106,10 @@ export async function updateWithInstaller(platform: NodeJS.Platform = process.pl
   if (!res.ok) throw new Error(`Download failed (${res.status}). Get it from ${RELEASES_URL}`);
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'promptpaint-update-')), INSTALLER_ASSETS[platform]);
   fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
-  // The installer replaces these files, so this process must not wait for it.
-  const [cmd, args] = platform === 'win32' ? [file, []] : ['open', [file]];
+  // The installer replaces these files, so this process must not wait for it. On Windows, Explorer
+  // starts it: then it is not a child of this process nor of the AI app that started it, and closing
+  // that app during the update (setup closes Claude Desktop) cannot end the installer.
+  const [cmd, args] = platform === 'win32' ? ['explorer.exe', [file]] : ['open', [file]];
   spawn(cmd, args, { detached: true, stdio: 'ignore' }).unref();
   return [`Opening the installer of promptpaint ${u.latest ?? ''}`.trim() + '.'];
 }
