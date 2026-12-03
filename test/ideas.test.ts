@@ -54,12 +54,26 @@ test('editor ideas: about the chosen version, slide and part', () => {
 
 test('start guide: the cookbook with a Copy button per recipe, texts escaped', () => {
   for (const l of LANGS) {
-    const html = welcomeHtml({ lang: l, apps: [] });
-    assert.equal((html.match(/<li class="recipe">/g) ?? []).length, cookbook(l).length);
-    assert.equal((html.match(/<li class="step">/g) ?? []).length, 2, 'still two steps');
+    const html = /<main lang="(\w+)"[\s\S]*?<\/main>/g;
+    const mains = [...welcomeHtml({ lang: 'en', apps: [] }).matchAll(html)];
+    const mine = mains.find((m) => m[1] === l)?.[0] ?? '';
+    assert.equal((mine.match(/<li class="recipe">/g) ?? []).length, cookbook(l).length);
+    assert.equal((mine.match(/<li class="step">/g) ?? []).length, 2, 'still two steps');
   }
   const en = welcomeHtml({ lang: 'en', apps: [] });
   assert.match(en, /Cookbook: ideas to ask for/);
   assert.match(en, /data-copy="Use the promptpaint gallery template \[OFR-009\] for \[your offer\]."/);
   assert.match(welcomeHtml({ lang: 'es', apps: [] }), /data-copy="Hazme con promptpaint un post como esta imagen/);
+});
+
+test('start guide: both languages in one page, opened in the installer language, with a switch', () => {
+  for (const l of LANGS) {
+    const html = welcomeHtml({ lang: l, apps: ['Claude'] });
+    assert.match(html, new RegExp(`<html lang="${l}" data-lang="${l}">`));
+    assert.match(html, /<main lang="en"[\s\S]*Cookbook: ideas to ask for[\s\S]*<main lang="es"[\s\S]*Recetario: ideas para pedir/);
+    assert.match(html, /Connected to: Claude[\s\S]*Conectado a: Claude/);
+    assert.match(html, new RegExp(`data-lang="${l}" aria-pressed="true"`));
+    assert.match(html, /html\[data-lang="en"\] main\[lang="es"\]/, 'only one language shows');
+    assert.match(html, /Create my logo[\s\S]*Crear mi logo/);
+  }
 });
