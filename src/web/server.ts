@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { CATEGORIES, composeSlide, FONT_CHOICES, FORMATS, getComponent, isFormat, listComponents, loadSkin } from '../engine/index.js';
+import { CATEGORIES, composeSlide, FONT_CHOICES, FORMATS, getComponent, iconColor, iconSvg, isFormat, listComponents, loadSkin, searchIcons } from '../engine/index.js';
 import { galleryData, installComponent, sanitizedSlide, saveComponent, searchEntries, shareComponent, templateFromSlide } from '../gallery.js';
 import {
   addSlide, applyTemplate, duplicateSlide, removeSlide, type NewSlide, layersOf, makeVariant, patchSlide, renderDesign, reorderSlides, restoreDesign, setCaption, setDesignTheme, staleSlides, variantComponents,
@@ -163,6 +163,12 @@ function handler(token: string, port: number) {
         return json(res, { campaigns: library(), campaign: campaignView(c), open });
       }
       // The community gallery: search, apply to a design (a new version), publish a slide as a template.
+      // Icons (Lucide): search in English or Spanish, drawn in a brand color for the picker.
+      if (what === 'icons' && req.method === 'GET') {
+        const color = iconColor(url.searchParams.get('color') ?? 'accent', activeSkin().skin);
+        const names = searchIcons(url.searchParams.get('q') ?? '', 96);
+        return json(res, { icons: names.map((name) => ({ name, src: `data:image/svg+xml;base64,${Buffer.from(iconSvg(name, color)).toString('base64')}` })) });
+      }
       if (what === 'gallery' && req.method === 'GET') {
         let data;
         try { data = await galleryData(); } catch { throw new HttpError(502, 'The gallery is not reachable (no internet?)'); }

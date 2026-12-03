@@ -89,6 +89,10 @@ export const TEXT = {
     slideGalleryHelp: 'Pick a {f} template for the new slide. It takes the texts and photos of the slide you see; then change them.',
     addAsSlide: 'Add as slide {n}', slideAdded: 'Slide {n} added', slideRemoved: 'Slide removed (Ctrl+Z puts it back)', removeSlide: 'Remove this slide',
     carouselHint: 'Add a slide to make a carousel.',
+    ideasFor: 'About:', ideasHelpPart: 'Ready messages about the part you chose. Copy one, paste it in your AI chat, fill in the [brackets].',
+    railIcon: 'Icon', addIconHelp: 'Add an icon in your brand colors', iconsTitle: 'Icons', iconsHelp: 'Line icons in your brand color. Search in English or Spanish; click one to add it.',
+    iconSearch: 'Search: truck, price, star…', iconNone: 'No icon for these words. Try other words, in English.', iconsCredit: 'Icons: Lucide (lucide.dev), free to use (ISC license).',
+    iconTitle: 'Icon', iconColor: 'Color (brand colors follow your brand)', iconChange: 'Another icon',
   },
   es: {
     campaigns: 'Campañas', archived: 'Archivadas', reset: 'Restablecer', download: 'Descargar PNG',
@@ -163,6 +167,10 @@ export const TEXT = {
     slideGalleryHelp: 'Elige una plantilla {f} para la diapositiva nueva. Toma los textos y fotos de la diapositiva que ves; luego cámbialos.',
     addAsSlide: 'Añadir como diapositiva {n}', slideAdded: 'Diapositiva {n} añadida', slideRemoved: 'Diapositiva quitada (Ctrl+Z la recupera)', removeSlide: 'Quitar esta diapositiva',
     carouselHint: 'Añade una diapositiva para hacer un carrusel.',
+    ideasFor: 'Sobre:', ideasHelpPart: 'Mensajes listos sobre la parte que has elegido. Copia uno, pégalo en el chat de tu IA y rellena los [corchetes].',
+    railIcon: 'Icono', addIconHelp: 'Añadir un icono con los colores de tu marca', iconsTitle: 'Iconos', iconsHelp: 'Iconos de línea en el color de tu marca. Busca en español o en inglés; haz clic en uno para añadirlo.',
+    iconSearch: 'Buscar: camión, precio, estrella…', iconNone: 'No hay iconos con esas palabras. Prueba otras, también en inglés.', iconsCredit: 'Iconos: Lucide (lucide.dev), de uso libre (licencia ISC).',
+    iconTitle: 'Icono', iconColor: 'Color (los colores de marca siguen a tu marca)', iconChange: 'Otro icono',
   },
 } satisfies Record<Lang, Record<string, string>>;
 

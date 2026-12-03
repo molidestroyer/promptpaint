@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LANGS } from '../src/web/client/i18n.js';
-import { cookbook, editorIdeas, type IdeaContext } from '../src/web/client/ideas.js';
+import { cookbook, editorIdeas, ideasTarget, type IdeaContext } from '../src/web/client/ideas.js';
 import { welcomeHtml } from '../src/welcome.js';
 
 const CTX: IdeaContext = { campaign: 'Summer sale', design: 'v2', slides: 1, problems: 0, hasLogo: true, manual: false, format: '4:5' };
@@ -34,6 +34,22 @@ test('editor ideas: every prompt names the campaign and the design; problems fir
   assert.ok(editorIdeas({ ...CTX, slides: 5 }, 'en').some((r) => /first slide hook/.test(r.prompt)));
   assert.match(editorIdeas({ ...CTX, problems: 3 }, 'en')[0]?.title ?? '', /review/);
   assert.equal(editorIdeas(CTX, 'es')[0]?.prompt.startsWith('En promptpaint, campaña "Summer sale", diseño v2: '), true);
+});
+
+test('editor ideas: about the chosen version, slide and part', () => {
+  const ctx: IdeaContext = { ...CTX, slides: 4, slide: 2, label: 'Black version', part: { name: 'Title', text: 'Big summer sale' } };
+  for (const l of LANGS) {
+    const list = editorIdeas(ctx, l);
+    assert.match(list[0]?.prompt ?? '', /"Title"/, `${l}: the chosen part comes first`);
+    assert.match(list[0]?.prompt ?? '', /Big summer sale/);
+    assert.match(list[0]?.prompt ?? '', /\[[^\]]+\]/, `${l}: a part to fill in`);
+    assert.ok(list.every((r) => !r.prompt.includes('Summer sale') || r.prompt.includes('"Black version"')), `${l}: names the version`);
+    assert.ok(list.some((r) => /icon/i.test(r.title)), `${l}: an icon idea`);
+  }
+  assert.match(editorIdeas(ctx, 'en')[0]?.prompt ?? '', /design v2 \("Black version"\), slide 2 of 4: /);
+  assert.ok(editorIdeas(ctx, 'en').some((r) => /caption/.test(r.prompt) && !/slide 2 of 4/.test(r.prompt)), 'the caption is about the whole design');
+  assert.equal(ideasTarget(ctx, 'en'), 'Campaign "Summer sale" · v2 ("Black version") · slide 2 of 4 · Title');
+  assert.equal(ideasTarget(CTX, 'es'), 'Campaña "Summer sale" · v2');
 });
 
 test('start guide: the cookbook with a Copy button per recipe, texts escaped', () => {

@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { escapeHtml, fillTemplate, getComponent, BUILTIN_DIR } from './components.js';
 import { luminance, parseHex, themeCss } from './theme.js';
+import { resolveIconRef } from './icons.js';
 import { adjustCss, annotateFields, extraTextStyle, fieldStyleCss, fontImportCss, mergeTheme, textFonts, usedFonts } from './style.js';
 import type { Component, ExtraImage, ExtraText, FormatId, Skin, Slide, ThemeOverride } from '../types.js';
 
@@ -71,9 +72,9 @@ const safeValue = (s: unknown): string => String(s ?? '').replace(/[;{}<>"]/g, '
 // plain font names get in, so a skin value can never close the CSS rule.
 export const skinCss = (skin?: Skin): string => themeCss(skin);
 
-export function imagesHtml(images: ExtraImage[] | undefined, skin?: Skin): string {
+export function imagesHtml(images: ExtraImage[] | undefined, skin?: Skin, colors: Skin | undefined = skin): string {
   if (!Array.isArray(images)) return '';
-  return images.filter((l) => l && typeof l.src === 'string' && l.src.trim()).map((l) => ({ ...l, src: resolveBrandRef(l.src.trim(), skin) })).map((l, i) => {
+  return images.filter((l) => l && typeof l.src === 'string' && l.src.trim()).map((l) => ({ ...l, icon: l.src.trim().startsWith('icon:'), src: resolveImageRef(l.src.trim(), skin, colors) })).map((l, i) => {
     const style = [
       'position:absolute', `left:${num(l.x, 0)}px`, `top:${num(l.y, 0)}px`, `width:${Math.max(4, num(l.w, 300))}px`,
       Number(l.h) > 0 ? `height:${num(l.h, 0)}px` : 'height:auto',
@@ -82,7 +83,7 @@ export function imagesHtml(images: ExtraImage[] | undefined, skin?: Skin): strin
       num(l.rotate, 0) ? `rotate:${num(l.rotate, 0)}deg` : '',
       l.shadow ? 'box-shadow:0 18px 40px rgba(0,0,0,.45)' : '',
     ].filter(Boolean).join(';');
-    return `<img data-layer-id="image-${i + 1}" data-layer-name="Image ${i + 1}" src="${imageToDataUri(l.src).replace(/"/g, '%22')}" style="${style}">`;
+    return `<img data-layer-id="image-${i + 1}" data-layer-name="${l.icon ? 'Icon' : 'Image'} ${i + 1}" src="${imageToDataUri(l.src).replace(/"/g, '%22')}" style="${style}">`;
   }).join('\n');
 }
 
@@ -118,6 +119,11 @@ export function darkBrand(skin?: Skin): boolean {
  * "brand:logo", "brand:logo-light" and "brand:<asset id>" → the file of the brand. The AI and the editor use
  * these names, so a design follows the brand (a new logo shows everywhere). Unknown name → empty (no image).
  */
+/** brand:… → the brand file; icon:<name>[:<color>] → the icon in that color (a token of `colors`, the brand by default). */
+export function resolveImageRef(value: string, skin?: Skin, colors: Skin | undefined = skin): string {
+  return value.startsWith('icon:') ? resolveIconRef(value, colors) : resolveBrandRef(value, skin);
+}
+
 export function resolveBrandRef(value: string, skin?: Skin): string {
   if (!value.startsWith('brand:')) return value;
   const id = value.slice(6).trim();
@@ -180,9 +186,9 @@ export function composeSlide(slide: Slide, { skin: baseSkin, componentDirs = [BU
   const props: Record<string, string> = { ...skinProps(skin), ...auto, ...(slide.props ?? {}) };
   for (const p of comp.params) {
     const v = props[p.key];
-    if (p.type === 'image' && v) props[p.key] = imageToDataUri(resolveBrandRef(v, baseSkin));
+    if (p.type === 'image' && v) props[p.key] = imageToDataUri(resolveImageRef(v, baseSkin, skin));
   }
-  if (props.brandLogo) props.brandLogo = imageToDataUri(resolveBrandRef(props.brandLogo, baseSkin));
+  if (props.brandLogo) props.brandLogo = imageToDataUri(resolveImageRef(props.brandLogo, baseSkin, skin));
 
   const extraFonts = textFonts(slide.texts);
   const fonts = fontImportCss([...new Set([...(live ? [] : usedFonts(slide.style)), ...extraFonts])].filter((f) => f !== skin?.fonts?.heading && f !== skin?.fonts?.body));
@@ -194,7 +200,7 @@ ${box.k > 1
     : `html, body { width: ${w}px; height: ${h}px; margin: 0; overflow: hidden; }`}
 img[src=""], img:not([src]) { display: none !important; }
 ${fitCss(props)}
-${backgroundCss(slide.background ? resolveBrandRef(slide.background, baseSkin) : slide.background, slide.backgroundTint, position?.seamless ? { ...position, width: w } : undefined)}
+${backgroundCss(slide.background ? resolveImageRef(slide.background, baseSkin, skin) : slide.background, slide.backgroundTint, position?.seamless ? { ...position, width: w } : undefined)}
 ${live ? '' : adjustCss(slide.adjust)}
 ${live ? '' : fieldStyleCss(slide.style)}
 ${safeCss(slide.css)}
@@ -203,7 +209,7 @@ ${safeCss(slide.css)}
   // The editor reads the scale of an adapted template, to move parts at the speed of the mouse.
   if (box.k > 1) html = html.replace(/<html\b/i, `<html data-pp-scale="${box.k}"`);
   html = html.includes('</head>') ? html.replace('</head>', `${style}\n</head>`) : style + html;
-  const extra = [imagesHtml(slide.images, baseSkin), textsHtml(slide.texts)].filter(Boolean).join('\n');
+  const extra = [imagesHtml(slide.images, baseSkin, skin), textsHtml(slide.texts)].filter(Boolean).join('\n');
   if (extra) html = html.includes('</body>') ? html.replace(/<\/body>(?![\s\S]*<\/body>)/, `${extra}\n</body>`) : html + extra;
   return { html, width: w, height: h, format, component: comp };
 }

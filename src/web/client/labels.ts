@@ -31,8 +31,9 @@ export function layerLabel(id: string, name: string, lang: Lang): string {
   const extra = EXTRA.exec(id);
   if (extra) {
     const n = extra[2] ?? '';
-    if (lang === 'es') return extra[1] === 'text' ? `Texto añadido ${n}` : `Imagen ${n}`;
-    return extra[1] === 'text' ? `Extra text ${n}` : `Image ${n}`;
+    const icon = extra[1] === 'image' && name.startsWith('Icon');
+    if (lang === 'es') return extra[1] === 'text' ? `Texto añadido ${n}` : icon ? `Icono ${n}` : `Imagen ${n}`;
+    return extra[1] === 'text' ? `Extra text ${n}` : icon ? `Icon ${n}` : `Image ${n}`;
   }
   if (lang === 'es') return ES[id] ?? ES[id.toLowerCase()] ?? (name && name !== id ? name : humanize(id));
   return name || humanize(id);
