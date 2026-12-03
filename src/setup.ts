@@ -89,7 +89,10 @@ export async function closeClaudeDesktop(sys: Sys): Promise<boolean> {
     sys.run('osascript', ['-e', 'tell application "Claude" to quit']);
   } else {
     // Closing the window only hides Claude in the tray, so end the processes (the chats live online).
-    sys.run('taskkill.exe', ['/F', '/T', ...pids.flatMap((p) => ['/PID', String(p)])]);
+    // No /T: the installer itself can be a child of Claude (an update started by the AI, or a shell of
+    // Claude Code in the desktop app). A tree kill ended the installer in the middle of `setup`.
+    // All the Claude Desktop helpers are claude.exe, so they are in the list.
+    sys.run('taskkill.exe', ['/F', ...pids.flatMap((p) => ['/PID', String(p)])]);
   }
   for (let i = 0; i < 20; i++) {
     await sys.sleep(500);

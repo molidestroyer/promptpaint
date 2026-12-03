@@ -1,6 +1,7 @@
 ## What's new
 
-- Windows: updating no longer fails with "Access denied" on node.exe when an AI app has promptpaint open (the installer closes it first)
+- Windows: updating from Claude no longer stops halfway
+- Windows: updating no longer fails with "Access denied" when an AI app has promptpaint open
 - Windows: the start guide opens at the end even if connecting the AI apps had a problem
 - Antigravity: promptpaint now shows up in the current Antigravity (it moved its MCP settings file)
 - The start guide shows only the steps of the AI apps you have
@@ -15,7 +16,8 @@
 
 ## Novedades
 
-- Windows: actualizar ya no falla con "Acceso denegado" en node.exe cuando una app de IA tiene promptpaint abierto (el instalador lo cierra antes)
+- Windows: actualizar desde Claude ya no se queda a medias
+- Windows: actualizar ya no falla con "Acceso denegado" si una app de IA tiene promptpaint abierto
 - Windows: la guía de inicio se abre al final aunque haya fallado la conexión con las apps de IA
 - Antigravity: promptpaint ya aparece en el Antigravity actual (cambió dónde guarda su configuración MCP)
 - La guía de inicio muestra solo los pasos de las apps de IA que tienes
