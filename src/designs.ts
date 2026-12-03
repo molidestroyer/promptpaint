@@ -393,6 +393,67 @@ export function duplicateSlide(campaign: string, design: string, slideNo: number
   return d;
 }
 
+/** How a new carousel slide starts: a copy of a slide, the same layout with sample texts, or another template. */
+export type NewSlide = { from: 'copy' } | { from: 'layout' } | { from: 'template'; component: string };
+
+/**
+ * A new slide right after slide `after` (the editor "+ Slide"). `layout` keeps the template, photos, background
+ * and brand look of that slide, with the sample texts of the template to write over (an empty text would leave
+ * nothing to click). `template` uses another template of the same format, with the texts and photos of that slide.
+ */
+export function addSlide(campaign: string, design: string, after: number, how: NewSlide, source: 'ai' | 'editor' = 'editor'): Design {
+  const { campaign: c, design: d } = getDesign(campaign, design);
+  const s = d.slides[after - 1];
+  if (!s) throw new Error(`No slide ${after}`);
+  if (d.slides.length >= 10) throw new Error('Max 10 slides in one design');
+  let next: Slide;
+  if (how.from === 'copy') next = structuredClone(s);
+  else {
+    const from = getComponent(s.component, componentDirs());
+    const keep = <K extends 'background' | 'backgroundTint' | 'theme' | 'format'>(k: K): Partial<Slide> => (s[k] !== undefined ? { [k]: structuredClone(s[k]) } : {});
+    const brandProps = Object.fromEntries(Object.entries(s.props ?? {}).filter(([k]) => k === 'brand' || k === 'brandLogo'));
+    if (how.from === 'layout') {
+      const props: Record<string, string> = { ...brandProps };
+      for (const p of from.params) {
+        if (['brand', 'brandLogo', 'index', 'total'].includes(p.key)) continue;   // the brand, and filled automatically
+        props[p.key] = p.type === 'image' || !p.example ? (s.props?.[p.key] ?? '') : p.example;
+      }
+      next = checkSlide({ component: s.component, props, ...keep('background'), ...keep('backgroundTint'), ...keep('theme'), ...keep('format') });
+    } else {
+      const t = getComponent(how.component, componentDirs());
+      const fmt = s.format ?? from.format;
+      if (t.format !== fmt) throw new Error(`The template "${t.name}" is ${t.format}; this design is ${fmt}. Pick a ${fmt} template.`);
+      const props = mapFields(from.params, s.props ?? {}, [...t.params, { key: 'brand' }, { key: 'brandLogo', type: 'image' }]);
+      next = checkSlide({ component: t.id, props, ...keep('background'), ...keep('backgroundTint'), ...keep('theme') });
+    }
+  }
+  d.slides.splice(after, 0, next);
+  const now = new Date().toISOString();
+  d.updatedAt = now;
+  if (source === 'editor') {
+    delete d.pendingManual;   // the slide numbers after it moved: the AI reads the design again
+    d.manualEditAt = now;
+    const what = how.from === 'copy' ? `a copy of slide ${after}` : how.from === 'layout' ? `the layout of slide ${after} with sample texts` : `the template ${how.component}`;
+    noteManual(d, '0:slides', 0, `the user added slide ${after + 1} (${what}); slide numbers after it moved: read the design again with get_design before you change it`, now);
+  }
+  saveCampaign(c);
+  return d;
+}
+
+/** Remove one slide of a carousel (a design keeps at least one). */
+export function removeSlide(campaign: string, design: string, slideNo: number, source: 'ai' | 'editor' = 'editor'): Design {
+  const d0 = getDesign(campaign, design).design;
+  if (!d0.slides[slideNo - 1]) throw new Error(`No slide ${slideNo}`);
+  if (d0.slides.length < 2) throw new Error('A design keeps at least one slide');
+  reorderSlides(campaign, design, d0.slides.map((_, i) => i + 1).filter((n) => n !== slideNo));
+  if (source === 'editor') {
+    const { campaign: c, design: d } = getDesign(campaign, design);
+    noteManual(d, '0:slides', 0, `the user removed slide ${slideNo}; slide numbers after it moved: read the design again with get_design before you change it`, d.updatedAt ?? new Date().toISOString());
+    saveCampaign(c);
+  }
+  return getDesign(campaign, design).design;
+}
+
 export function setCaption(campaign: string, design: string, caption: string): Design {
   const { campaign: c, design: d } = getDesign(campaign, design);
   d.caption = String(caption).slice(0, 2200);   // Instagram limit

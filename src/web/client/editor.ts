@@ -500,32 +500,79 @@ function goSlide(n: number): void {
   drawPanels();
 }
 
-// Filmstrip: the slides of the design. Drag one onto another to change the order.
+// Filmstrip: the slides of the design, and "+" for a new one. Drag one onto another to change the order.
 function drawFilm(): void {
   const d = design();
-  if (!d || d.slides.length < 2) { $('film').replaceChildren(); return; }
+  if (!d) { $('film').replaceChildren(); return; }
   const v = Date.now();
-  $('film').replaceChildren(...d.slides.map((_, i) => {
+  const many = d.slides.length > 1;
+  const thumbs = d.slides.map((_, i) => {
     const n = i + 1;
     const dup = el('button', { className: 'dup', textContent: '⧉', title: t('duplicate') });
     dup.onclick = (e) => { e.stopPropagation(); void duplicate(n, dup); };
-    const th = el('div', { className: `thumb${n === slideNo ? ' on' : ''}`, draggable: true }, [thumbImg(n, v), el('b', { textContent: String(n) }), dup]);
+    const del = el('button', { className: 'del', textContent: '🗑', title: t('removeSlide') });
+    del.onclick = (e) => { e.stopPropagation(); void removeSlideNo(n, del); };
+    const th = el('div', { className: `thumb${n === slideNo ? ' on' : ''}`, draggable: many }, [thumbImg(n, v), el('b', { textContent: String(n) }), dup, ...(many ? [del] : [])]);
     th.onclick = () => goSlide(n);
     th.ondragstart = () => { dragFrom = n; };
-    th.ondragover = (e) => { e.preventDefault(); th.classList.add('drag-over'); };
+    th.ondragover = (e) => { if (!dragFrom) return; e.preventDefault(); th.classList.add('drag-over'); };
     th.ondragleave = () => th.classList.remove('drag-over');
     th.ondrop = (e) => {
       e.preventDefault();
       th.classList.remove('drag-over');
-      if (!dragFrom || dragFrom === n) return;
-      const order = d.slides.map((__, k) => k + 1).filter((k) => k !== dragFrom);
-      order.splice(order.indexOf(n) + (dragFrom < n ? 1 : 0), 0, dragFrom);
-      slideNo = order.indexOf(dragFrom) + 1;
+      const from = dragFrom;
+      dragFrom = 0;
+      if (!from || from === n) return;
+      const order = d.slides.map((__, k) => k + 1).filter((k) => k !== from);
+      order.splice(order.indexOf(n) + (from < n ? 1 : 0), 0, from);
+      slideNo = order.indexOf(from) + 1;
       history.push(snap());
       void send(() => api(`/api/order/${basePath()}`, { method: 'POST', body: JSON.stringify({ order }) })).then(reopen).catch((err: Error) => toast(err.message));
     };
     return th;
-  }));
+  });
+  const full = d.slides.length >= 10;
+  const add = el('button', { className: 'addslide', textContent: `＋ ${t('addSlide')}`, title: full ? t('maxSlides') : t('addSlideHelp'), disabled: full });
+  add.onclick = () => popMenu(add, [
+    [`▦ ${t('slideLayout')}`, () => void addSlideAfter({ from: 'layout' })],
+    [`⧉ ${t('slideCopy')}`, () => void addSlideAfter({ from: 'copy' })],
+    [`🧩 ${t('slideGallery')}`, () => void showGallery({ addSlide: true })],
+  ]);
+  $('film').replaceChildren(...thumbs, add, ...(many ? [] : [el('span', { className: 'muted filmhelp', textContent: t('carouselHint') })]));
+}
+
+/** A new slide after the one you see: it opens on it. One undo step. */
+async function addSlideAfter(body: { from: 'copy' | 'layout' } | { from: 'template'; ref: string; id: string }): Promise<void> {
+  if (!campaign || !designId) return;
+  finishEdit(true);
+  try {
+    await queue;
+    const before = snap();
+    const r = await send(() => api<{ slide: number; campaign: CampaignView }>(`/api/slide-add/${basePath()}/${slideNo}`, { method: 'POST', body: JSON.stringify(body) }));
+    history.push(before);
+    takeCampaign(r.campaign);
+    slideNo = r.slide;
+    selected = null;
+    await reopen();
+    toast(t('slideAdded').replace('{n}', String(r.slide)));
+  } catch (e) { toast((e as Error).message); }
+}
+
+/** Remove a slide (Ctrl+Z puts it back). */
+async function removeSlideNo(n: number, btn?: HTMLButtonElement): Promise<void> {
+  const run = async (): Promise<void> => {
+    finishEdit(true);
+    await queue;
+    const before = snap();
+    const r = await send(() => api<{ campaign: CampaignView }>(`/api/slide-remove/${basePath()}/${n}`, { method: 'POST' }));
+    history.push(before);
+    takeCampaign(r.campaign);
+    if (slideNo >= n && slideNo > 1) slideNo -= 1;
+    selected = null;
+    await reopen();
+    toast(t('slideRemoved'));
+  };
+  if (btn) await busy(btn, run); else await run().catch((e: Error) => toast(e.message));
 }
 
 /** Thumbnail of a slide; before the first PNG there is none, the number stays. */
@@ -554,11 +601,14 @@ function loadFrame(): void {
   const stage = $('stage');
   const s = slide();
   editing = null;
+  $('rail').hidden = !s;
   if (!campaign || !designId || !s) { stage.replaceChildren($('empty')); layers = []; canvas = null; frame = null; doc = null; return; }
   const fmt = s.format ?? comp()?.format ?? '1:1';
   size = SIZES[fmt] ?? [1080, 1080];
   const room = stage.getBoundingClientRect();
-  scale = Math.min((room.width - 40) / size[0], (room.height - 40) / size[1], 1);
+  const pad = getComputedStyle(stage);
+  const padX = parseFloat(pad.paddingLeft) + parseFloat(pad.paddingRight);
+  scale = Math.min((room.width - padX - 4) / size[0], (room.height - 40) / size[1], 1);
   if (!canvas || !canvas.isConnected) {
     canvas = el('div', { className: 'canvas' });
     overlay = el('div', { className: 'overlay' });
@@ -910,8 +960,8 @@ function addText(): void {
   commit({ texts }, { reload: true, mutate: (x) => { x.texts = texts; } });
 }
 
-/** A new picture: a logo goes to the top left corner, another picture to the middle (a bit lower each time). */
-function addPicture(src: string): void {
+/** A new picture: a logo goes to the top left corner, another picture to `at` (a drop point, in slide pixels) or to the middle (a bit lower each time). */
+function addPicture(src: string, at?: { x: number; y: number }): void {
   const s = slide();
   if (!s) return;
   const k = pageScale();
@@ -919,6 +969,7 @@ function addPicture(src: string): void {
   const logo = src.startsWith('brand:logo');
   const images = [...(s.images ?? []), logo
     ? { src, x: Math.round(64 * k), y: Math.round(64 * k), w: Math.round(260 * k), fit: 'contain' as const }
+    : at ? { src, x: Math.round(at.x * k - 150), y: Math.round(at.y * k - 150), w: 300, fit: 'contain' as const }
     : { src, x: Math.round(size[0] * k / 2 - 150 + n * 40), y: Math.round(size[1] * k / 2 - 150 + n * 40), w: 300, fit: 'contain' as const }];
   editAfterLoad = null;
   selected = `image-${images.length}`;
@@ -970,7 +1021,7 @@ function syncFieldInput(field: string, value: string): void {
 }
 
 // ---------- photos ----------
-type PhotoTarget = { kind: 'field'; field: string } | { kind: 'background' } | { kind: 'extra' } | { kind: 'logo'; which: 'main' | 'light' } | { kind: 'asset' };
+type PhotoTarget = { kind: 'field'; field: string } | { kind: 'background' } | { kind: 'extra'; at?: { x: number; y: number } } | { kind: 'logo'; which: 'main' | 'light' } | { kind: 'asset' };
 let photoTarget: PhotoTarget | null = null;
 
 async function uploadPhoto(file: Blob, target: PhotoTarget): Promise<void> {
@@ -986,7 +1037,7 @@ async function uploadPhoto(file: Blob, target: PhotoTarget): Promise<void> {
   if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) { toast('PNG, JPEG, WebP, GIF'); return; }
   try {
     const r = await send(() => api<{ path: string }>(`/api/upload/${enc(campaign?.slug ?? '')}`, { method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream' } }));
-    if (target.kind === 'extra') addPicture(r.path);
+    if (target.kind === 'extra') { addPicture(r.path, target.at); toast(t('pictureAdded')); return; }
     else if (target.kind === 'field') {
       const f = target.field;
       commit({ props: { [f]: r.path } }, { reload: true, mutate: (s) => { s.props = { ...(s.props ?? {}), [f]: r.path }; } });
@@ -997,9 +1048,11 @@ async function uploadPhoto(file: Blob, target: PhotoTarget): Promise<void> {
   } catch (e) { toast((e as Error).message); }
 }
 
-/** Where a dropped or pasted photo goes: the photo under the mouse, the chosen part, the first photo field, else the background. */
-function photoTargetAt(clientX?: number, clientY?: number): { kind: 'field'; field: string } | { kind: 'background' } {
-  const imageParams = (comp()?.params ?? []).filter((p) => p.type === 'image' && p.key !== 'brandLogo');
+/**
+ * Where a dropped or pasted photo goes. On a photo of the slide (under the mouse, or the chosen part): it replaces
+ * that photo. Anywhere else: it is added as a new picture there (pasted: in the middle).
+ */
+function photoTargetAt(clientX?: number, clientY?: number): PhotoTarget {
   if (clientX != null && clientY != null && frame) {
     const r = frame.getBoundingClientRect();
     const x = (clientX - r.left) / scale, y = (clientY - r.top) / scale;
@@ -1008,11 +1061,12 @@ function photoTargetAt(clientX?: number, clientY?: number): { kind: 'field'; fie
       return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom;
     }) : undefined;
     if (hit?.dataset.ppField && hit.dataset.ppField !== 'brandLogo') return { kind: 'field', field: hit.dataset.ppField };
+    const inside = x >= 0 && y >= 0 && x <= size[0] && y <= size[1];
+    return { kind: 'extra', ...(inside ? { at: { x, y } } : {}) };
   }
   const selPhoto = layers.find((l) => l.id === selected)?.fields.find(isImageField)?.dataset.ppField;
-  if (selPhoto) return { kind: 'field', field: selPhoto };
-  const first = imageParams[0];
-  return first ? { kind: 'field', field: first.key } : { kind: 'background' };
+  if (selPhoto && selPhoto !== 'brandLogo') return { kind: 'field', field: selPhoto };
+  return { kind: 'extra' };
 }
 
 function pickPhoto(target: PhotoTarget): void {
@@ -1584,11 +1638,13 @@ interface GalleryAnswer { entries: GalleryCard[]; categories: string[]; sectors:
 const categoryName = (c: string): string => t(`category_${c.replace(/-/g, '_')}`);
 
 /** Search the gallery and apply a template: a new version with the texts and photos of this design. */
-async function showGallery(): Promise<void> {
+async function showGallery(opts: { addSlide?: boolean } = {}): Promise<void> {
+  const curFormat = slide()?.format ?? comp()?.format ?? '';
   const q = el('input', { type: 'text', placeholder: t('search') });
   const cat = el('select');
   const fmt = el('select', {}, [el('option', { value: '', textContent: t('allFormats') }), ...Object.keys(SIZES).map((f) => el('option', { value: f, textContent: f }))]);
   const sec = el('select');
+  if (opts.addSlide && curFormat) { fmt.value = curFormat; fmt.disabled = true; }
   const grid = el('div', { className: 'ggrid' }, [el('p', { className: 'help', textContent: t('loading') })]);
   let first = true;
   const load = async (): Promise<void> => {
@@ -1617,18 +1673,22 @@ async function showGallery(): Promise<void> {
       });
       const b1: HTMLButtonElement = button(many ? t('applyHere') : t('apply'), () => apply(!many, b1), { className: 'primary', disabled: !design() });
       const b2: HTMLButtonElement = button(t('applyAll'), () => apply(true, b2), { disabled: !design() });
+      const b3: HTMLButtonElement = button(`＋ ${t('addAsSlide').replace('{n}', String(slideNo + 1))}`, () => void busy(b3, async () => {
+        $('modal').classList.remove('show');
+        await addSlideAfter({ from: 'template', ref: g.code || g.id, id: g.id });
+      }), { className: 'primary', disabled: !design() });
       return el('div', { className: 'gcard', title: g.description }, [img, el('div', { className: 'gb' }, [
         el('code', { textContent: `${g.code} · ${g.format}${g.installed ? ` · ${t('installed')}` : ''}` }),
         el('b', { textContent: g.name }),
         el('small', { textContent: `${categoryName(g.category)}${g.sectors.length ? ` · ${g.sectors.join(', ')}` : ''}` }),
-        el('div', { className: 'row' }, many ? [b1, b2] : [b1]),
+        el('div', { className: 'row' }, opts.addSlide ? [b3] : many ? [b1, b2] : [b1]),
       ])]);
     }));
   };
   let timer: ReturnType<typeof setTimeout> | undefined;
   q.oninput = () => { clearTimeout(timer); timer = setTimeout(() => void load(), 300); };
   for (const s of [cat, fmt, sec]) s.onchange = () => void load();
-  modal([el('h2', { textContent: `🧩 ${t('galleryTitle')}` }), el('p', { className: 'help', textContent: t('galleryHelp') }), el('div', { className: 'gfilters' }, [q, cat, fmt, sec]), grid]);
+  modal([el('h2', { textContent: `🧩 ${opts.addSlide ? t('slideGallery') : t('galleryTitle')}` }), el('p', { className: 'help', textContent: opts.addSlide ? t('slideGalleryHelp').replace('{f}', curFormat) : t('galleryHelp') }), el('div', { className: 'gfilters' }, [q, cat, fmt, sec]), grid]);
   q.focus();
   await load();
 }
@@ -1751,6 +1811,10 @@ $('snapBtn').onclick = () => { snapOn = !snapOn; $('snapBtn').classList.toggle('
 $('keysBtn').onclick = showKeys;
 $('formatsBtn').onclick = () => void showFormats();
 $('galleryBtn').onclick = () => void showGallery();
+// The "add" rail next to the slide: always in sight (it was only in the Layers tab before).
+$('addTextBtn').onclick = () => addText();
+$('addImageBtn').onclick = () => void pickBrandPicture((ref) => addPicture(ref), () => pickPhoto({ kind: 'extra' }));
+$('addLogoBtn').onclick = () => void loadKit().then(() => { const l = bestLogo(); if (l) addPicture(l); else { toast(t('noLogo')); void showBrandHub(); } });
 $('ideasBtn').onclick = () => void showIdeas();
 $('publishBtn').onclick = () => void showPublish();
 document.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((b) => {

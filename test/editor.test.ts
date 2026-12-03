@@ -17,7 +17,7 @@ import { textsHtml } from '../src/engine/compose.js';
 import { History } from '../src/web/client/history.js';
 import { snapAngle, snapMove, snapTargets } from '../src/web/client/snap.js';
 import { charsLeft, htmlToValue } from '../src/web/client/rich.js';
-import { makeVariant, patchSlide, renderDesign, restoreDesign, setDesignTheme, takeManualEdits } from '../src/designs.js';
+import { addSlide, makeVariant, patchSlide, removeSlide, renderDesign, restoreDesign, setDesignTheme, takeManualEdits } from '../src/designs.js';
 import { createServer } from '../src/mcp/server.js';
 import { startEditor } from '../src/web/server.js';
 import * as store from '../src/store.js';
@@ -208,9 +208,52 @@ test('editor server: patch, design theme, brand, restore, photo upload, modules,
     assert.match(await prev.text(), /data-pp-field="name"/);
     const comps = (await (await fetch(`${ed.url}api/components`, { headers: { 'X-PP-Token': token } })).json()) as Record<string, { params: unknown[] }>;
     assert.ok(comps['offer-9x16']?.params.length);
+
+    // "+ Slide" and remove slide (they render the design again: Chrome needed).
+    if (hasBrowser) {
+      const r2 = (await (await post(`slide-add/${slug}/v1/1`, { from: 'layout' })).json()) as { slide: number; campaign: { designs: Record<string, { slides: unknown[] }> } };
+      assert.equal(r2.slide, 2);
+      assert.equal(r2.campaign.designs.v1?.slides.length, 2);
+      assert.equal((await post(`slide-add/${slug}/v1/1`, { from: 'html' })).status, 400);
+      assert.equal((await post(`slide-remove/${slug}/v1/2`, {})).status, 200);
+      assert.equal(store.getDesign(slug, 'v1').design.slides.length, 1);
+      assert.equal((await post(`slide-remove/${slug}/v1/1`, {})).status, 400, 'a design keeps one slide');
+    }
   } finally {
     await ed.close();
   }
+});
+
+test('+ Slide: same layout with sample texts, a copy, a template of the same format; remove keeps one', () => {
+  const HOOK = { component: 'carousel-hook-4x5', props: { title: 'My *hook*', image: 'https://example.com/a.jpg', brand: 'Valles' }, background: '#112233' };
+  const slug = campaignWith([HOOK]);
+  takeManualEdits(slug);
+  let d = addSlide(slug, 'v1', 1, { from: 'layout' });
+  assert.equal(d.slides.length, 2);
+  const s2 = d.slides[1];
+  assert.equal(s2?.component, 'carousel-hook-4x5');
+  assert.notEqual(s2?.props?.title, 'My *hook*', 'new texts to write over');
+  assert.ok(s2?.props?.title, 'never an empty title: there must be something to click');
+  assert.equal(s2?.props?.image, 'https://example.com/a.jpg', 'the photo stays');
+  assert.equal(s2?.props?.brand, 'Valles', 'the brand stays');
+  assert.equal(s2?.background, '#112233');
+  assert.match(takeManualEdits(slug).join('\n'), /added slide 2 .*get_design/);
+
+  d = addSlide(slug, 'v1', 1, { from: 'template', component: 'carousel-item-4x5' });
+  assert.equal(d.slides[1]?.component, 'carousel-item-4x5');
+  assert.equal(d.slides[1]?.props?.title, 'My *hook*', 'texts move by meaning');
+  assert.throws(() => addSlide(slug, 'v1', 1, { from: 'template', component: 'offer-9x16' }), /9:16.*4:5/);
+
+  d = addSlide(slug, 'v1', 3, { from: 'copy' });
+  assert.deepEqual(d.slides[3], d.slides[2]);
+  for (let i = d.slides.length; i < 10; i++) addSlide(slug, 'v1', 1, { from: 'copy' });
+  assert.throws(() => addSlide(slug, 'v1', 1, { from: 'copy' }), /Max 10/);
+
+  d = removeSlide(slug, 'v1', 2);
+  assert.equal(d.slides.length, 9);
+  assert.match(takeManualEdits(slug).join('\n'), /removed slide 2/);
+  for (let i = d.slides.length; i > 1; i--) removeSlide(slug, 'v1', 1);
+  assert.throws(() => removeSlide(slug, 'v1', 1), /at least one/);
 });
 
 async function connect(): Promise<Client> {
