@@ -28,25 +28,62 @@ export function newer(a: string, b: string): boolean {
   return false;
 }
 
-export interface UpdateInfo { current: string; latest: string | null; available: boolean; url: string }
+export interface UpdateInfo {
+  current: string; latest: string | null; available: boolean; url: string;
+  /** "What's new" of the newest release, one short line per language (may be empty). */
+  notes: ReleaseNotes;
+  /** How this copy was installed: the one-click installer, a git clone, or else (the Claude Desktop .mcpb). */
+  kind: InstallKind;
+}
+export type InstallKind = 'installer' | 'git' | 'mcpb';
+export interface ReleaseNotes { en: string; es: string }
+
+export function installKind(root: string = PKG_ROOT): InstallKind {
+  if (installedByInstaller(root)) return 'installer';
+  if (fs.existsSync(path.join(root, '.git'))) return 'git';
+  return 'mcpb';
+}
+
+/**
+ * The "What's new" list of release notes (the section titled "What's new", or "Novedades" in Spanish) → one short
+ * line: the first 3 points, without Markdown, at most 240 characters.
+ */
+export function whatsNew(body: string, lang: 'en' | 'es' = 'en'): string {
+  const lines = String(body ?? '').split(/\r?\n/);
+  const start = lines.findIndex((l) => (lang === 'es' ? /^#{1,4}\s.*novedades/i : /^#{1,4}\s.*what'?s new/i).test(l));
+  if (start < 0) return lang === 'es' ? whatsNew(body, 'en') : '';
+  const points: string[] = [];
+  for (const l of lines.slice(start + 1)) {
+    if (/^#{1,4}\s/.test(l)) break;
+    const m = /^\s*[-*]\s+(.+)$/.exec(l);
+    if (m?.[1]) points.push(m[1].replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim());
+  }
+  const line = points.slice(0, 3).join('; ');
+  return line.length > 240 ? `${line.slice(0, 239)}…` : line;
+}
 
 /** Cached result; asks GitHub at most once a day. Never throws. */
 export async function checkForUpdate({ force = false } = {}): Promise<UpdateInfo> {
   const current = currentVersion();
   const cfg = getConfig();
   let latest = cfg.latestVersion ?? null;
+  let notes: ReleaseNotes = { en: cfg.latestNotes?.en ?? '', es: cfg.latestNotes?.es ?? '' };
   const stale = !cfg.updateCheckedAt || Date.now() - Date.parse(cfg.updateCheckedAt) > DAY;
   if ((force || stale) && process.env.PROMPTPAINT_NO_UPDATE_CHECK !== '1') {
     try {
       const res = await fetch(API, { signal: AbortSignal.timeout(2000), headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'promptpaint' } });
-      if (res.ok) latest = String(((await res.json()) as { tag_name?: string }).tag_name ?? '').replace(/^v/, '') || latest;
-      setConfig({ updateCheckedAt: new Date().toISOString(), latestVersion: latest });
+      if (res.ok) {
+        const r = (await res.json()) as { tag_name?: string; body?: string };
+        latest = String(r.tag_name ?? '').replace(/^v/, '') || latest;
+        notes = { en: whatsNew(r.body ?? '', 'en'), es: whatsNew(r.body ?? '', 'es') };
+      }
+      setConfig({ updateCheckedAt: new Date().toISOString(), latestVersion: latest, latestNotes: notes });
     } catch {
       // Offline or GitHub slow: try again tomorrow.
       setConfig({ updateCheckedAt: new Date().toISOString() });
     }
   }
-  return { current, latest, available: !!latest && newer(latest, current), url: RELEASES_URL };
+  return { current, latest, available: !!latest && newer(latest, current), url: RELEASES_URL, notes, kind: installKind() };
 }
 
 // ── one-click installers ───────────────────────────────────────────────────
@@ -73,6 +110,23 @@ export async function updateWithInstaller(platform: NodeJS.Platform = process.pl
   const [cmd, args] = platform === 'win32' ? [file, []] : ['open', [file]];
   spawn(cmd, args, { detached: true, stdio: 'ignore' }).unref();
   return [`Opening the installer of promptpaint ${u.latest ?? ''}`.trim() + '.'];
+}
+
+/**
+ * "Update now" (editor button, MCP update_promptpaint, `promptpaint update`): the right way for this copy.
+ * Installer copy: the newest installer opens (it replaces the program; the data stay). Git clone: pull + build.
+ * Claude Desktop extension (.mcpb): it cannot replace itself, so it says where to get the new file.
+ */
+export async function runUpdate(): Promise<{ kind: InstallKind; started: boolean; lines: string[] }> {
+  const kind = installKind();
+  if (kind === 'installer') {
+    const lines = await updateWithInstaller();
+    return { kind, started: lines[0]?.startsWith('Opening') ?? false, lines };
+  }
+  if (kind === 'git') return { kind, started: true, lines: updateInstall() };
+  const u = await checkForUpdate({ force: true });
+  if (u.latest && !u.available) return { kind, started: false, lines: [`promptpaint ${u.current} is the newest version.`] };
+  return { kind, started: false, lines: [`Download the newest promptpaint .mcpb from ${RELEASES_URL} and double-click it: Claude Desktop replaces the old one (your brands and campaigns stay).`] };
 }
 
 /** Update a git clone in place. Returns the lines to show. */

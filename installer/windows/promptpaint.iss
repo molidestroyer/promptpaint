@@ -56,6 +56,10 @@ es.UninstallIcon=Desinstalar promptpaint
 en.UninstallIcon=Uninstall promptpaint
 es.OpenGuide=Abrir la guía de inicio (recomendado)
 en.OpenGuide=Open the start guide (recommended)
+es.UpdateTitle=Actualizar promptpaint
+en.UpdateTitle=Update promptpaint
+es.UpdateWelcome=Esto actualiza promptpaint de la versión %1 a la %2. Tus marcas, campañas e imágenes se quedan como están.%n%nSi Claude Desktop está abierto, se cerrará un momento y se volverá a abrir.
+en.UpdateWelcome=This updates promptpaint from version %1 to %2. Your brands, campaigns and images stay as they are.%n%nIf Claude Desktop is open, it closes for a moment and opens again.
 
 [InstallDelete]
 ; An update starts from clean program files (your data live in %USERPROFILE%\promptpaint).
@@ -93,6 +97,26 @@ end;
 function DataFileExists(Name: String): Boolean;
 begin
   Result := FileExists(DataFile(Name));
+end;
+
+// An update over an older version says so on the first page (same AppId: Inno Setup installs over it).
+function PreviousVersion(): String;
+begin
+  Result := '';
+  if not RegQueryStringValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{8C1F4E2A-6B7D-4F3E-9A21-5D0C7E3B9F64}_is1', 'DisplayVersion', Result) then
+    Result := '';
+end;
+
+procedure InitializeWizard;
+var
+  Prev: String;
+begin
+  Prev := PreviousVersion();
+  if Prev <> '' then
+  begin
+    WizardForm.WelcomeLabel1.Caption := CustomMessage('UpdateTitle');
+    WizardForm.WelcomeLabel2.Caption := FmtMessage(CustomMessage('UpdateWelcome'), [Prev, '{#AppVersion}']);
+  end;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);

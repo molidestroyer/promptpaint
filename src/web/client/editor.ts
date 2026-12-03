@@ -22,7 +22,7 @@ type CampaignView = Campaign & { stale?: Record<string, number[]> };
 interface Brand { name: string; colors: NonNullable<Skin['colors']>; fonts: NonNullable<Skin['fonts']>; logo?: string }
 interface State {
   campaigns: CampaignRow[]; skin: string | null; brand: Brand; fonts: string[]; support: { url: string } | null;
-  update: { current: string; latest: string; url: string } | null; cloud: boolean;
+  update: { current: string; latest: string; url: string; notes: { en: string; es: string }; kind: 'installer' | 'git' | 'mcpb' } | null; cloud: boolean;
 }
 interface Param { key: string; label: string; type?: 'text' | 'image'; max?: number }
 interface CompInfo { name: string; format: string; params: Param[] }
@@ -293,6 +293,32 @@ function drawUndo(): void {
   $<HTMLButtonElement>('redo').disabled = !history.canRedo;
 }
 
+// ---------- updates ----------
+/** The update bar: the new version, what is new, and "Update now" (no terminal, no GitHub page). */
+function drawUpdate(u: NonNullable<State['update']>): void {
+  const bar = $('update');
+  const now = el('button', { className: 'primary', textContent: u.kind === 'mcpb' ? t('updateDownload') : t('updateNow') });
+  now.onclick = () => {
+    if (u.kind === 'mcpb') { window.open(u.url, '_blank', 'noopener'); return; }
+    void busy(now, async () => {
+      now.textContent = t('updating');
+      const r = await api<{ started: boolean; kind: string; lines: string[] }>('/api/update', { method: 'POST' });
+      bar.replaceChildren(el('span', { textContent: r.started ? t(r.kind === 'git' ? 'updateGitDone' : 'updateStarted') : r.lines.join(' ') }));
+    });
+  };
+  const close = button('✕', () => bar.classList.remove('show'), { className: 'icon', title: t('close') });
+  bar.replaceChildren(
+    el('span', { className: 'grow' }, [
+      el('b', { textContent: t('update').replace('{latest}', u.latest).replace('{current}', u.current) }),
+      ...(u.notes[lang] ? [el('span', { className: 'notes', textContent: ` ${t('updateNew')} ${u.notes[lang]}` })] : []),
+    ]),
+    now,
+    el('a', { href: u.url, target: '_blank', rel: 'noopener', textContent: t('updateMore') }),
+    close,
+  );
+  bar.classList.add('show');
+}
+
 // ---------- campaigns ----------
 async function loadState(): Promise<void> {
   state = await api<State>('/api/campaigns');
@@ -301,12 +327,7 @@ async function loadState(): Promise<void> {
     $<HTMLAnchorElement>('supportLink').href = state.support.url;
     $('support').classList.add('show');
   }
-  if (state.update) {
-    const u = $('update');
-    u.replaceChildren(t('update').replace('{latest}', state.update.latest).replace('{current}', state.update.current), ' ',
-      el('a', { href: state.update.url, target: '_blank', rel: 'noopener', textContent: t('how') }));
-    u.classList.add('show');
-  }
+  if (state.update) drawUpdate(state.update);
   $('cloud').hidden = !state.cloud;
 }
 

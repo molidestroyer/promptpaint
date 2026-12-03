@@ -261,6 +261,8 @@ export interface Config {
   /** Last check of GitHub releases (ISO date) and the newest version seen. */
   updateCheckedAt?: string | null;
   latestVersion?: string | null;
+  /** "What's new" of the newest release, in one short line (from its release notes). */
+  latestNotes?: { en: string; es: string } | null;
   /** Campaigns archived in the editor: the AI reads them once (get_state), writes a summary and learns from them. */
   archivedInEditor?: string[];
 }

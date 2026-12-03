@@ -21,7 +21,7 @@ import {
   setDesignTrashed, trashCampaign, unarchiveCampaign, untrashCampaign, updateCampaignInfo,
 } from '../library.js';
 import { exportPdf, exportToCloud, exportZip } from '../exporter.js';
-import { checkForUpdate } from '../update.js';
+import { checkForUpdate, runUpdate } from '../update.js';
 import { shareToPhone } from './share.js';
 import { ASSETS_DIR, DEFAULT_SKIN_DIR, PKG_ROOT } from '../paths.js';
 import {
@@ -135,6 +135,8 @@ function handler(token: string, port: number) {
         });
       }
       if (what === 'campaigns' && req.method === 'GET' && c) return json(res, campaignView(c));
+      // "Update now": the newest installer opens (or git pull for a clone); a .mcpb copy gets where to download.
+      if (what === 'update' && req.method === 'POST') return json(res, await runUpdate());
       // The library: rename, describe, duplicate, archive, bin. Answers the whole list (and the campaign).
       if (what === 'campaign' && c && req.method === 'POST') {
         const b = (await readBody(req)) as { action?: string; title?: string; description?: string };

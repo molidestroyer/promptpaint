@@ -13,7 +13,7 @@ After copying the files, the installer runs `promptpaint setup --close-apps` (`s
 2. Adds promptpaint to every AI app found (`src/install.ts`): Claude Desktop (all its config places), Claude Code (`~/.claude.json`), Codex, Antigravity, Cursor. Backups first. No app found → prepared for Claude Desktop.
 3. Checks for Chrome or Edge, opens Claude Desktop again and shows a short result (last page of the Windows wizard, a dialog on Mac).
 
-Update: open the newest installer (same `AppId` on Windows, same package id on Mac), or the "Update promptpaint" shortcut. Remove: Windows Settings → Apps, or `Uninstall promptpaint.command` on Mac. User data in `~/promptpaint` are never touched.
+Update: "Update now" in the editor bar, "update promptpaint" to the AI (`update_promptpaint`), the "Update promptpaint" shortcut, or open the newest installer by hand. All of them download and open the newest installer, which installs over the old one (same `AppId` on Windows, and its first page then says "from version X to Y"; same package id on Mac). Remove: Windows Settings → Apps, or `Uninstall promptpaint.command` on Mac. User data in `~/promptpaint` are never touched.
 
 Build: `.github/workflows/installers.yml`, called by `release.yml` for each `v*` tag (or by hand: Actions → Installers → Run workflow, with the tag) (files added to the release with fixed names, so `releases/latest/download/<name>` always works). Pull requests that touch the installers build them, install the Windows one silently in CI, check the Claude Desktop config and uninstall it.
 

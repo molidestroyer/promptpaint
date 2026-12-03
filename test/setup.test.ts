@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { claudeDesktopPids, isClaudeDesktopProcess, parseWinProcesses, pickLang, runSetup, runUninstall, setupActions, showDialog, type Sys } from '../src/setup.js';
 import { welcomeHtml } from '../src/welcome.js';
-import { installedByInstaller, installerUrl, INSTALLER_ASSETS } from '../src/update.js';
+import { installedByInstaller, installerUrl, installKind, INSTALLER_ASSETS, whatsNew } from '../src/update.js';
 import { nodeArchives, sha256, shaFor } from '../scripts/build-installer.js';
 
 process.env.PROMPTPAINT_NO_UPDATE_CHECK = '1';
@@ -177,6 +177,25 @@ test('update: installer copies are known by installer.json; asset URLs never cha
   // The landing page links the same names.
   const landing = fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'docs', 'index.html'), 'utf8');
   for (const name of Object.values(INSTALLER_ASSETS)) assert.ok(landing.includes(`releases/latest/download/${name}`), name);
+});
+
+test('update: how this copy updates, and the What is new line of the release notes', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'promptpaint-kind-'));
+  assert.equal(installKind(dir), 'mcpb', 'no installer.json and no git: the Claude Desktop extension');
+  fs.mkdirSync(path.join(dir, '.git'));
+  assert.equal(installKind(dir), 'git');
+  fs.writeFileSync(path.join(dir, 'installer.json'), '{}');
+  assert.equal(installKind(dir), 'installer');
+
+  const notes = fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'installer', 'RELEASE_NOTES.md'), 'utf8');
+  const en = whatsNew(notes, 'en');
+  const es = whatsNew(notes, 'es');
+  assert.ok(en && en.length <= 240 && !/[*#[\]]/.test(en), `English line: ${en}`);
+  assert.ok(es && es !== en, `Spanish line: ${es}`);
+  assert.equal(en.split('; ').length, 3, 'the first three points');
+  assert.equal(whatsNew('## Install\n- download it'), '', 'no "What\'s new" section: nothing');
+  assert.equal(whatsNew("## What's new\n- one\n## Install\n- two", 'es'), 'one', 'no Spanish section: the English one');
+  assert.equal(whatsNew("## What's new\n- see [the docs](https://x.y) and **this**"), 'see the docs and this');
 });
 
 test('installer build: Node.js archives and their SHA-256 check', () => {
