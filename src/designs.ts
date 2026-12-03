@@ -123,6 +123,7 @@ export async function saveAndRender(campaign: string, slides: unknown[], { desig
     ...(old?.label ? { label: old.label } : {}),
     ...(note ? { note } : {}), ...(caption != null ? { caption } : old?.caption ? { caption: old.caption } : {}),
     ...(seamless ? { seamless: true } : {}),
+    ...(old ? { aiEditAt: now } : {}),
   };
   saveCampaign(c);
   return { design: id, renders: await renderDesign(campaign, id) };
@@ -226,6 +227,7 @@ export function patchSlide(campaign: string, design: string, slideNo: number, pa
   d.slides[slideNo - 1] = next;
   d.updatedAt = now;
   if (source === 'editor') d.manualEditAt = now;
+  else d.aiEditAt = now;
   saveCampaign(c);
   return next;
 }
@@ -265,6 +267,26 @@ export function takeManualEdits(campaign: string): string[] {
   return lines;
 }
 
+/** The AI changed this design (manage_slides…): the editor must not save a change made on an older view. */
+export function markAiEdit(campaign: string, design: string): void {
+  const { campaign: c, design: d } = getDesign(campaign, design);
+  d.aiEditAt = new Date().toISOString();
+  saveCampaign(c);
+}
+
+/**
+ * The editor sends the last AI change it knows (`base`). When the AI changed the design after that, the change
+ * was made on an old view: refuse it (the editor shows the AI version and offers to apply the change on top).
+ */
+export function checkEditorBase(campaign: string, design: string, base: string | undefined): void {
+  if (base === undefined) return;
+  const d = getDesign(campaign, design).design;
+  if ((d.aiEditAt ?? '') !== base) throw new EditConflict();
+}
+export class EditConflict extends Error {
+  constructor() { super('The AI changed this design while you were editing.'); }
+}
+
 /** Carousel order: `order` is the new list of old slide numbers (1-based), e.g. [2, 1, 3]. Can drop slides. */
 export function reorderSlides(campaign: string, design: string, order: number[]): Design {
   const { campaign: c, design: d } = getDesign(campaign, design);
@@ -290,7 +312,7 @@ export function setDesignTheme(campaign: string, design: string, theme: ThemeOve
   if (source === 'editor') {
     d.manualEditAt = now;
     noteManual(d, '0:design-theme', 0, d.theme ? `brand look of the whole design: ${themeWords(d.theme)}` : 'design brand look reset to the brand', now);
-  }
+  } else d.aiEditAt = now;
   saveCampaign(c);
   return d;
 }

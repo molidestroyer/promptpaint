@@ -8,7 +8,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { CATEGORIES, closeBrowser, FORMATS, getComponent, listComponents, searchIcons } from '../engine/index.js';
 import {
-  duplicateSlide, layersOf, makeVariant, patchSlide, setDesignTheme, renderDesign, reorderSlides, saveAndRender, setCaption, takeManualEdits, type RenderedSlide,
+  duplicateSlide, layersOf, makeVariant, markAiEdit, patchSlide, setDesignTheme, renderDesign, reorderSlides, saveAndRender, setCaption, takeManualEdits, type RenderedSlide,
 } from '../designs.js';
 import { exportPdf, exportToCloud, exportZip } from '../exporter.js';
 import { checkForUpdate } from '../update.js';
@@ -327,6 +327,7 @@ export function createServer(): McpServer {
       if (!slide) throw new Error('Give the slide to duplicate');
       duplicateSlide(campaign, design, slide);
     }
+    markAiEdit(campaign, design);
     return await renderResult(campaign, design, await renderDesign(campaign, design));
   });
 

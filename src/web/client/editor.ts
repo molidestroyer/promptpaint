@@ -13,6 +13,7 @@ import { snapAngle, snapMove, snapTargets, type Rect } from './snap.js';
 import { charsLeft, htmlToValue } from './rich.js';
 import { contentSummary, day, designTag, fieldLabel, formatName, layerLabel, clock } from './labels.js';
 import { LANG_NAMES, LANGS, pickLang, translate, type Lang } from './i18n.js';
+import { describeChanges } from './diff.js';
 import { editorIdeas, ideasTarget, type IdeaContext } from './ideas.js';
 import type { DesignRow, LibraryRow as CampaignRow } from '../../library.js';
 
@@ -45,8 +46,14 @@ const $ = <T extends HTMLElement>(id: string): T => {
 const enc = encodeURIComponent;
 
 async function api<T>(url: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json', 'X-PP-Token': token, ...(init.headers ?? {}) } });
-  const data = (await res.json()) as T & { error?: string };
+  // The last AI change this view knows: the server refuses a change made on an older view (409).
+  const base = design()?.aiEditAt ?? '';
+  const res = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json', 'X-PP-Token': token, ...(designId ? { 'X-PP-Base': base } : {}), ...(init.headers ?? {}) } });
+  const data = (await res.json()) as T & { error?: string; conflict?: boolean };
+  if (res.status === 409 && data.conflict) {
+    showConflict(() => api<T>(url, init));
+    throw new Error(t('conflictShort'));
+  }
   if (!res.ok) throw new Error(data.error ?? res.statusText);
   return data;
 }
@@ -140,6 +147,41 @@ function range(value: number, min: number, max: number, step: number, onLive: (v
   r.oninput = () => onLive(Number(r.value));
   r.onchange = () => onCommit(Number(r.value));
   return r;
+}
+
+// ---------- the AI and the editor at the same time ----------
+/** A bar over the slide: what the AI changed, with a way back. Stays until closed or the next change. */
+function aiBar(text: string, details: string[], actions: [string, () => void, boolean?][]): void {
+  const bar = $('aiBar');
+  const close = button('✕', () => { bar.hidden = true; }, { className: 'icon', title: t('close') });
+  bar.replaceChildren(
+    el('span', { className: 'robot', textContent: '🤖' }),
+    el('div', { className: 'msg' }, [el('b', { textContent: text }), ...(details.length ? [el('small', { textContent: details.join(' · ') })] : [])]),
+    ...actions.map(([label, fn, primary]) => button(label, () => { bar.hidden = true; fn(); }, { className: primary ? 'primary' : '' })),
+    close,
+  );
+  bar.hidden = false;
+}
+
+/** The AI changed the open design: say what, and offer to go back (one undo step). */
+function showAiChange(before: Snapshot): void {
+  const after = snap();
+  const lines = describeChanges(before, after, lang, (component, key) => fieldLabel(key, comps[component]?.params.find((p) => p.key === key)?.label, lang));
+  aiBar(t('aiChangedTitle').replace('{d}', designId ?? ''), lines, [[`↶ ${t('aiBack')}`, () => undo()], [t('aiKeep'), () => {}, true]]);
+}
+
+/** A change made while the AI changed the design was refused: show the AI version, offer to apply the change on top. */
+let conflictShown = false;
+function showConflict(retry: () => Promise<unknown>): void {
+  if (conflictShown) return;
+  conflictShown = true;
+  void reopen().finally(() => {
+    conflictShown = false;
+    aiBar(t('conflictTitle'), [t('conflictHelp')], [
+      [t('conflictApply'), () => void send(retry).then(reopen).then(() => toast(t('saved'))).catch((e: Error) => toast(e.message)), true],
+      [t('aiKeep'), () => {}],
+    ]);
+  });
 }
 
 // ---------- saving ----------
@@ -1383,7 +1425,7 @@ function reviewCard(issues: { layer: string; kind: string; message: string }[]):
   for (const i of issues) {
     const ids = i.layer.split('+');
     const name = ids.map((id) => layers.find((x) => x.id === id)?.name ?? id).join(' + ');
-    const b = el('button', { className: 'item', textContent: `${name}: ${i.message}` });
+    const b = el('button', { className: 'item', textContent: i.layer === '-' || !i.layer ? i.message : `${name}: ${i.message}` });   // '-' = the whole slide
     b.onclick = () => { selected = layers.find((x) => ids.includes(x.id))?.id ?? null; drawOverlay(); drawPanels(); };
     card.append(b);
   }
@@ -2049,9 +2091,15 @@ setInterval(async () => {
   const before = snap();
   const newest = Object.keys(c.designs).pop() ?? null;
   const newDesign = newest !== designId && !!newest && !campaign.designs[newest];
+  const prev = designId;
   if (newDesign) { designId = newest; history.clear(); }
-  else if (JSON.stringify(c.designs[designId ?? '']?.slides) !== JSON.stringify(before.slides)) { history.push(before); toast(t('aiChanged')); }
+  const now = c.designs[designId ?? ''];
+  const changed = !newDesign && JSON.stringify({ s: now?.slides, t: now?.theme ?? null }) !== JSON.stringify({ s: before.slides, t: before.theme });
+  if (changed) history.push(before);
+  const from = designId;
   await openCampaign(c.slug, true);
+  if (newDesign) aiBar(t('aiNewVersion').replace('{d}', designId ?? ''), [], prev && campaign?.designs[prev] ? [[`← ${t('aiBackTo').replace('{d}', prev)}`, () => openDesign(prev)]] : []);
+  else if (changed && designId === from) { showAiChange(before); drawUndo(); }
 }, 2000);
 window.addEventListener('resize', () => loadFrame());
 

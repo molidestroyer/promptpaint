@@ -17,7 +17,8 @@ import { textsHtml } from '../src/engine/compose.js';
 import { History } from '../src/web/client/history.js';
 import { snapAngle, snapMove, snapTargets } from '../src/web/client/snap.js';
 import { charsLeft, htmlToValue } from '../src/web/client/rich.js';
-import { addSlide, makeVariant, patchSlide, removeSlide, renderDesign, restoreDesign, setDesignTheme, takeManualEdits } from '../src/designs.js';
+import { describeChanges } from '../src/web/client/diff.js';
+import { addSlide, checkEditorBase, makeVariant, patchSlide, removeSlide, renderDesign, restoreDesign, setDesignTheme, takeManualEdits } from '../src/designs.js';
 import { createServer } from '../src/mcp/server.js';
 import { startEditor } from '../src/web/server.js';
 import * as store from '../src/store.js';
@@ -209,6 +210,15 @@ test('editor server: patch, design theme, brand, restore, photo upload, modules,
     const comps = (await (await fetch(`${ed.url}api/components`, { headers: { 'X-PP-Token': token } })).json()) as Record<string, { params: unknown[] }>;
     assert.ok(comps['offer-9x16']?.params.length);
 
+    // A change made on a view older than the last AI change: 409, nothing saved.
+    patchSlide(slug, 'v1', 1, { props: { price: '1 €' } }, 'ai');
+    const stale = await fetch(`${ed.url}api/patch/${slug}/v1/1`, { method: 'POST', headers: { 'X-PP-Token': token, 'X-PP-Base': '' }, body: JSON.stringify({ props: { price: '2 €' } }) });
+    assert.equal(stale.status, 409);
+    assert.equal(((await stale.json()) as { conflict?: boolean }).conflict, true);
+    assert.equal(store.getDesign(slug, 'v1').design.slides[0]?.props?.price, '1 €');
+    const fresh = await fetch(`${ed.url}api/patch/${slug}/v1/1`, { method: 'POST', headers: { 'X-PP-Token': token, 'X-PP-Base': store.getDesign(slug, 'v1').design.aiEditAt ?? '' }, body: JSON.stringify({ props: { price: '2 €' } }) });
+    assert.equal(fresh.status, 200);
+
     // "+ Slide" and remove slide (they render the design again: Chrome needed).
     if (hasBrowser) {
       const r2 = (await (await post(`slide-add/${slug}/v1/1`, { from: 'layout' })).json()) as { slide: number; campaign: { designs: Record<string, { slides: unknown[] }> } };
@@ -254,6 +264,26 @@ test('+ Slide: same layout with sample texts, a copy, a template of the same for
   assert.match(takeManualEdits(slug).join('\n'), /removed slide 2/);
   for (let i = d.slides.length; i > 1; i--) removeSlide(slug, 'v1', 1);
   assert.throws(() => removeSlide(slug, 'v1', 1), /at least one/);
+});
+
+test('AI and editor at once: what changed in words; a change made on an old view is refused', () => {
+  const label = (_c: string, k: string): string => k.toUpperCase();
+  const a = { slides: [OFFER as never, OFFER as never], theme: null };
+  const b = { slides: [{ ...OFFER, props: { ...OFFER.props, price: '9 €' }, adjust: { name: { y: 4 } } } as never, OFFER as never, OFFER as never], theme: { colors: { accent: '#000000' } } };
+  assert.deepEqual(describeChanges(a, b, 'en', label), ['Slides: 2 → 3', 'colors of the whole design', 'Slide 1: PRICE, moved parts']);
+  assert.deepEqual(describeChanges(a, a, 'es', label), []);
+  assert.deepEqual(describeChanges(a, { slides: [{ ...OFFER, adjust: {} } as never, OFFER as never] }, 'en', label), [], 'an empty adjust is no move');
+  assert.equal(describeChanges(a, b, 'en', label, 2).at(-1), '2 more');
+
+  const slug = campaignWith([OFFER]);
+  checkEditorBase(slug, 'v1', '');   // nothing from the AI yet
+  patchSlide(slug, 'v1', 1, { props: { name: 'AI' } }, 'ai');
+  const ai = store.getDesign(slug, 'v1').design.aiEditAt ?? '';
+  assert.ok(ai, 'an AI change is stamped');
+  assert.throws(() => checkEditorBase(slug, 'v1', ''), /AI changed this design/);
+  checkEditorBase(slug, 'v1', ai);
+  patchSlide(slug, 'v1', 1, { props: { name: 'Me' } }, 'editor');
+  checkEditorBase(slug, 'v1', ai);   // the editor's own changes never refuse the next one
 });
 
 async function connect(): Promise<Client> {

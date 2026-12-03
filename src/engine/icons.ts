@@ -82,7 +82,8 @@ const ES: Record<string, string> = {
   like: 'thumbs-up heart', pulgar: 'thumbs-up', compartir: 'share', descargar: 'download', subir: 'upload', enlace: 'link', web: 'globe',
   mundo: 'globe', instagram: 'camera', informacion: 'info', 'información': 'info', ayuda: 'circle-help', alerta: 'triangle-alert', aviso: 'bell',
   campana: 'bell', notificacion: 'bell', 'notificación': 'bell', cita: 'quote', comillas: 'quote', llave: 'key', puerta: 'door-open', cama: 'bed',
-  hotel: 'bed hotel', edificio: 'building', oficina: 'building briefcase', trabajo: 'briefcase', inmobiliaria: 'house key building',
+  pan: 'croissant wheat sandwich', panaderia: 'croissant wheat cake', 'panadería': 'croissant wheat cake', pastel: 'cake', tarta: 'cake', helado: 'ice-cream',
+  vino: 'wine', cerveza: 'beer', cocina: 'chef-hat cooking-pot', receta: 'chef-hat book',   hotel: 'bed hotel', edificio: 'building', oficina: 'building briefcase', trabajo: 'briefcase', inmobiliaria: 'house key building',
 };
 
 const fold = (s: string): string => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');

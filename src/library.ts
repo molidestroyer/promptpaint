@@ -187,6 +187,7 @@ export function copyDesign(campaign: string, design: string, label?: string): { 
   delete copy.variantOf;
   delete copy.label;
   delete copy.manualEditAt;
+  delete copy.aiEditAt;
   c.designs[id] = {
     ...copy, copyOf: design, origin: 'manual', createdAt: now, updatedAt: now, note: `copy of ${design} saved in the editor`,
     ...(label && cleanText(label, 40) ? { label: cleanText(label, 40) } : {}),
