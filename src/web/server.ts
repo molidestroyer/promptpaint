@@ -23,6 +23,7 @@ import {
 import { exportPdf, exportToCloud, exportZip } from '../exporter.js';
 import { checkForUpdate, currentVersion, runUpdate } from '../update.js';
 import { shareToPhone } from './share.js';
+import { currentOnlineShare, newOnlineLink, onlineDisabled, onlineStatus, startOnlineShare, stopOnlineShare, type OnlineShare } from './online.js';
 import { ASSETS_DIR, DEFAULT_SKIN_DIR, PKG_ROOT } from '../paths.js';
 import {
   activeSkin, addBrandAsset, campaignSkin, listBrands, useSkin, brandKit, cutoutBrandPicture, makeLightLogo, campaignDir, editBrandAsset, setBrandLogo, type BrandKit, componentDirs, getCampaign, getConfig, getDesign, markSupportShown, MAX_UPLOAD, renderFile, saveUpload,
@@ -132,7 +133,7 @@ function handler(token: string, port: number) {
         return json(res, {
           campaigns: library(), skin: a.slug, brand: { name: a.skin.name, colors: a.skin.colors ?? {}, fonts: a.skin.fonts ?? {}, logo: a.slug ? a.skin.logo ?? '' : '' }, fonts: FONT_CHOICES, support: supportDue() ? { url: SUPPORT_URL } : null,
           update: update.available ? update : null, cloud: !!getConfig().exportFolder,
-          brands: listBrands().map((b) => ({ slug: b.slug, name: b.name })), version: currentVersion(),
+          brands: listBrands().map((b) => ({ slug: b.slug, name: b.name })), version: currentVersion(), online: onlineStatus().online,
         });
       }
       // One brand per client: the side bar switches the active brand (the AI uses it for new campaigns too).
@@ -140,6 +141,19 @@ function handler(token: string, port: number) {
         const b = (await readBody(req)) as { slug?: string };
         useSkin(String(b.slug ?? ''));
         return json(res, { skin: String(b.slug) });
+      }
+      // "Share online": the editor turns the tunnel on and off (never reachable through the tunnel itself).
+      if (what === 'online' && !c) {
+        const view = (s: OnlineShare): Record<string, unknown> => ({ ...s, qrPng: undefined });
+        if (req.method === 'GET') {
+          const on = await currentOnlineShare();
+          return json(res, on ? view(on) : { ...onlineStatus(), disabled: onlineDisabled() });
+        }
+        const b = (await readBody(req)) as { action?: string; campaign?: string; design?: string | null; hours?: number; maxDevices?: number };
+        if (b.action === 'start') return json(res, view(await startOnlineShare({ campaign: String(b.campaign ?? ''), design: b.design ? String(b.design) : null, hours: Number(b.hours), maxDevices: Number(b.maxDevices) })));
+        if (b.action === 'new-link') return json(res, view(await newOnlineLink()));
+        if (b.action === 'stop') return json(res, await stopOnlineShare());
+        throw new HttpError(400, 'action: start, new-link or stop');
       }
       if (what === 'campaigns' && req.method === 'GET' && c) return json(res, campaignView(c));
       // "Update now": the newest installer opens (or git pull for a clone); a .mcpb copy gets where to download.

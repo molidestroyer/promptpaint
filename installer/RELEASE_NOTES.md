@@ -1,5 +1,6 @@
 ## What's new
 
+- Share online: a link and QR that work anywhere (mobile data, your client), read-only, and stop by themselves
 - A work folder in Documents › promptpaint for your Claude project, with a place for your logos and photos
 - A new start guide: clearer steps, the Claude project form with a Copy button on each field, light and dark mode
 - Make your logo with one prompt and remove its background in one click
@@ -10,6 +11,7 @@
 
 ## Novedades
 
+- Compartir online: un enlace y un QR que funcionan en cualquier sitio (datos móviles, tu cliente), solo para ver, y se apagan solos
 - Una carpeta de trabajo en Documentos › promptpaint para tu proyecto de Claude, con sitio para tus logos y fotos
 - Una guía de inicio nueva: pasos más claros, el formulario del proyecto de Claude con un botón Copiar en cada campo, modo claro y oscuro
 - Crea tu logo con un prompt y quítale el fondo con un clic

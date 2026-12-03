@@ -109,6 +109,10 @@ Let the user choose.
 ## Rule 7: sharing
 
 - `share_to_phone` shows a QR code: the user opens the images on the phone (same Wi-Fi) and posts them from the Instagram or TikTok app.
+- `share_online` ONLY when the user asks to share over the internet (the phone is not on the same Wi-Fi, or a client must see the designs).
+  It makes a public, read-only link and QR through a free Cloudflare tunnel (no account; the first time it downloads the tunnel tool).
+  Tell the user: whoever has the link can look until it stops (default 2 hours, 10 devices). `share_online new_link=true` if it went
+  to the wrong person, `stop_sharing_online` when they are done, `online_status` to check. Never turn it on by your own choice.
 - `export_design`: `zip` (images + caption, any network), `pdf` (LinkedIn carousel), `cloud` (the folder of `set_export_folder`).
 - In the editor the user can also copy one image (to paste in WhatsApp Web, X or an email).
 - Never ask for passwords or connect to a social network account.

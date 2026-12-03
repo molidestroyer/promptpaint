@@ -13,6 +13,7 @@ You tell Claude what you want. promptpaint makes the image on your own computer,
 - **A visual editor.** Every result in the chat has a link to it. Double click a text to write on it; change its font, size, weight, alignment and color; change the brand colors and fonts for one slide, the design or the whole brand (contrast stays readable); drop or paste a photo and crop it; move, scale and turn parts with smart guides; undo and redo with Ctrl+Z (press `?` for all shortcuts). The AI is told about your manual changes and keeps them.
 - **Carousels.** Automatic slide numbers, a post text with hashtags, ZIP for Instagram and PDF for LinkedIn.
 - **Send to your phone.** A QR code opens the images and the text on your phone (same Wi-Fi, 15 minutes). Or copy the image, or save to your cloud folder.
+- **Share online, safely.** Not on the same Wi-Fi, or a client must see the designs? *Share → 🌐 Online link* (or ask the AI) makes a read-only link that works anywhere and stops by itself. [How it stays safe](#share-online).
 - **Transparent logos.** No logo yet? Claude writes the prompt for an image AI (ChatGPT, Gemini…). Then promptpaint takes away the plain background and makes a white version for dark backgrounds, on your computer, with no AI model to download ([how](https://molidestroyer.github.io/promptpaint/#logo)). In the editor: *My brand → Remove background*.
 - **Memory.** Say "always put the logo at the top left" once. promptpaint remembers it in the next chats.
 - **Ready from the first chat.** No Claude Project to set up: the **+** menu of Claude has *Make a post*, *Brand interview*, *New campaign*, *Carousel* and *Search the gallery*, and you can attach the design guide, your brand and the gallery catalog. Nothing to upload. Advanced users can also add the optional **promptpaint skill** ([see below](#the-promptpaint-skill)).
@@ -146,6 +147,21 @@ A `slide.json` file:
 | `PROMPTPAINT_CHROME` | Full path of `chrome.exe` or `msedge.exe`, if promptpaint does not find it. |
 | `PROMPTPAINT_PORT` | Port of the visual editor. Default: 4747 (or a free port). |
 | `PROMPTPAINT_NO_UPDATE_CHECK` | `1` = never ask GitHub for a new version. |
+| `PROMPTPAINT_NO_ONLINE` | `1` = turn off "Share online" on this computer (for a company that does not allow it). |
+| `PROMPTPAINT_CLOUDFLARED` | Full path of a `cloudflared` to use instead of the one promptpaint downloads. |
+
+## Share online
+
+*Share → 🌐 Online link* in the editor, or ask the AI ("send these to my client"). It is **off** until you turn it on.
+
+- **What it does.** promptpaint starts a free [Cloudflare Quick Tunnel](https://try.cloudflare.com) and gives you a `https://<random words>.trycloudflare.com` link and a QR code. No Cloudflare account, no router or firewall settings. Your computer must stay on with promptpaint open.
+- **The tunnel tool.** The first time, promptpaint downloads `cloudflared` (Apache 2.0, about 20-40 MB) from its [official GitHub release](https://github.com/cloudflare/cloudflared/releases) into `<PROMPTPAINT_HOME>/bin/`, and checks it against the SHA-256 that GitHub publishes. It is not in the installers because most people never need it. A `cloudflared` already installed (in the PATH, e.g. `winget install Cloudflare.cloudflared` or `brew install cloudflared`) is used first.
+- **Read-only.** Through the tunnel there is only a small separate page with the shared images (download one, all as ZIP, copy the post text). The editor, its controls and your files are never behind the tunnel, so nobody can change, delete or turn anything on from outside.
+- **A link that becomes a cookie.** The link carries a random invite. The first visit turns it into a session cookie (`HttpOnly`, `Secure`, `SameSite=Lax`, `__Host-`) and removes the invite from the address bar. Each link works on at most 10 devices (you choose 1-50).
+- **It stops by itself** after the time you chose (default 2 hours, at most 24), when you press *Turn off*, and when promptpaint closes. If a crash leaves `cloudflared` running, the next start stops it.
+- **Leaked link?** *New link*: the old link and every device that used it stop at once; the tunnel stays.
+- **Limits.** 10 wrong links per minute block that address for 5 minutes; requests and ZIP downloads per device are limited; only GET; strict security headers (CSP with a nonce, no framing, no referrer, not indexed).
+- Quick Tunnels are a free Cloudflare service for testing, with no uptime promise. Do not use them for files that must stay secret: anyone with the link can look until it stops.
 
 ## Make a component
 

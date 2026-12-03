@@ -25,6 +25,8 @@ interface State {
   update: { current: string; latest: string; url: string; notes: { en: string; es: string }; kind: 'installer' | 'git' | 'mcpb' } | null; cloud: boolean;
   /** Every saved brand (a designer can keep one per client) and the version of promptpaint. */
   brands: { slug: string; name: string }[]; version: string;
+  /** "Share online" is on (a public link through the tunnel). */
+  online: boolean;
 }
 interface Param { key: string; label: string; type?: 'text' | 'image'; max?: number }
 interface CompInfo { name: string; format: string; params: Param[] }
@@ -332,6 +334,7 @@ async function loadState(): Promise<void> {
   if (state.update) drawUpdate(state.update);
   $('cloud').hidden = !state.cloud;
   $('appVersion').textContent = t('versionLabel').replace('{v}', state.version);
+  drawOnlinePill(state.online);
 }
 
 /** The campaigns of the brand you work for now; old campaigns without a brand show with every brand. */
@@ -2147,6 +2150,73 @@ $<HTMLButtonElement>('phone').onclick = function () {
     modal([el('h2', { textContent: t('phoneTitle') }), qr, el('p', { className: 'muted', textContent: r.url }), el('p', { className: 'help', textContent: t('phoneHelp') })]);
   });
 };
+// ---------- share online (a public link through the tunnel; read-only for who opens it) ----------
+interface OnlineView {
+  online: boolean; campaign?: string; design?: string | null; link?: string; devices?: number; maxDevices?: number;
+  expiresAt?: string; qrSvg?: string; lastError?: string | null; disabled?: boolean;
+}
+let onlinePoll: number | null = null;
+function drawOnlinePill(on: boolean): void {
+  $('onlinePill').hidden = !on;
+  // While online, check now and then: the share stops by itself at the end of its time.
+  if (on && onlinePoll === null) {
+    onlinePoll = window.setInterval(() => void api<OnlineView>('/api/online').then((s) => { if (!s.online) drawOnlinePill(false); }).catch(() => {}), 15000);
+  } else if (!on && onlinePoll !== null) { window.clearInterval(onlinePoll); onlinePoll = null; }
+}
+const onlineCall = (body: Record<string, unknown>): Promise<OnlineView> => api<OnlineView>('/api/online', { method: 'POST', body: JSON.stringify(body) });
+
+async function showOnline(): Promise<void> {
+  const s = await api<OnlineView>('/api/online');
+  drawOnlinePill(s.online);
+  if (s.online) return onlineLive(s);
+  if (s.disabled) return modal([el('h2', { textContent: t('onlineTitle') }), el('p', { className: 'help', textContent: t('onlineDisabled') })]);
+  const pick = (opts: [string, string][], value: string): HTMLSelectElement => el('select', {}, opts.map(([v, txt]) => el('option', { value: v, textContent: txt, selected: v === value })));
+  const what = pick([...(designId ? [['design', `${t('onlineThisDesign')} (${design()?.label || designId})`] as [string, string]] : []), ['campaign', t('onlineCampaign')]], designId ? 'design' : 'campaign');
+  const hours = pick(['1', '2', '8', '24'].map((h) => [h, t('onlineHoursN').replace('{n}', h)]), '2');
+  const devices = pick(['1', '3', '10', '25', '50'].map((n) => [n, n]), '10');
+  const start = el('button', { className: 'primary big', textContent: t('onlineStart') });
+  const status = el('p', { className: 'muted' });
+  start.onclick = () => void busy(start, async () => {
+    if (!campaign) throw new Error(t('onlineNoDesign'));
+    status.textContent = t('onlineStarting');
+    try {
+      const r = await onlineCall({ action: 'start', campaign: campaign.slug, design: what.value === 'design' ? designId : null, hours: Number(hours.value), maxDevices: Number(devices.value) });
+      drawOnlinePill(true);
+      onlineLive(r);
+    } finally { status.textContent = ''; }
+  });
+  modal([
+    el('h2', { textContent: `🌐 ${t('onlineTitle')}` }),
+    el('p', { className: 'help', textContent: t('onlineIntro') }),
+    ...(s.lastError ? [el('p', { className: 'muted', textContent: `${t('onlineLost')} ${s.lastError}` })] : []),
+    el('div', { className: 'online-form' }, [label(t('onlineWhat'), what), label(t('onlineHours'), hours), label(t('onlineDevices'), devices)]),
+    el('p', { className: 'muted', textContent: t('onlineFirst') }),
+    start, status,
+  ]);
+}
+
+function onlineLive(s: OnlineView): void {
+  const qr = el('div', { className: 'qr' });
+  qr.innerHTML = s.qrSvg ?? '';   // our own server makes it (qrcode library)
+  const until = s.expiresAt ? new Date(s.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+  const copy = el('button', { textContent: t('onlineCopy') });
+  copy.onclick = () => void navigator.clipboard.writeText(s.link ?? '').then(() => toast(t('copied')));
+  const again = el('button', { textContent: t('onlineNew') });
+  again.onclick = () => void busy(again, async () => { onlineLive(await onlineCall({ action: 'new-link' })); toast(t('onlineNewDone')); });
+  const off = el('button', { className: 'danger primary', textContent: t('onlineStop') });
+  off.onclick = () => void busy(off, async () => { await onlineCall({ action: 'stop' }); drawOnlinePill(false); $('modal').classList.remove('show'); toast(t('onlineStopped')); });
+  modal([
+    el('h2', { className: 'online-live', textContent: `● ${t('onlineLive')}` }),
+    el('p', { textContent: `${s.campaign ?? ''}${s.design ? ` · ${s.design}` : ''}` }),
+    qr,
+    el('p', { className: 'online-link', textContent: s.link ?? '' }),
+    el('p', { className: 'muted', textContent: `${t('onlineUntil').replace('{t}', until)} ${t('onlineCount').replace('{n}', String(s.devices ?? 0)).replace('{max}', String(s.maxDevices ?? 0))}` }),
+    el('p', { className: 'help', textContent: t('onlineSafe') }),
+    el('div', { className: 'row' }, [copy, again, off]),
+  ]);
+}
+$<HTMLButtonElement>('online').onclick = function () { void busy(this as HTMLButtonElement, showOnline); };
+$('onlinePill').onclick = () => void showOnline().catch((e: Error) => toast(e.message));
 $('swipeBtn').onclick = () => {
   const d = design();
   if (!d) return;

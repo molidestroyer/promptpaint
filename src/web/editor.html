@@ -243,6 +243,10 @@
   .keys { border-collapse: collapse; } .keys td { padding: 4px 10px; border-bottom: 1px solid var(--line); } .keys kbd { background: var(--panel2); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; font: 12px ui-monospace, monospace; }
   .qr { background: #fff; border-radius: 12px; padding: 10px; width: 280px; height: 280px; margin: 10px auto; }
   .qr svg { width: 100%; height: 100%; }
+  .online-pill { border-color: var(--ok); color: var(--ok); background: rgba(34,197,94,.12); font-weight: 600; }
+  .online-live { color: var(--ok); }
+  .online-link { word-break: break-all; user-select: all; font-size: 13px; }
+  .dialog .online-form select { width: 100%; }
   .swipe { display: flex; gap: 0; overflow-x: auto; scroll-snap-type: x mandatory; width: min(440px, 80vw); border-radius: 12px; background: #000; }
   .swipe img { width: 100%; flex: none; scroll-snap-align: center; display: block; }
   .support { position: fixed; right: 18px; bottom: 18px; width: 300px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: none; gap: 12px; align-items: center; box-shadow: 0 12px 40px rgba(0,0,0,.5); z-index: 5; }
@@ -276,6 +280,7 @@
       <button id="galleryBtn">🧩 <span data-i18n="gallery">Gallery</span></button>
       <button id="ideasBtn" data-i18n-title="ideasHelp">💡 <span data-i18n="ideas">Ideas</span></button>
       <span class="spacer"></span>
+      <button id="onlinePill" class="online-pill" data-i18n-title="onlinePillHelp" hidden>● <span data-i18n="onlineOn">Online</span></button>
       <span id="saving" class="muted" data-i18n-title="savingHelp"></span>
       <button id="reset" class="icon" data-i18n-title="resetHelp" title="Reset slide">↺</button>
       <button id="render" class="primary" data-i18n="render" data-i18n-title="renderHelp">Export PNG</button>
@@ -316,6 +321,7 @@
         <button id="zip">ZIP</button>
         <button id="pdf" title="LinkedIn">PDF</button>
         <button id="phone" data-i18n="phone">To my phone</button>
+        <button id="online">🌐 <span data-i18n="online">Online link</span></button>
         <button id="cloud" data-i18n="cloud" hidden>To my cloud</button>
         <button id="swipeBtn" data-i18n="swipe" hidden>Swipe preview</button>
       </div>
