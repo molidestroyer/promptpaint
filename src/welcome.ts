@@ -4,7 +4,8 @@
 // this computer to drag, see `claude-project.ts`). promptpaint works without the skill (the server sends its instructions, prompts and resources),
 // so the skill upload is not a step here: it is an optional extra on the website. Below the steps, a cookbook of
 // ready prompts (`ideas.ts`, the same source as the editor's Ideas).
-// One file, no network, no external fonts or scripts.
+// Both languages are in the page (English and Spanish): it opens in the installer's language and a switch at
+// the top changes it (remembered in the browser). One file, no network, no external fonts or scripts.
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Lang } from './setup.js';
@@ -87,14 +88,14 @@ const T = {
   },
 } as const;
 
-export function welcomeHtml(o: WelcomeOptions): string {
-  const t = T[o.lang];
+/** One language of the guide: a <main> with that lang. The page holds both; a switch at the top shows one. */
+function guideFor(lang: Lang, o: WelcomeOptions, p: ProjectSetup): string {
+  const t = T[lang];
   const steps: string[] = [];
   steps.push(`<li class="step"><h2>${t.openH}</h2><p>${t.openP}</p></li>`);
   steps.push(`<li class="step"><h2>${t.askH}</h2><p>${t.askP}</p>
   <div class="prompt"><span>${t.prompt}</span><button class="btn primary" type="button" data-copy="${t.prompt}" data-done="${t.copied}">${t.copy}</button></div>
   <p class="note">${t.askNote}</p></li>`);
-  const p = o.project ?? projectSetup(o.lang);
   const copyBox = (value: string, cls = 'small'): string => `<div class="prompt ${cls}"><span>${esc(value)}</span><button class="btn" type="button" data-copy="${esc(value)}" data-done="${t.copied}">${t.copy}</button></div>`;
   const project = `<section class="proj"><h2>${t.projH} <span class="pill">${t.projBadge}</span></h2><p>${t.projP}</p>
   <ol class="fields">
@@ -103,15 +104,44 @@ export function welcomeHtml(o: WelcomeOptions): string {
     <li><h3>${t.fContext}</h3><p>${t.fContextP}</p>${p.folders.map((f) => copyBox(f, 'small path')).join('')}<p class="note">${esc(p.folderNote)}</p></li>
   </ol>
   <h3 class="clients">${t.clientsH}</h3><p>${t.clientsP}</p></section>`;
-  const recipes = cookbook(o.lang).map((r) => `<li class="recipe"><h3>${esc(r.title)}</h3><p>${esc(r.when)}</p>
+  const recipes = cookbook(lang).map((r) => `<li class="recipe"><h3>${esc(r.title)}</h3><p>${esc(r.when)}</p>
     <div class="prompt small"><span>${esc(r.prompt)}</span><button class="btn" type="button" data-copy="${esc(r.prompt)}" data-done="${t.copied}">${t.copy}</button></div></li>`);
+  return `<main lang="${lang}" data-title="${esc(t.title)}">
+  <h1><b>✔</b> ${t.title}</h1>
+  <p class="lead">${t.lead}</p>
+  ${o.apps.length ? `<p class="apps">${esc(t.connected(o.apps.join(', ')))}</p>` : ''}
+  <ol class="steps">
+  ${steps.join('\n  ')}
+  </ol>
+  ${project}
+  <section class="book"><h2>${t.bookH}</h2><p>${t.bookP}</p>
+  <ul class="recipes">
+  ${recipes.join('\n  ')}
+  </ul></section>
+  <p class="tips"><b>${t.tipsH}:</b> ${t.tips}</p>
+  <footer><a href="${LANDING_URL}${lang === 'es' ? '?lang=es' : ''}" target="_blank" rel="noopener">${t.more}</a> · <span class="ver">${esc(t.version(o.version ?? currentVersion()))}</span></footer>
+</main>`;
+}
+
+const LANGS: Lang[] = ['en', 'es'];
+const LANG_NAMES: Record<Lang, string> = { en: 'English', es: 'Español' };
+
+export function welcomeHtml(o: WelcomeOptions): string {
+  // The project texts of the other language keep the same folders (they are this computer's paths).
+  const projectFor = (l: Lang): ProjectSetup => {
+    if (o.project && l === o.lang) return o.project;
+    const p = projectSetup(l);
+    return o.project ? { ...p, folders: o.project.folders } : p;
+  };
+  const guides = LANGS.map((l) => guideFor(l, o, projectFor(l))).join('\n');
+  const switcher = `<nav class="langs" aria-label="Language / Idioma">${LANGS.map((l) => `<button type="button" class="lang" data-lang="${l}" aria-pressed="${l === o.lang}">${LANG_NAMES[l]}</button>`).join('')}</nav>`;
 
   return `<!doctype html>
-<html lang="${o.lang}">
+<html lang="${o.lang}" data-lang="${o.lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>promptpaint</title>
+<title>${esc(T[o.lang].title)}</title>
 <style>
   :root { --bg: #f6f4ef; --panel: #fff; --text: #1d1b18; --muted: #5f5a52; --line: #e6e1d7; --accent: #e8572a; --on-accent: #fff; --code: #f1ede5; }
   @media (prefers-color-scheme: dark) { :root { --bg: #161513; --panel: #211f1c; --text: #f3efe8; --muted: #b5ada1; --line: #36322c; --accent: #ff7a4d; --on-accent: #1a0d07; --code: #2b2824; } }
@@ -150,26 +180,29 @@ export function welcomeHtml(o: WelcomeOptions): string {
   .proj h3.clients { font-size: 18px; margin-top: 18px; }
   .tips { margin-top: 24px; color: var(--muted); font-size: 16px; }
   footer { margin-top: 28px; font-size: 15px; color: var(--muted); } footer a { color: var(--accent); }
+  html[data-lang="en"] main[lang="es"], html[data-lang="es"] main[lang="en"] { display: none; }
+  .langs { max-width: 720px; margin: 0 auto 18px; display: flex; justify-content: flex-end; gap: 6px; }
+  .lang { font: inherit; font-size: 15px; font-weight: 600; border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 99px; padding: 5px 14px; cursor: pointer; }
+  .lang[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .lang:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   @media (max-width: 560px) { h1 { font-size: 32px; } .step { padding: 74px 18px 20px; } .step::before { left: 18px; top: 18px; } }
 </style>
 </head>
 <body>
-<main>
-  <h1><b>✔</b> ${t.title}</h1>
-  <p class="lead">${t.lead}</p>
-  ${o.apps.length ? `<p class="apps">${esc(t.connected(o.apps.join(', ')))}</p>` : ''}
-  <ol class="steps">
-  ${steps.join('\n  ')}
-  </ol>
-  ${project}
-  <section class="book"><h2>${t.bookH}</h2><p>${t.bookP}</p>
-  <ul class="recipes">
-  ${recipes.join('\n  ')}
-  </ul></section>
-  <p class="tips"><b>${t.tipsH}:</b> ${t.tips}</p>
-  <footer><a href="${LANDING_URL}" target="_blank" rel="noopener">${t.more}</a> · <span class="ver">${esc(t.version(o.version ?? currentVersion()))}</span></footer>
-</main>
+${switcher}
+${guides}
 <script>
+  var root = document.documentElement;
+  function setLang(l, save) {
+    var main = document.querySelector('main[lang="' + l + '"]');
+    if (!main) return;
+    root.setAttribute('data-lang', l); root.setAttribute('lang', l);
+    document.title = main.getAttribute('data-title') || document.title;
+    document.querySelectorAll('.lang').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-lang') === l)); });
+    if (save) { try { localStorage.setItem('promptpaint-start-lang', l); } catch (e) { /* private mode: only this visit */ } }
+  }
+  try { var saved = localStorage.getItem('promptpaint-start-lang'); if (saved) setLang(saved, false); } catch (e) { /* no storage */ }
+  document.querySelectorAll('.lang').forEach(function (b) { b.addEventListener('click', function () { setLang(b.getAttribute('data-lang'), true); }); });
   document.querySelectorAll('[data-copy]').forEach(function (b) {
     b.addEventListener('click', function () {
       var text = b.getAttribute('data-copy') || '';

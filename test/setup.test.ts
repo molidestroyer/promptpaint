@@ -94,7 +94,8 @@ test('setup on macOS: closes Claude Desktop, configures the apps found, opens it
   const guide = fs.readFileSync(r.guide ?? '', 'utf8');
   assert.match(guide, /data-copy="Hazme un post con promptpaint"/);
   assert.doesNotMatch(guide, /skill/i, 'the skill is optional: not a step of the guide');
-  assert.equal((guide.match(/<li class="step">/g) ?? []).length, 2);
+  assert.equal((guide.match(/<li class="step">/g) ?? []).length, 4, 'two steps in each language');
+  assert.match(guide, /<html lang="es" data-lang="es">/, 'opens in the language of the installer');
 
   // macOS window at the end: the default (last) button opens the guide.
   const mac = fakeSys('darwin', false);
@@ -212,6 +213,6 @@ test('start guide: two steps, texts are escaped', () => {
   assert.match(html, /data-copy="Make me a post with promptpaint"/);
   assert.match(html, /Cursor &#60;x&#62;/);
   assert.match(html, /o&#39;brien/);
-  assert.equal((html.match(/<li class="step">/g) ?? []).length, 2);
-  assert.match(welcomeHtml({ lang: 'es', apps: [] }), /<html lang="es">/);
+  assert.equal((html.match(/<li class="step">/g) ?? []).length, 4, 'two steps in each language');
+  assert.match(welcomeHtml({ lang: 'es', apps: [] }), /<html lang="es" data-lang="es">/);
 });
