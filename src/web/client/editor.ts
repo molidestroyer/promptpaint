@@ -23,6 +23,8 @@ interface Brand { name: string; colors: NonNullable<Skin['colors']>; fonts: NonN
 interface State {
   campaigns: CampaignRow[]; skin: string | null; brand: Brand; fonts: string[]; support: { url: string } | null;
   update: { current: string; latest: string; url: string; notes: { en: string; es: string }; kind: 'installer' | 'git' | 'mcpb' } | null; cloud: boolean;
+  /** Every saved brand (a designer can keep one per client) and the version of promptpaint. */
+  brands: { slug: string; name: string }[]; version: string;
 }
 interface Param { key: string; label: string; type?: 'text' | 'image'; max?: number }
 interface CompInfo { name: string; format: string; params: Param[] }
@@ -329,6 +331,20 @@ async function loadState(): Promise<void> {
   }
   if (state.update) drawUpdate(state.update);
   $('cloud').hidden = !state.cloud;
+  $('appVersion').textContent = t('versionLabel').replace('{v}', state.version);
+}
+
+/** The campaigns of the brand you work for now; old campaigns without a brand show with every brand. */
+const ofBrand = (c: CampaignRow): boolean => !c.skin || !state?.skin || c.skin === state.skin;
+
+/** Make another brand (client) the active one: for the editor and for the AI. */
+async function switchBrand(slug: string): Promise<void> {
+  if (!state || slug === state.skin) return;
+  await send(() => api('/api/use-skin', { method: 'POST', body: JSON.stringify({ slug }) }));
+  toast(t('brandSwitched').replace('{n}', state.brands.find((b) => b.slug === slug)?.name ?? slug));
+  if (campaign?.skin && campaign.skin !== slug) closeCampaignView();
+  await loadState();
+  if (campaign) await openCampaign(campaign.slug, true);
 }
 
 // ---------- library: campaigns → designs, archive, bin ----------
@@ -439,7 +455,13 @@ function drawLibrary(): void {
   skinBox.onclick = () => void showBrandHub();
   skinBox.title = t('openBrand');
   skinBox.replaceChildren(el('span', { textContent: '🎨' }), el('b', { textContent: state.skin ? state.brand.name || state.skin : t('none') }), el('small', { className: 'muted', textContent: t('skin') }));
-  const live = state.campaigns.filter((c) => !c.trashedAt);
+  // A designer with several clients: one brand each, and the side bar shows the campaigns of the chosen one.
+  const clients = $<HTMLSelectElement>('clientSel');
+  $('clientBox').hidden = state.brands.length < 2;
+  $('clientBox').title = t('clientBrandHelp');
+  clients.replaceChildren(...state.brands.map((b) => el('option', { value: b.slug, textContent: b.name, selected: b.slug === state?.skin })));
+  clients.onchange = () => void switchBrand(clients.value).catch((e: Error) => toast(e.message));
+  const live = state.campaigns.filter((c) => !c.trashedAt && ofBrand(c));
   const card = (c: CampaignRow): HTMLElement => {
     const open = campaign?.slug === c.slug;
     const items = c.items.filter((d) => !d.trashedAt);
@@ -482,7 +504,7 @@ function drawLibrary(): void {
   $('archivedBox').hidden = !archived.length;
   // Bin: whole campaigns and single designs.
   const binRows: HTMLElement[] = [];
-  for (const c of state.campaigns) {
+  for (const c of state.campaigns.filter(ofBrand)) {
     if (c.trashedAt) {
       binRows.push(el('div', { className: 'bin' }, [el('span', { textContent: c.title, title: day(c.trashedAt, lang) }),
         button(t('restore'), () => void campaignAction(c.slug, 'untrash', {}, t('restoredDone'))),
@@ -507,7 +529,13 @@ function drawLibrary(): void {
 
 async function openCampaign(slug: string, keepPosition = false): Promise<void> {
   const changedCampaign = campaign?.slug !== slug;
-  takeCampaign(await api<CampaignView>(`/api/campaigns/${enc(slug)}`));
+  const view = await api<CampaignView>(`/api/campaigns/${enc(slug)}`);
+  // A link to a campaign of another client: work for that client (the colors the editor draws are the brand's).
+  if (view.skin && state && view.skin !== state.skin && state.brands.some((b) => b.slug === view.skin)) {
+    await send(() => api('/api/use-skin', { method: 'POST', body: JSON.stringify({ slug: view.skin }) }));
+    toast(t('brandSwitched').replace('{n}', state.brands.find((b) => b.slug === view.skin)?.name ?? view.skin ?? ''));
+  }
+  takeCampaign(view);
   location.hash = `c=${enc(slug)}`;
   const ids = campaign ? visibleDesigns(campaign) : [];
   if (!keepPosition || !designId || !campaign?.designs[designId] || campaign.designs[designId]?.trashedAt) designId = ids[ids.length - 1] ?? null;

@@ -230,6 +230,8 @@ export interface Campaign {
   title: string;
   /** One or two lines about the campaign (from the first request, editable in the editor). */
   description?: string;
+  /** Slug of the brand (skin) this campaign is for: a designer can keep one brand per client. Missing = the active brand. */
+  skin?: string;
   playbook: string | null;
   references: string[];
   archived: boolean;

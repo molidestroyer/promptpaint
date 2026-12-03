@@ -8,7 +8,7 @@
 //   skins/<skin>/LEARNINGS.md        rules learned between chats (max 40 lines)
 //   skins/<skin>/playbooks/<id>.json recurring campaigns
 //   components/<id>/                 your own components and the ones installed from the gallery
-//   campaigns/<slug>/campaign.json   designs (slides) of the campaign
+//   campaigns/<slug>/campaign.json   designs (slides) of the campaign; `skin` = the brand (client) it belongs to
 //   campaigns/<slug>/renders/        PNG files
 //   campaigns/<slug>/summary.md      written when the campaign is closed
 import fs from 'node:fs';
@@ -230,14 +230,47 @@ export interface ActiveSkin {
 }
 
 export function activeSkin(): ActiveSkin {
-  const { activeSkin: slug } = getConfig();
-  const dir = slug ? skinDir(slug) : DEFAULT_SKIN_DIR;
-  const real = !!slug && fs.existsSync(path.join(dir, 'skin.json'));
+  return skinOf(getConfig().activeSkin);
+}
+
+/** A saved brand by its slug (the default look when it does not exist). */
+export function skinOf(slug: string | null | undefined): ActiveSkin {
+  const dir = slug && SLUG.test(slug) ? skinDir(slug) : DEFAULT_SKIN_DIR;
+  const real = !!slug && dir !== DEFAULT_SKIN_DIR && fs.existsSync(path.join(dir, 'skin.json'));
   const d = real ? dir : DEFAULT_SKIN_DIR;
   return {
     slug: real ? slug : null, dir: d, skin: loadSkin(d),
     brand: readText(path.join(d, 'BRAND.md')), learnings: real ? readText(path.join(d, 'LEARNINGS.md')) : '',
   };
+}
+
+/**
+ * The brand of a campaign: a designer who works for several clients keeps one brand per client, and each campaign
+ * remembers its brand, so it keeps its look when another brand is active. Old campaigns (no brand) follow the active one.
+ */
+export function campaignSkin(campaign: string): ActiveSkin {
+  const c = getCampaign(campaign);
+  const own = c.skin ? skinOf(c.skin) : null;
+  return own?.slug ? own : activeSkin();
+}
+
+export interface BrandRow {
+  slug: string;
+  name: string;
+  sector: string;
+  /** Open campaigns (not closed, not in the bin) of this brand. */
+  campaigns: number;
+  active: boolean;
+}
+
+/** Every saved brand with its name and how many open campaigns it has (for a designer with several clients). */
+export function listBrands(): BrandRow[] {
+  const active = getConfig().activeSkin;
+  const rows = listCampaigns().filter((c) => !c.archived && !c.trashedAt);
+  return listSkins().map((slug) => {
+    const s = skinOf(slug).skin;
+    return { slug, name: s.name || slug, sector: s.sector ?? '', campaigns: rows.filter((c) => c.skin === slug).length, active: slug === active };
+  }).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export function useSkin(slug: string): void {
@@ -316,12 +349,15 @@ export function getPlaybook(id: string): Playbook {
 export const campaignDir = (slug: string): string => path.join(home(), 'campaigns', checkSlug(slug, 'campaign'));
 const campaignFile = (slug: string): string => path.join(campaignDir(slug), 'campaign.json');
 
-export function createCampaign({ title, playbook, references, description }: { title?: string; playbook?: string | null; references?: string[]; description?: string } = {}): Campaign {
+export function createCampaign({ title, playbook, references, description, skin }: { title?: string; playbook?: string | null; references?: string[]; description?: string; skin?: string } = {}): Campaign {
+  // The campaign belongs to a brand: the one given (a client) or the active one.
+  const brand = skin ? skinOf(checkSlug(skin, 'brand')).slug : activeSkin().slug;
+  if (skin && !brand) throw new Error(`Brand "${skin}" not found. Brands: ${listSkins().join(', ') || 'none'}`);
   let slug = slugify(title || 'campaign');
   if (fs.existsSync(campaignDir(slug))) slug = `${slug.slice(0, 42)}-${crypto.randomBytes(2).toString('hex')}`;
   for (const r of references ?? []) getCampaign(r);   // fail early on a bad reference
   const c: Campaign = {
-    slug, title: String(title || slug), ...(description?.trim() ? { description: description.trim().slice(0, 280) } : {}), playbook: playbook || null,
+    slug, title: String(title || slug), ...(brand ? { skin: brand } : {}), ...(description?.trim() ? { description: description.trim().slice(0, 280) } : {}), playbook: playbook || null,
     references: (references ?? []).map((r) => checkSlug(r, 'campaign')),
     archived: false, renders: 0, createdAt: new Date().toISOString(), designs: {},
   };
@@ -341,6 +377,8 @@ export interface CampaignRow {
   slug: string;
   title: string;
   description: string;
+  /** The brand (client) of the campaign, or null for an old campaign that follows the active brand. */
+  skin: string | null;
   archived: boolean;
   /** In the bin (ISO date) or null. */
   trashedAt: string | null;
@@ -357,7 +395,7 @@ export function listCampaigns(): CampaignRow[] {
   return fs.readdirSync(dir).map((s) => readJson<Campaign | null>(path.join(dir, s, 'campaign.json'), null))
     .filter((c): c is Campaign => !!c)
     .map((c) => ({
-      slug: c.slug, title: c.title, description: c.description ?? '', archived: c.archived, trashedAt: c.trashedAt ?? null,
+      slug: c.slug, title: c.title, description: c.description ?? '', skin: c.skin ?? null, archived: c.archived, trashedAt: c.trashedAt ?? null,
       designs: Object.values(c.designs).filter((d) => !d.trashedAt).length, renders: c.renders, createdAt: c.createdAt, updatedAt: c.updatedAt || c.createdAt,
     }))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));

@@ -21,11 +21,11 @@ import {
   setDesignTrashed, trashCampaign, unarchiveCampaign, untrashCampaign, updateCampaignInfo,
 } from '../library.js';
 import { exportPdf, exportToCloud, exportZip } from '../exporter.js';
-import { checkForUpdate, runUpdate } from '../update.js';
+import { checkForUpdate, currentVersion, runUpdate } from '../update.js';
 import { shareToPhone } from './share.js';
 import { ASSETS_DIR, DEFAULT_SKIN_DIR, PKG_ROOT } from '../paths.js';
 import {
-  activeSkin, addBrandAsset, brandKit, campaignDir, editBrandAsset, setBrandLogo, type BrandKit, componentDirs, getCampaign, getConfig, getDesign, markSupportShown, MAX_UPLOAD, renderFile, saveUpload,
+  activeSkin, addBrandAsset, campaignSkin, listBrands, useSkin, brandKit, campaignDir, editBrandAsset, setBrandLogo, type BrandKit, componentDirs, getCampaign, getConfig, getDesign, markSupportShown, MAX_UPLOAD, renderFile, saveUpload,
   slugify, SUPPORT_URL, supportDue, updateSkinLook,
 } from '../store.js';
 import type { Campaign, ComponentManifest, LayerAdjust, ThemeOverride } from '../types.js';
@@ -41,7 +41,7 @@ function kitView(): Omit<BrandKit, 'logo' | 'logoLight' | 'assets'> & { logo: bo
 
 export function campaignView(slug: string): Campaign & { stale: Record<string, number[]> } {
   const c = getCampaign(slug);
-  const skin = activeSkin().skin;
+  const skin = campaignSkin(slug).skin;
   return { ...c, stale: Object.fromEntries(Object.entries(c.designs).map(([id, d]) => [id, staleSlides(d, skin)])) };
 }
 
@@ -132,7 +132,14 @@ function handler(token: string, port: number) {
         return json(res, {
           campaigns: library(), skin: a.slug, brand: { name: a.skin.name, colors: a.skin.colors ?? {}, fonts: a.skin.fonts ?? {}, logo: a.slug ? a.skin.logo ?? '' : '' }, fonts: FONT_CHOICES, support: supportDue() ? { url: SUPPORT_URL } : null,
           update: update.available ? update : null, cloud: !!getConfig().exportFolder,
+          brands: listBrands().map((b) => ({ slug: b.slug, name: b.name })), version: currentVersion(),
         });
+      }
+      // One brand per client: the side bar switches the active brand (the AI uses it for new campaigns too).
+      if (what === 'use-skin' && req.method === 'POST') {
+        const b = (await readBody(req)) as { slug?: string };
+        useSkin(String(b.slug ?? ''));
+        return json(res, { skin: String(b.slug) });
       }
       if (what === 'campaigns' && req.method === 'GET' && c) return json(res, campaignView(c));
       // "Update now": the newest installer opens (or git pull for a clone); a .mcpb copy gets where to download.
@@ -251,7 +258,7 @@ function handler(token: string, port: number) {
         if (!slide) throw new HttpError(404, 'No such slide');
         const position = design.slides.length > 1 ? { index: slideNo, total: design.slides.length, seamless: !!design.seamless } : undefined;
         const live = url.searchParams.has('live');
-        const doc = composeSlide(slide, { skin: activeSkin().skin, componentDirs: componentDirs(), position, theme: design.theme, live });
+        const doc = composeSlide(slide, { skin: campaignSkin(c).skin, componentDirs: componentDirs(), position, theme: design.theme, live });
         return send(res, 200, doc.html, 'text/html; charset=utf-8', { 'Content-Security-Policy': PREVIEW_CSP, 'Referrer-Policy': 'no-referrer' });
       }
       if (what === 'layers' && c && d && n && req.method === 'GET') return json(res, await layersOf(c, d, slideNo));

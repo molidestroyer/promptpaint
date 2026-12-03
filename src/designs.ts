@@ -6,7 +6,7 @@ import {
   adaptBox, inspectLayers, renderSlide, getComponent, isFormat, FORMATS, listComponents, LAYER_ID, cleanExtraText, cleanFieldStyle, cleanTheme, type LayerReport,
 } from './engine/index.js';
 import {
-  activeSkin, componentDirs, countRender, getCampaign, getDesign, nextDesignId, renderFile, saveCampaign, thumbFile,
+  activeSkin, campaignSkin, componentDirs, countRender, getCampaign, getDesign, nextDesignId, renderFile, saveCampaign, thumbFile,
 } from './store.js';
 import crypto from 'node:crypto';
 import type { Design, ExtraText, FieldStyle, FormatId, LayerAdjust, RenderResult, Slide, ThemeOverride } from './types.js';
@@ -73,7 +73,7 @@ export async function renderSlideOf(campaign: string, design: string, slideNo: n
   const slide = d.slides[slideNo - 1];
   if (!slide) throw new Error(`Design ${design} has ${d.slides.length} slide(s), not ${slideNo}`);
   const r = await renderSlide(slide, {
-    skin: activeSkin().skin, componentDirs: componentDirs(), outFile: renderFile(campaign, design, slideNo),
+    skin: campaignSkin(campaign).skin, componentDirs: componentDirs(), outFile: renderFile(campaign, design, slideNo),
     thumbnail: thumbnail ? { file: thumbFile(campaign, design, slideNo) } : undefined,
     review: true, position: positionOf(d, slideNo - 1), theme: d.theme,
   });
@@ -93,7 +93,7 @@ export async function renderDesign(campaign: string, design: string, { thumbnail
   const dd = c.designs[design];
   if (dd) {
     dd.review = { ...(dd.review ?? {}), ...Object.fromEntries(out.map((r) => [String(r.slide), r.review ?? []])) };
-    const skin = activeSkin().skin;
+    const skin = campaignSkin(campaign).skin;
     dd.png = { ...(dd.png ?? {}), ...Object.fromEntries(out.map((r) => [String(r.slide), slideFingerprint(dd, r.slide - 1, skin)])) };
   }
   saveCampaign({ ...c, renders: c.renders + out.length });
@@ -488,7 +488,7 @@ export async function layersOf(campaign: string, design: string, slideNo: number
   const { design: d } = getDesign(campaign, design);
   const slide = d.slides[slideNo - 1];
   if (!slide) throw new Error(`Design ${design} has ${d.slides.length} slide(s), not ${slideNo}`);
-  return inspectLayers(slide, { skin: activeSkin().skin, componentDirs: componentDirs(), position: positionOf(d, slideNo - 1), theme: d.theme });
+  return inspectLayers(slide, { skin: campaignSkin(campaign).skin, componentDirs: componentDirs(), position: positionOf(d, slideNo - 1), theme: d.theme });
 }
 
 /** Fields that mean the same thing in different templates (first = most usual name). */
