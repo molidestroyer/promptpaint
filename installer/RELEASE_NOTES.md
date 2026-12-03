@@ -1,18 +1,20 @@
 ## What's new
 
-- Add texts, pictures and 2,500 free icons in your brand colors from the editor
-- + Slide: grow a carousel from the editor
-- When the AI changes your design, you see what changed and can go back
-- Update now: one button in the editor (or ask your AI to "update promptpaint")
-- Publish your design to the gallery without tools: 5 guided steps, or a message for Claude
+- Make your logo with one prompt and remove its background in one click
+- Several clients: one brand each, picked in the editor
+- A Claude project for your brand, step by step
+- A white logo for dark backgrounds, made for you
+- The start guide switches between English and Spanish
+- The version now shows in the editor and the AI knows it
 
 ## Novedades
 
-- Añade textos, imágenes y 2.500 iconos gratis en los colores de tu marca desde el editor
-- + Diapositiva: haz crecer un carrusel desde el editor
-- Cuando la IA cambia tu diseño, ves qué cambió y puedes volver atrás
-- Actualizar ahora: un botón en el editor (o pídele a tu IA «actualiza promptpaint»)
-- Publica tu diseño en la galería sin herramientas: 5 pasos guiados o un mensaje para Claude
+- Crea tu logo con un prompt y quítale el fondo con un clic
+- Varios clientes: una marca para cada uno, que eliges en el editor
+- Un proyecto de Claude para tu marca, paso a paso
+- Un logo blanco para fondos oscuros, hecho solo
+- La guía de inicio cambia entre inglés y español
+- La versión se ve en el editor y la IA la conoce
 
 ## Install / Instalar
 
