@@ -1,17 +1,19 @@
 ## What's new
 
+- A work folder in Documents › promptpaint for your Claude project, with a place for your logos and photos
+- A new start guide: clearer steps, the Claude project form with a Copy button on each field, light and dark mode
 - Make your logo with one prompt and remove its background in one click
 - Several clients: one brand each, picked in the editor
-- A Claude project for your brand, step by step
 - A white logo for dark backgrounds, made for you
 - The start guide switches between English and Spanish
 - The version now shows in the editor and the AI knows it
 
 ## Novedades
 
+- Una carpeta de trabajo en Documentos › promptpaint para tu proyecto de Claude, con sitio para tus logos y fotos
+- Una guía de inicio nueva: pasos más claros, el formulario del proyecto de Claude con un botón Copiar en cada campo, modo claro y oscuro
 - Crea tu logo con un prompt y quítale el fondo con un clic
 - Varios clientes: una marca para cada uno, que eliges en el editor
-- Un proyecto de Claude para tu marca, paso a paso
 - Un logo blanco para fondos oscuros, hecho solo
 - La guía de inicio cambia entre inglés y español
 - La versión se ve en el editor y la IA la conoce
