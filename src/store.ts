@@ -224,6 +224,22 @@ export async function cutoutBrandPicture(id: string, opts: CutoutOptions & { sav
   return { png: t.png, background: t.background };
 }
 
+/**
+ * "Crop" in My brand: the cropped picture (made by the editor) replaces the brand picture. A new file, so
+ * PNGs made before keep the old one; designs that say brand:<id> follow the new one.
+ */
+export function cropBrandPicture(id: string, data: Buffer): Skin {
+  const ext = imageType(data);
+  brandPictureFile(id);   // it must exist
+  if (id === 'logo' || id === 'logo-light') return setBrandLogo(id === 'logo' ? 'main' : 'light', data);
+  return editSkin((raw, dir) => {
+    const name = `assets/${id}-${crypto.createHash('sha256').update(data).digest('hex').slice(0, 8)}${ext}`;
+    fs.mkdirSync(path.join(dir, 'assets'), { recursive: true });
+    fs.writeFileSync(path.join(dir, name), data);
+    return { ...raw, assets: (raw.assets ?? []).map((a) => (a.id === id ? { ...a, file: name } : a)) };
+  });
+}
+
 /** The white logo for dark backgrounds, made from the main logo (its background is taken away first). */
 export async function makeLightLogo(opts: CutoutOptions = {}): Promise<Buffer> {
   const png = await makeWhiteVersion(fs.readFileSync(brandPictureFile('logo')), opts);

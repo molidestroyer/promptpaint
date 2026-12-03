@@ -13,7 +13,7 @@ import { spawn } from 'node:child_process';
 import { CATEGORIES, composeSlide, FONT_CHOICES, FORMATS, getComponent, iconColor, iconSvg, isFormat, listComponents, loadSkin, searchIcons } from '../engine/index.js';
 import { galleryData, ghReady, installComponent, prepareGalleryUpload, sanitizedSlide, saveComponent, searchEntries, shareComponent, templateFromSlide, uploadRoot } from '../gallery.js';
 import {
-  addSlide, applyTemplate, checkEditorBase, duplicateSlide, EditConflict, removeSlide, type NewSlide, layersOf, makeVariant, patchSlide, renderDesign, reorderSlides, restoreDesign, setCaption, setDesignTheme, staleSlides, variantComponents,
+  addSlide, applyTemplate, checkEditorBase, duplicateSlide, EditConflict, removeSlide, type NewSlide, layersOf, makeVariant, patchSlide, renderDesign, reorderSlides, restoreDesign, setCaption, setDesignTheme, slidePicture, staleSlides, variantComponents,
   type DesignSnapshot, type SlidePatch,
 } from '../designs.js';
 import {
@@ -26,7 +26,7 @@ import { shareToPhone } from './share.js';
 import { currentOnlineShare, newOnlineLink, onlineDisabled, onlineStatus, startOnlineShare, stopOnlineShare, type OnlineShare } from './online.js';
 import { ASSETS_DIR, DEFAULT_SKIN_DIR, PKG_ROOT } from '../paths.js';
 import {
-  activeSkin, addBrandAsset, campaignSkin, listBrands, useSkin, brandKit, cutoutBrandPicture, makeLightLogo, campaignDir, editBrandAsset, setBrandLogo, type BrandKit, componentDirs, getCampaign, getConfig, getDesign, markSupportShown, MAX_UPLOAD, renderFile, saveUpload,
+  activeSkin, addBrandAsset, campaignSkin, listBrands, useSkin, brandKit, cropBrandPicture, cutoutBrandPicture, makeLightLogo, campaignDir, editBrandAsset, setBrandLogo, type BrandKit, componentDirs, getCampaign, getConfig, getDesign, markSupportShown, MAX_UPLOAD, renderFile, saveUpload,
   slugify, SUPPORT_URL, supportDue, updateSkinLook,
 } from '../store.js';
 import type { Campaign, ComponentManifest, LayerAdjust, ThemeOverride } from '../types.js';
@@ -88,7 +88,7 @@ async function readBody(req: http.IncomingMessage): Promise<unknown> {
 
 // frame-ancestors 'none': no other web site can show the editor (and read the token) in a frame.
 // Gallery thumbnails come from the gallery repository (raw files pinned to a commit).
-const PAGE_CSP = "default-src 'self'; img-src 'self' data: https://raw.githubusercontent.com; style-src 'self' 'unsafe-inline'; frame-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'";
+const PAGE_CSP = "default-src 'self'; img-src 'self' data: blob: https://raw.githubusercontent.com; style-src 'self' 'unsafe-inline'; frame-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'";
 // The preview: NO scripts (sandbox without allow-scripts), only https/data for fonts and images.
 // allow-same-origin lets the EDITOR page reach into the preview (measure the parts, draw moves and
 // colors live, edit a text in place) without a slow headless-browser round trip. The preview itself
@@ -356,6 +356,19 @@ function handler(token: string, port: number) {
         const b = (await readBody(req)) as ThemeOverride;
         const skin = updateSkinLook({ colors: b.colors ?? {}, fonts: b.fonts ?? {} });
         return json(res, { name: skin.name, colors: skin.colors ?? {}, fonts: skin.fonts ?? {} });
+      }
+      // "Crop": the picture that one part of the slide shows (field:<key>, background or image:<n>), for the crop window.
+      if (what === 'picture' && c && d && n && req.method === 'GET') {
+        const part = url.searchParams.get('part') ?? '';
+        const field = /^field:([A-Za-z][\w-]{0,63})$/.exec(part)?.[1];
+        const image = /^image:(\d{1,3})$/.exec(part)?.[1];
+        const pic = slidePicture(c, d, slideNo, field ? { field } : image ? { image: Number(image) } : part === 'background' ? { background: true } : (() => { throw new HttpError(400, 'part: field:<key>, background or image:<n>'); })());
+        // An SVG opened on its own must not run code in this origin.
+        return send(res, 200, pic.data, pic.type, { 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox", 'Cache-Control': 'no-store' });
+      }
+      if (what === 'brand-crop' && c && req.method === 'POST') {
+        cropBrandPicture(c, await readRaw(req, MAX_UPLOAD));
+        return json(res, kitView());
       }
       if (what === 'upload' && c && req.method === 'POST') {
         getCampaign(c);

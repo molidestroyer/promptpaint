@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Component, Skin } from '../types.js';
 
-export { FORMATS, adaptBox, formatSize, isFormat, composeSlide, LAYER_ID } from './compose.js';
+export { FORMATS, adaptBox, formatSize, isFormat, composeSlide, LAYER_ID, resolveBrandRef, imageToDataUri, darkBrand } from './compose.js';
 export { listComponents, getComponent, fillTemplate, escapeHtml, BUILTIN_DIR } from './components.js';
 export { renderSlide, inspectLayers, type LayerReport } from './render.js';
 export { closeBrowser, findBrowser } from './browser.js';

@@ -72,7 +72,7 @@ test('editor server: gallery search from the cached index, apply, sanitized prev
   const ed = await startEditor();
   try {
     const page = await fetch(ed.url);
-    assert.match(page.headers.get('content-security-policy') ?? '', /img-src 'self' data: https:\/\/raw\.githubusercontent\.com;/);
+    assert.match(page.headers.get('content-security-policy') ?? '', /img-src 'self' data: blob: https:\/\/raw\.githubusercontent\.com;/);
     const token = /name="pp-token" content="([^"]+)"/.exec(await page.text())?.[1] ?? '';
     const H = { 'X-PP-Token': token };
     const post = (p: string, body: unknown) => fetch(`${ed.url}api/${p}`, { method: 'POST', headers: H, body: JSON.stringify(body) });
