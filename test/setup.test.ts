@@ -199,6 +199,20 @@ test('update: how this copy updates, and the What is new line of the release not
   assert.equal(whatsNew("## What's new\n- see [the docs](https://x.y) and **this**"), 'see the docs and this');
 });
 
+test('Windows installer: an update over a running copy closes it first, and the guide always opens', () => {
+  const iss = fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'installer', 'windows', 'promptpaint.iss'), 'utf8');
+  const code = iss.slice(iss.indexOf('[Code]'));
+  assert.match(code, /function PrepareToInstall\(var NeedsRestart: Boolean\): String;/);
+  assert.match(code, /Get-Process -Name node .*StartsWith\(''' \+ App \+ '\\''/, 'only node.exe of this folder');
+  assert.match(code, /RenameFile\(Node, Old\)/, 'a locked node.exe is moved aside');
+  assert.match(code, /procedure DeinitializeSetup;[\s\S]*RenameFile\(MovedNode, Node\)/, 'a cancel puts it back');
+  assert.match(code, /function InitializeUninstall\(\): Boolean;[\s\S]*StopRunningCopies/);
+  for (const lang of ['en', 'es']) for (const key of ['StillOpen', 'StillOpenStop']) assert.match(iss, new RegExp(`^${lang}\\.${key}=`, 'm'), `${lang}.${key}`);
+  const run = iss.slice(iss.indexOf('[Run]'), iss.indexOf('[UninstallRun]'));
+  assert.match(run, /Check: DataFileExists\('promptpaint-start\.html'\)/);
+  assert.match(run, /\{code:WebGuide\}.*Check: not DataFileExists\('promptpaint-start\.html'\)/, 'no local guide: the web one');
+});
+
 test('installer build: Node.js archives and their SHA-256 check', () => {
   assert.deepEqual(nodeArchives('win', '24.1.0'), [{ file: 'node-v24.1.0-win-x64.zip', inner: 'node-v24.1.0-win-x64/node.exe' }]);
   assert.deepEqual(nodeArchives('mac', '24.1.0').map((a) => a.inner), ['node-v24.1.0-darwin-arm64/bin/node', 'node-v24.1.0-darwin-x64/bin/node']);

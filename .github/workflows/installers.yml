@@ -63,6 +63,15 @@ jobs:
           $cfg = Get-Content "$env:APPDATA\Claude\claude_desktop_config.json" -Raw | ConvertFrom-Json
           if (-not $cfg.mcpServers.promptpaint) { throw 'promptpaint is not in the Claude Desktop config' }
           $cfg.mcpServers.promptpaint | ConvertTo-Json
+          # An update while an AI app runs promptpaint (its node.exe is locked): it must not fail.
+          $node = "$env:LOCALAPPDATA\Programs\promptpaint\runtime\node.exe"
+          $running = Start-Process $node -ArgumentList '-e','setInterval(()=>{},1000)' -PassThru -WindowStyle Hidden
+          Start-Sleep -Seconds 2
+          $again = Start-Process release\promptpaint-windows.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
+          if ($again.ExitCode -ne 0) { throw "the update over a running copy failed (exit $($again.ExitCode))" }
+          if (-not $running.HasExited) { throw 'the running promptpaint was not closed' }
+          & $node -e "process.exit(0)"
+          if ($LASTEXITCODE -ne 0) { throw 'node.exe does not run after the update' }
           Start-Process "$env:LOCALAPPDATA\Programs\promptpaint\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait
           Start-Sleep -Seconds 3
           $cfg = Get-Content "$env:APPDATA\Claude\claude_desktop_config.json" -Raw | ConvertFrom-Json

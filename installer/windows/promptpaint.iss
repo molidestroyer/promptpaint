@@ -30,7 +30,9 @@ OutputBaseFilename=promptpaint-windows
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
-; A running promptpaint (node.exe started by an AI app) locks its files: close it to update.
+; A running promptpaint (node.exe started by an AI app, or the editor) locks runtime\node.exe. The
+; Restart Manager cannot close a window-less node.exe, so PrepareToInstall ends those processes by
+; their path (only this folder's node.exe, never another Node.js) and moves a still-locked node.exe aside.
 CloseApplications=force
 RestartApplications=no
 ArchitecturesAllowed=x64compatible
@@ -58,6 +60,10 @@ es.OpenGuide=Abrir la guía de inicio (recomendado)
 en.OpenGuide=Open the start guide (recommended)
 es.UpdateTitle=Actualizar promptpaint
 en.UpdateTitle=Update promptpaint
+es.StillOpen=promptpaint sigue abierto en una app de IA (Claude Desktop, Antigravity, Cursor, Codex o Claude Code) y Windows no deja reemplazarlo.%n%nCierra esas apps del todo (también desde el icono junto al reloj) y pulsa Reintentar.
+en.StillOpen=promptpaint is still open in an AI app (Claude Desktop, Antigravity, Cursor, Codex or Claude Code) and Windows does not let it be replaced.%n%nClose those apps completely (also from the icon next to the clock) and click Retry.
+es.StillOpenStop=No se ha podido actualizar porque promptpaint sigue abierto en una app de IA. Cierra Claude Desktop, Antigravity, Cursor, Codex y Claude Code (o reinicia el ordenador) y abre el instalador otra vez.
+en.StillOpenStop=promptpaint could not be updated because it is still open in an AI app. Close Claude Desktop, Antigravity, Cursor, Codex and Claude Code (or restart the computer) and open the installer again.
 es.UpdateWelcome=Esto actualiza promptpaint de la versión %1 a la %2. Tus marcas, campañas e imágenes se quedan como están.%n%nSi Claude Desktop está abierto, se cerrará un momento y se volverá a abrir.
 en.UpdateWelcome=This updates promptpaint from version %1 to %2. Your brands, campaigns and images stay as they are.%n%nIf Claude Desktop is open, it closes for a moment and opens again.
 
@@ -78,6 +84,8 @@ Name: "{autoprograms}\promptpaint\{cm:UninstallIcon}"; Filename: "{uninstallexe}
 ; Last page: open the start guide (big steps and the first message to copy). `setup` writes it into
 ; %USERPROFILE%\promptpaint.
 Filename: "{code:DataFile|promptpaint-start.html}"; Description: "{cm:OpenGuide}"; Flags: postinstall shellexec nowait skipifsilent; Check: DataFileExists('promptpaint-start.html')
+; If `setup` could not write the guide, the same checkbox opens the start guide on the website.
+Filename: "{code:WebGuide}"; Description: "{cm:OpenGuide}"; Flags: postinstall shellexec nowait skipifsilent; Check: not DataFileExists('promptpaint-start.html')
 
 [UninstallRun]
 Filename: "{app}\runtime\node.exe"; Parameters: """{app}\bin\promptpaint.js"" uninstall --close-apps"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveFromAIApps"
@@ -88,6 +96,102 @@ Type: filesandordirs; Name: "{app}"
 [Code]
 var
   ResultText: String;
+  MovedNode: String;
+
+function WebGuide(Param: String): String;
+begin
+  Result := 'https://molidestroyer.github.io/promptpaint/';
+  if ActiveLanguage = 'es' then
+    Result := Result + '?lang=es';
+end;
+
+// Ends every node.exe that runs from this folder (the MCP server that an AI app started, the editor,
+// an update in progress). Only node.exe files under {app}: another Node.js on the computer is never touched.
+procedure StopRunningCopies;
+var
+  App, Cmd: String;
+  Code: Integer;
+begin
+  App := ExpandConstant('{app}');
+  if not DirExists(App) then
+    Exit;
+  StringChangeEx(App, '''', '''''', True);
+  Cmd := 'Get-Process -Name node -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith(''' + App + '\'', [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force -ErrorAction SilentlyContinue';
+  Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "' + Cmd + '"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+end;
+
+// The old node.exe must be out of the way before the copy. A running program cannot be deleted, but
+// it can be renamed: the new one goes in its place, and the old file is deleted at the end (or at the
+// next update if something still runs it). Renamed, not deleted, so a cancel can put it back.
+function FreeNodeExe(): Boolean;
+var
+  Node, Old: String;
+  I: Integer;
+begin
+  Node := ExpandConstant('{app}\runtime\node.exe');
+  Result := True;
+  if not FileExists(Node) then
+    Exit;
+  StopRunningCopies;
+  Old := Node + '.old-' + GetDateTimeString('yyyymmddhhnnsszzz', #0, #0);
+  for I := 1 to 10 do
+  begin
+    if RenameFile(Node, Old) then
+    begin
+      MovedNode := Old;
+      Exit;
+    end;
+    Sleep(500);
+  end;
+  Result := False;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Old: TFindRec;
+  Runtime: String;
+begin
+  Result := '';
+  Runtime := ExpandConstant('{app}\runtime\');
+  // Leftovers of an earlier update (deleted now that nothing runs them).
+  if FindFirst(Runtime + 'node.exe.old-*', Old) then
+  begin
+    try
+      repeat
+        DeleteFile(Runtime + Old.Name);
+      until not FindNext(Old);
+    finally
+      FindClose(Old);
+    end;
+  end;
+  while not FreeNodeExe() do
+  begin
+    if SuppressibleMsgBox(CustomMessage('StillOpen'), mbError, MB_RETRYCANCEL, IDCANCEL) <> IDRETRY then
+    begin
+      Result := CustomMessage('StillOpenStop');
+      Exit;
+    end;
+  end;
+end;
+
+// Cancelled after node.exe was moved aside: put it back, so the old version keeps working.
+procedure DeinitializeSetup;
+var
+  Node: String;
+begin
+  if MovedNode = '' then
+    Exit;
+  Node := ExpandConstant('{app}\runtime\node.exe');
+  if not FileExists(Node) then
+    RenameFile(MovedNode, Node);
+end;
+
+function InitializeUninstall(): Boolean;
+begin
+  StopRunningCopies;
+  Result := True;
+end;
 
 function DataFile(Name: String): String;
 begin
@@ -127,6 +231,8 @@ var
 begin
   if CurStep = ssPostInstall then
   begin
+    if MovedNode <> '' then
+      DeleteFile(MovedNode);
     WizardForm.StatusLabel.Caption := CustomMessage('Configuring');
     F := ExpandConstant('{tmp}\promptpaint-setup.txt');
     Exec(ExpandConstant('{app}\runtime\node.exe'),
