@@ -250,17 +250,39 @@ test('install for Codex (TOML) and Antigravity (JSON) keeps the other servers an
     fs.writeFileSync(path.join(h, '.gemini', 'antigravity', 'mcp_config.json'), '{"mcpServers":{"other":{"command":"b"}}}');
     assert.deepEqual(detectClients().sort(), ['antigravity', 'codex']);
     const r = install();
-    assert.deepEqual(r.map((x) => x.client).sort(), ['antigravity', 'codex']);
+    assert.deepEqual(r.map((x) => x.client).sort(), ['antigravity', 'antigravity', 'codex'], 'Antigravity: the shared file and the older one');
     const toml = fs.readFileSync(path.join(h, '.codex', 'config.toml'), 'utf8');
     assert.match(toml, /# my settings/);
     assert.match(toml, /\[mcp_servers\.other\]\ncommand = "a"/);
     assert.match(toml, /\[mcp_servers\.promptpaint\]\ncommand = ".+"\nargs = \[".+promptpaint\.js", "mcp"\]/);
     assert.equal(tomlWith(toml).match(/\[mcp_servers\.promptpaint\]/g)?.length, 1, 'install twice = one table');
     const ag = JSON.parse(fs.readFileSync(path.join(h, '.gemini', 'antigravity', 'mcp_config.json'), 'utf8')) as { mcpServers: Record<string, unknown> };
-    assert.ok(ag.mcpServers.other && ag.mcpServers.promptpaint);
+    assert.ok(ag.mcpServers.other && ag.mcpServers.promptpaint, 'older Antigravity file keeps its servers');
+    const shared = JSON.parse(fs.readFileSync(path.join(h, '.gemini', 'config', 'mcp_config.json'), 'utf8')) as { mcpServers: Record<string, { command: string; args: string[] }> };
+    assert.match(shared.mcpServers.promptpaint?.args.join(' ') ?? '', /promptpaint\.js mcp$/, 'current Antigravity reads ~/.gemini/config/mcp_config.json');
     uninstall('all');
     assert.doesNotMatch(fs.readFileSync(path.join(h, '.codex', 'config.toml'), 'utf8'), /promptpaint/);
     assert.match(fs.readFileSync(path.join(h, '.codex', 'config.toml'), 'utf8'), /mcp_servers\.other/);
+    assert.doesNotMatch(fs.readFileSync(path.join(h, '.gemini', 'config', 'mcp_config.json'), 'utf8'), /promptpaint/);
+  } finally {
+    delete process.env.PROMPTPAINT_TEST_HOME;
+    delete process.env.PROMPTPAINT_CLAUDE_CONFIG;
+  }
+});
+
+test('Antigravity today: found by its ~/.gemini folders, writes only the shared config', async () => {
+  const { install, detectClients } = await import('../src/install.js');
+  const h = fs.mkdtempSync(path.join(os.tmpdir(), 'promptpaint-ag-'));
+  process.env.PROMPTPAINT_TEST_HOME = h;
+  process.env.PROMPTPAINT_CLAUDE_CONFIG = path.join(h, 'claude', 'claude_desktop_config.json');
+  try {
+    fs.mkdirSync(path.join(h, '.gemini'));
+    assert.deepEqual(detectClients(), [], 'a bare ~/.gemini (Gemini CLI) is not Antigravity');
+    fs.mkdirSync(path.join(h, '.gemini', 'antigravity-ide'));
+    assert.deepEqual(detectClients(), ['antigravity']);
+    const r = install();
+    assert.deepEqual(r.map((x) => x.file), [path.join(h, '.gemini', 'config', 'mcp_config.json')]);
+    assert.equal(fs.existsSync(path.join(h, '.gemini', 'antigravity', 'mcp_config.json')), false);
   } finally {
     delete process.env.PROMPTPAINT_TEST_HOME;
     delete process.env.PROMPTPAINT_CLAUDE_CONFIG;

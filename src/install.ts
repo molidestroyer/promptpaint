@@ -55,13 +55,29 @@ interface Client {
   format: 'json' | 'toml';
   /** The app counts as installed only when the file itself exists (not just its folder). */
   needsFile?: boolean;
+  /** Own test for "the app is on this computer" for one of its files (default: its folder exists). */
+  present?: (file: string) => boolean;
 }
+
+// Antigravity (IDE, CLI and app) reads ~/.gemini/config/mcp_config.json. Builds before mid-2026
+// read ~/.gemini/antigravity/mcp_config.json: that file is also written when its folder exists.
+const geminiDir = (): string => path.join(home(), '.gemini');
+export const antigravityConfig = (): string => path.join(geminiDir(), 'config', 'mcp_config.json');
+const antigravityLegacy = (): string => path.join(geminiDir(), 'antigravity', 'mcp_config.json');
+const antigravityFound = (): boolean =>
+  ['config', 'antigravity', 'antigravity-ide', 'antigravity-cli'].some((d) => fs.existsSync(path.join(geminiDir(), d)));
 
 export const CLIENTS: Client[] = [
   { id: 'claude', name: 'Claude Desktop', files: claudeConfigPaths, format: 'json' },
   // Claude Code keeps its user-scope MCP servers in ~/.claude.json (top-level mcpServers).
   { id: 'claude-code', name: 'Claude Code', files: () => [path.join(home(), '.claude.json')], format: 'json', needsFile: true },
-  { id: 'antigravity', name: 'Antigravity', files: () => [path.join(home(), '.gemini', 'antigravity', 'mcp_config.json')], format: 'json' },
+  {
+    id: 'antigravity',
+    name: 'Antigravity',
+    files: () => [antigravityConfig(), ...(fs.existsSync(path.dirname(antigravityLegacy())) ? [antigravityLegacy()] : [])],
+    format: 'json',
+    present: (file) => (file === antigravityConfig() ? antigravityFound() : fs.existsSync(path.dirname(file))),
+  },
   { id: 'codex', name: 'Codex', files: () => [path.join(home(), '.codex', 'config.toml')], format: 'toml' },
   { id: 'cursor', name: 'Cursor', files: () => [path.join(home(), '.cursor', 'mcp.json')], format: 'json' },
 ];
@@ -118,7 +134,7 @@ export function tomlWith(text: string): string {
 // ── install / uninstall ───────────────────────────────────────────────────
 export interface InstallResult { client: ClientId; name: string; file: string; backup: string | null; removed?: boolean }
 
-const present = (c: Client, file: string): boolean => fs.existsSync(c.needsFile ? file : path.dirname(file));
+const present = (c: Client, file: string): boolean => (c.present ? c.present(file) : fs.existsSync(c.needsFile ? file : path.dirname(file)));
 
 /** Clients with at least one config folder (or file) on this computer. */
 export function detectClients(): ClientId[] {

@@ -107,6 +107,8 @@ node bin/promptpaint.js install            # the AI apps found: Claude Desktop, 
 claude mcp add promptpaint -- node /full/path/to/promptpaint/bin/promptpaint.js mcp     # Claude Code
 ```
 
+**Antigravity** (IDE, CLI and app) reads `~/.gemini/config/mcp_config.json` (on Windows `%USERPROFILE%\.gemini\config\mcp_config.json`); `install` writes it, and also the older `~/.gemini/antigravity/mcp_config.json` when that folder exists. Then restart Antigravity, or in the agent panel open **… › MCP Servers › Manage MCP Servers** and refresh (CLI: `/mcp`).
+
 For other MCP clients (Cursor, VS Code, Gemini CLI, Claude Desktop by hand), add this to the MCP configuration of the client:
 
 ```json
