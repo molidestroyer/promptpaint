@@ -71,7 +71,7 @@ test('start guide: both languages in one page, opened in the installer language,
     const html = welcomeHtml({ lang: l, apps: ['Claude'] });
     assert.match(html, new RegExp(`<html lang="${l}" data-lang="${l}">`));
     assert.match(html, /<main lang="en"[\s\S]*Cookbook: ideas to ask for[\s\S]*<main lang="es"[\s\S]*Recetario: ideas para pedir/);
-    assert.match(html, /Connected to: Claude[\s\S]*Conectado a: Claude/);
+    assert.match(html, /Connected to<\/span><span class="chip">Claude[\s\S]*Conectado a<\/span><span class="chip">Claude/);
     assert.match(html, new RegExp(`data-lang="${l}" aria-pressed="true"`));
     assert.match(html, /html\[data-lang="en"\] main\[lang="es"\]/, 'only one language shows');
     assert.match(html, /Create my logo[\s\S]*Crear mi logo/);

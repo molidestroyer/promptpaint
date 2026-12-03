@@ -2,19 +2,22 @@
 // Name, "What do you want to work on?" and Context (files or folders dragged in). One source for the start guide
 // (`welcome.ts`), the MCP tool `project_setup` and the landing page text.
 // A designer with several clients makes one project per client: each one names its brand, so every chat in it
-// starts with that brand (`use_skin`), and its context folder is that brand's folder (BRAND.md, LEARNINGS.md, logos).
-import path from 'node:path';
+// starts with that brand (`use_skin`). The Context folder is the work folder in Documents (`workspace.ts`), never the
+// hidden data folder: `Documents/promptpaint`, or `Documents/promptpaint/<Client>` for one client.
 import type { Lang } from './setup.js';
-import { activeSkin, home, skinOf } from './store.js';
+import { skinOf } from './store.js';
+import { clientFolder, ensureWorkFolder, friendlyFolder, workFolder } from './workspace.js';
 
 export interface ProjectSetup {
   /** "Name" field. */
   name: string;
   /** "What do you want to work on?" field: also tells Claude how to start each chat. */
   work: string;
-  /** Folders to drag into "Context" (absolute paths on this computer). */
-  folders: string[];
-  /** One line on what the folder holds. */
+  /** The folder to add in "Context" (absolute path on this computer: what the Copy button copies). */
+  folder: string;
+  /** The same folder in words: "Documents › promptpaint". */
+  folderLabel: string;
+  /** One line on what the folder is for. */
   folderNote: string;
 }
 
@@ -27,8 +30,8 @@ const T = {
     clientWork: (b: string, slug: string, sector: string) => `Social media images for ${b}${sector ? ` (${sector})` : ''} with promptpaint. `
       + `At the start of every chat call use_skin "${slug}", so every image and every new campaign uses the ${b} brand. `
       + 'Never mix in the colors, logos or texts of my other clients.',
-    folder: 'Your brand: BRAND.md (tone, audience, rules), LEARNINGS.md (what Claude learned) and your logos.',
-    folderEmpty: 'Your brands live here. After the first chat (the brand interview) it has your brand inside.',
+    folder: 'The installer made it for you. Put your logo and photos of your work in its "Logos and photos" folder: Claude can use them.',
+    clientFolder: (b: string) => `The folder of ${b}: put the logo and photos of this client in it. Claude only uses them for ${b}.`,
   },
   es: {
     name: 'Imágenes para redes',
@@ -38,14 +41,14 @@ const T = {
     clientWork: (b: string, slug: string, sector: string) => `Imágenes para redes de ${b}${sector ? ` (${sector})` : ''} con promptpaint. `
       + `Al empezar cada chat llama a use_skin "${slug}", para que cada imagen y cada campaña nueva usen la marca ${b}. `
       + 'No mezcles nunca colores, logos ni textos de mis otros clientes.',
-    folder: 'Tu marca: BRAND.md (tono, público, reglas), LEARNINGS.md (lo que Claude ha aprendido) y tus logos.',
-    folderEmpty: 'Aquí viven tus marcas. Después del primer chat (la entrevista de marca) tendrá tu marca dentro.',
+    folder: 'El instalador la ha creado por ti. Pon tu logo y fotos de tu trabajo en su carpeta «Logos y fotos»: Claude puede usarlos.',
+    clientFolder: (b: string) => `La carpeta de ${b}: pon dentro el logo y las fotos de este cliente. Claude solo los usa para ${b}.`,
   },
 } as const;
 
 /**
- * The texts for the form. With a brand slug: the project of that client. Without one: a general project with the folder
- * of the active brand, or, before the first brand, the folder of all brands (`writeWelcome` creates it, so that it can be dragged).
+ * The texts for the form. With a brand slug: the project of that client (its own subfolder). Without one: one general
+ * project with the work folder. Pure: `ensureProjectFolder` makes the folder.
  */
 export function projectSetup(lang: Lang, brand?: string | null): ProjectSetup {
   const t = T[lang];
@@ -53,10 +56,17 @@ export function projectSetup(lang: Lang, brand?: string | null): ProjectSetup {
   if (brand && !s?.slug) throw new Error(`Brand "${brand}" not found`);
   if (s?.slug) {
     const name = s.skin.name || s.slug;
-    return { name: t.clientName(name), work: t.clientWork(name, s.slug, s.skin.sector ?? ''), folders: [s.dir], folderNote: t.folder };
+    const folder = clientFolder(name);
+    return { name: t.clientName(name), work: t.clientWork(name, s.slug, s.skin.sector ?? ''), folder, folderLabel: friendlyFolder(folder, lang), folderNote: t.clientFolder(name) };
   }
-  const active = activeSkin();
-  if (active.slug) return { name: t.name, work: t.work, folders: [active.dir], folderNote: t.folder };
-  const skins = path.join(home(), 'skins');
-  return { name: t.name, work: t.work, folders: [skins], folderNote: t.folderEmpty };
+  const folder = workFolder();
+  return { name: t.name, work: t.work, folder, folderLabel: friendlyFolder(folder, lang), folderNote: t.folder };
+}
+
+/** Make the folder of the project (with its README and its photos folder) and return the texts. */
+export function ensureProjectFolder(lang: Lang, brand?: string | null): ProjectSetup {
+  const p = projectSetup(lang, brand);
+  const s = brand ? skinOf(brand) : null;
+  ensureWorkFolder(lang, s?.slug ? { name: s.skin.name || s.slug, slug: s.slug } : undefined);
+  return p;
 }

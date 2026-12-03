@@ -10,7 +10,8 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { createServer } from '../src/mcp/server.js';
 import { startEditor } from '../src/web/server.js';
-import { projectSetup } from '../src/claude-project.js';
+import { ensureProjectFolder, projectSetup } from '../src/claude-project.js';
+import { folderName, friendlyFolder } from '../src/workspace.js';
 import { welcomeHtml, writeWelcome } from '../src/welcome.js';
 import { currentVersion } from '../src/update.js';
 import * as store from '../src/store.js';
@@ -43,32 +44,49 @@ test('each campaign keeps the brand it was made for', () => {
   assert.equal(store.listCampaigns().find((r) => r.slug === a.slug)?.skin, null);
 });
 
-test('Claude project texts: general before the first brand, then the brand folder, and one per client', () => {
+test('Claude project texts: one work folder in words, one subfolder per client', () => {
   const none = projectSetup('en');
-  assert.equal(none.folders[0], path.join(store.home(), 'skins'));
+  assert.equal(none.folder, path.join(store.home(), 'work'), 'tests: next to the data; real installs: Documents/promptpaint');
   assert.match(none.work, /promptpaint/);
+  assert.doesNotMatch(none.folder, /skins/, 'never the hidden data folder');
   store.saveSkin('rosa', ROSA, '# Rosa');
-  store.saveSkin('norte', NORTE, '# Norte');
-  assert.equal(projectSetup('en').folders[0], path.join(store.home(), 'skins', 'norte'), 'the active brand');
   const es = projectSetup('es', 'rosa');
   assert.equal(es.name, 'Panadería Rosa · imágenes');
   assert.match(es.work, /use_skin "rosa"/);
   assert.match(es.work, /bakery/);
-  assert.equal(es.folders[0], path.join(store.home(), 'skins', 'rosa'));
+  assert.equal(es.folder, path.join(store.home(), 'work', 'Panadería Rosa'));
   assert.throws(() => projectSetup('en', 'nobody'), /not found/);
+  // The folder is made with a README for the person and for Claude, and a folder for logos and photos.
+  ensureProjectFolder('es', 'rosa');
+  assert.ok(fs.existsSync(path.join(es.folder, 'Logos y fotos')));
+  assert.match(fs.readFileSync(path.join(es.folder, 'LEEME.md'), 'utf8'), /use_skin "rosa"/);
+  fs.writeFileSync(path.join(es.folder, 'LEEME.md'), 'mine');
+  ensureProjectFolder('es', 'rosa');
+  assert.equal(fs.readFileSync(path.join(es.folder, 'LEEME.md'), 'utf8'), 'mine', 'never overwrites what the person wrote');
 });
 
-test('start guide: the Claude project form, field by field, with the real folder and the version', () => {
-  const folder = ['C:', 'Us' + 'ers', 'a', 'promptpaint', 'skins'].join('\\');   // built from parts (the scanner)
+test('work folder: Documents in words, safe folder names', () => {
+  const docs = path.join(path.sep, 'x', 'Docs');
+  assert.equal(friendlyFolder(path.join(docs, 'promptpaint'), 'en', docs), 'Documents › promptpaint');
+  assert.equal(friendlyFolder(path.join(docs, 'promptpaint', 'Norte Gym'), 'es', docs), 'Documentos › promptpaint › Norte Gym');
+  assert.equal(friendlyFolder(path.join(path.sep, 'a', 'b', 'c'), 'en', docs), 'b › c');
+  assert.equal(folderName('A/B: "C"?. '), 'A B C');
+  assert.equal(folderName('...'), 'brand');
+});
+
+test('start guide: the Claude project form, field by field, with the folder in words and the version', () => {
+  const folder = ['C:', 'Us' + 'ers', 'a', 'Documents', 'promptpaint'].join('\\');   // built from parts (the scanner)
   for (const lang of ['en', 'es'] as const) {
-    const html = welcomeHtml({ lang, apps: [], project: { name: 'N <b>', work: 'W "x"', folders: [folder], folderNote: 'F' }, version: '9.8.7' });
-    assert.match(html, lang === 'en' ? /What do you want to work on\?/ : /¿En qué quieres trabajar\?/);
+    const html = welcomeHtml({ lang, apps: [], project: { name: 'N <b>', work: 'W "x"', folder, folderLabel: 'Documents › promptpaint', folderNote: 'F' }, version: '9.8.7' });
+    assert.match(html, /What do you want to work on\?[\s\S]*¿En qué quieres trabajar\?/);
     assert.ok(html.includes(`data-copy="${folder}"`));
+    assert.match(html, /<b>Documents › promptpaint<\/b>/);
     assert.match(html, /N &#60;b&#62;/, 'escaped');
     assert.match(html, /9\.8\.7/);
   }
   const file = writeWelcome({ lang: 'en', apps: [] });
-  assert.ok(fs.existsSync(path.join(store.home(), 'skins')), 'the folder to drag exists before the first brand');
+  assert.ok(fs.existsSync(path.join(store.home(), 'work', 'Logos and photos')), 'the work folder exists before the first brand');
+  assert.ok(fs.existsSync(path.join(store.home(), 'work', 'README.md')));
   assert.match(fs.readFileSync(file, 'utf8'), new RegExp(currentVersion().replace(/\./g, '\\.')));
 });
 
@@ -98,7 +116,8 @@ test('MCP: version, brands of the clients, campaigns of the active brand, use_sk
   assert.equal(store.getConfig().activeSkin, 'norte');
   const p = await call('project_setup', { brand: 'rosa', lang: 'en' });
   assert.match(p, /Name:\nPanadería Rosa · images/);
-  assert.ok(p.includes(path.join(store.home(), 'skins', 'rosa')));
+  assert.ok(p.includes(path.join(store.home(), 'work', 'Panadería Rosa')));
+  assert.ok(fs.existsSync(path.join(store.home(), 'work', 'Panadería Rosa', 'Logos and photos')), 'project_setup makes the folder');
   await client.close();
 });
 

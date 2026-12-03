@@ -22,7 +22,7 @@ import {
 import { editorLink, openInBrowser, startEditor } from '../web/server.js';
 import { takeArchivedInEditor } from '../library.js';
 import { menuLang, registerKnowledge } from './knowledge.js';
-import { projectSetup } from '../claude-project.js';
+import { ensureProjectFolder } from '../claude-project.js';
 import type { ComponentManifest } from '../types.js';
 
 const VERSION = (JSON.parse(fs.readFileSync(path.join(PKG_ROOT, 'package.json'), 'utf8')) as { version: string }).version;
@@ -274,10 +274,10 @@ export function createServer(): McpServer {
     },
     annotations: { readOnlyHint: true },
   }, async ({ brand, lang }) => {
-    const p = projectSetup(lang ?? menuLang(), brand ?? null);
+    const p = ensureProjectFolder(lang ?? menuLang(), brand ?? null);
     return text([
       `Name:\n${p.name}`, `What do you want to work on?:\n${p.work}`,
-      `Context (drag this folder from the file explorer, or + → add):\n${p.folders.join('\n')}\n(${p.folderNote})`,
+      `Context (click + and choose this folder, or drag it from the file explorer; it is made now, with a README and a folder for logos and photos):\n${p.folderLabel}\n${p.folder}\n(${p.folderNote})`,
       'Tell the user: Projects are in the left bar of the Claude desktop app (a beta, Pro plan for now). Every chat inside the project then knows its brand.',
     ].join('\n\n'));
   });
