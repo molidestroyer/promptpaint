@@ -13,7 +13,7 @@ import { spawn } from 'node:child_process';
 import { CATEGORIES, composeSlide, FONT_CHOICES, FORMATS, getComponent, isFormat, listComponents, loadSkin } from '../engine/index.js';
 import { galleryData, installComponent, sanitizedSlide, saveComponent, searchEntries, shareComponent, templateFromSlide } from '../gallery.js';
 import {
-  applyTemplate, duplicateSlide, layersOf, makeVariant, patchSlide, renderDesign, reorderSlides, restoreDesign, setCaption, setDesignTheme, staleSlides, variantComponents,
+  addSlide, applyTemplate, duplicateSlide, removeSlide, type NewSlide, layersOf, makeVariant, patchSlide, renderDesign, reorderSlides, restoreDesign, setCaption, setDesignTheme, staleSlides, variantComponents,
   type DesignSnapshot, type SlidePatch,
 } from '../designs.js';
 import {
@@ -322,6 +322,25 @@ function handler(token: string, port: number) {
         duplicateSlide(c, d, slideNo);
         await renderDesign(c, d, { thumbnails: false });
         return json(res, { ok: true });
+      }
+      // "+ Slide": a copy, the same layout with sample texts, or a template of the gallery (installed first).
+      if (what === 'slide-add' && c && d && n && req.method === 'POST') {
+        const b = (await readBody(req)) as { from?: string; ref?: string; id?: string };
+        let how: NewSlide;
+        if (b.from === 'copy' || b.from === 'layout') how = { from: b.from };
+        else if (b.from === 'template') {
+          const ref = String(b.ref ?? '').trim();
+          const local = listComponents(componentDirs()).find((x) => x.id === b.id || x.id === ref || (!!x.code && x.code.toUpperCase() === ref.toUpperCase()));
+          how = { from: 'template', component: local?.id ?? (await installComponent(ref)).id };
+        } else throw new HttpError(400, 'from: copy, layout or template');
+        addSlide(c, d, slideNo, how);
+        await renderDesign(c, d, { thumbnails: false });
+        return json(res, { slide: slideNo + 1, campaign: campaignView(c) });
+      }
+      if (what === 'slide-remove' && c && d && n && req.method === 'POST') {
+        removeSlide(c, d, slideNo);
+        await renderDesign(c, d, { thumbnails: false });
+        return json(res, { campaign: campaignView(c) });
       }
       if (what === 'export' && c && d && req.method === 'POST') {
         const body = (await readBody(req)) as { format?: string };

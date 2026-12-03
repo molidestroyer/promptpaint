@@ -32,6 +32,11 @@
   .bar > * { flex: none; }
   .bar .spacer { flex: 1; }
   .bar .sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+  .stagewrap { flex: 1; display: flex; position: relative; min-height: 0; }
+  .rail { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 6px; padding: 6px; background: #111522; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.35); z-index: 3; }
+  .rail button { flex-direction: column; gap: 2px; width: 58px; padding: 7px 4px; font-size: 11px; justify-content: center; }
+  .rail button b { font-size: 18px; line-height: 1; font-weight: 800; }
+  .stagewrap:has(.rail:not([hidden])) .stage { padding-left: 88px; }
   .stage { flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 18px; min-height: 0; position: relative; }
   .stage.drop { outline: 3px dashed var(--accent); outline-offset: -10px; }
   .canvas { position: relative; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
@@ -71,6 +76,11 @@
   .thumb.drag-over { border-color: #4ade80; }
   .thumb b { position: absolute; left: 4px; top: 4px; background: rgba(0,0,0,.7); color: #fff; font-size: 11px; padding: 1px 6px; border-radius: 6px; }
   .thumb .dup { position: absolute; right: 3px; bottom: 3px; padding: 1px 6px; font-size: 11px; }
+  .thumb .del { position: absolute; right: 3px; top: 3px; padding: 1px 5px; font-size: 10px; opacity: 0; }
+  .thumb:hover .del, .thumb .del:focus { opacity: 1; }
+  .addslide { flex: none; height: 76px; min-width: 76px; border-style: dashed; justify-content: center; color: var(--muted); }
+  .addslide:hover { color: var(--text); }
+  .filmhelp { font-size: 12px; max-width: 260px; }
   .tabs { display: flex; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); z-index: 2; }
   .tabs button { flex: 1; border: 0; border-radius: 0; background: none; padding: 11px 4px; color: var(--muted); border-bottom: 2px solid transparent; justify-content: center; }
   .tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
@@ -240,7 +250,14 @@
       <div id="designs"></div>
       <button id="saveVersion" data-i18n="saveVersion" data-i18n-title="saveVersionHelp">+ Save version</button>
     </div>
-    <div class="stage" id="stage"><div class="empty" id="empty" data-i18n="empty">Ask the AI for a design. It shows here.</div></div>
+    <div class="stagewrap">
+      <div class="stage" id="stage"><div class="empty" id="empty" data-i18n="empty">Ask the AI for a design. It shows here.</div></div>
+      <div class="rail" id="rail" hidden>
+        <button id="addTextBtn" data-i18n-title="addTextHelp"><b>T</b><span data-i18n="railText">Text</span></button>
+        <button id="addImageBtn" data-i18n-title="addImageHelp"><b>🖼</b><span data-i18n="railImage">Image</span></button>
+        <button id="addLogoBtn" data-i18n-title="addLogoHelp"><b>◎</b><span data-i18n="railLogo">Logo</span></button>
+      </div>
+    </div>
     <div class="film" id="film"></div>
   </main>
   <div class="side">
