@@ -20,6 +20,7 @@ import {
   getPlaybook, home, listBrands, listCampaigns, listPlaybooks, listSkins, markSupportShown, saveSkin, savePlaybook, setBrandLogo, setConfig, slugify, SUPPORT_URL, supportDue, useSkin,
 } from '../store.js';
 import { editorLink, openInBrowser, startEditor } from '../web/server.js';
+import { newOnlineLink, ONLINE_DEFAULTS, ONLINE_LIMITS, onlineStatus, startOnlineShare, stopOnlineShare, type OnlineShare } from '../web/online.js';
 import { takeArchivedInEditor } from '../library.js';
 import { menuLang, registerKnowledge } from './knowledge.js';
 import { ensureProjectFolder } from '../claude-project.js';
@@ -447,6 +448,46 @@ export function createServer(): McpServer {
       ],
     };
   });
+
+  // Online sharing: a public link through a Cloudflare Quick Tunnel. Off by default; only when the user asks.
+  const onlineText = (s: OnlineShare, intro: string): CallToolResult => ({
+    content: [
+      { type: 'text', text: `${intro}\nLink (send it, or scan the QR): ${s.link}\nShows: ${s.design ? `design ${s.design}` : 'every rendered design'} of ${s.campaign}, read-only. Up to ${s.maxDevices} devices. Stops by itself at ${s.expiresAt}.${s.downloaded ? '\nThe tunnel tool (cloudflared) was downloaded once.' : ''}\nWARNING: anyone who has this link can see these images until it stops. Tell the user. If it reached the wrong person: share_online new_link=true. To stop now: stop_sharing_online.` },
+      { type: 'image', data: s.qrPng.toString('base64'), mimeType: 'image/png' },
+    ],
+  });
+  server.registerTool('share_online', {
+    title: 'Share online (public link)',
+    description: 'ONLY when the user asks to share over the internet (phone on mobile data, a client, another place). A read-only page with the rendered images through a free Cloudflare tunnel, no account. Without design = every rendered design of the campaign. Calling it again while on changes what it shows and makes a new link. new_link=true alone = new link, the old one and its devices stop. For the same Wi-Fi, share_to_phone is enough.',
+    inputSchema: {
+      campaign: z.string().optional(), design: z.string().optional(),
+      hours: z.number().min(ONLINE_LIMITS.hours[0]).max(ONLINE_LIMITS.hours[1]).optional().describe(`default ${ONLINE_DEFAULTS.hours}`),
+      max_devices: z.number().int().min(ONLINE_LIMITS.maxDevices[0]).max(ONLINE_LIMITS.maxDevices[1]).optional().describe(`default ${ONLINE_DEFAULTS.maxDevices}`),
+      new_link: z.boolean().optional(),
+    },
+    annotations: { openWorldHint: true },
+  }, async ({ campaign, design, hours, max_devices, new_link }) => {
+    if (!campaign) {
+      if (!new_link) throw new Error('campaign is required (design is optional).');
+      return onlineText(await newOnlineLink(), 'New link: the old link and the devices that used it no longer work.');
+    }
+    const s = await startOnlineShare({ campaign, design: design ?? null, ...(hours ? { hours } : {}), ...(max_devices ? { maxDevices: max_devices } : {}) });
+    return onlineText(s, 'Online sharing is ON.');
+  });
+
+  server.registerTool('online_status', {
+    title: 'Online sharing status', description: 'Is the public link on? What it shows, how many devices opened it, when it stops.',
+    inputSchema: {}, annotations: { readOnlyHint: true },
+  }, async () => {
+    const s = onlineStatus();
+    if (!s.online) return text(`Online sharing is OFF.${s.lastError ? ` Last share ended: ${s.lastError}` : ''}`);
+    return text(`Online sharing is ON: ${s.design ? `design ${s.design}` : 'every rendered design'} of ${s.campaign}. ${s.devices}/${s.maxDevices} devices. Stops at ${s.expiresAt}. Link: ${s.link}`);
+  });
+
+  server.registerTool('stop_sharing_online', {
+    title: 'Stop sharing online', description: 'Turn the public link off now: the tunnel stops and every link and device stops working.',
+    inputSchema: {}, annotations: { idempotentHint: true },
+  }, async () => { await stopOnlineShare(); return text('Online sharing is OFF. The link no longer works.'); });
 
   server.registerTool('set_export_folder', {
     title: 'Set cloud folder', description: 'Folder synced to the phone (OneDrive, Google Drive, iCloud Drive…). export_design format=cloud copies there.',

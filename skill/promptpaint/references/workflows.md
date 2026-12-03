@@ -85,6 +85,8 @@ In the editor the same is in My brand → Remove background, and "Make from main
 - `open_editor` when they want to adjust by hand or ask where the images are. In the editor: texts in place,
   fonts, colors, photos and crops, move/scale/turn with guides, lock parts, undo and redo.
 - `share_to_phone`: a QR code to open the images on the phone (same Wi-Fi, 15 minutes) and post them from the app.
+- `share_online`: only when the user asks for an internet link (mobile data, a client). Read-only, stops by itself
+  (default 2 h, 10 devices); `share_online new_link=true` replaces a leaked link, `stop_sharing_online` turns it off.
 - `export_design`: `zip`, `pdf` or `cloud` (the folder of `set_export_folder`).
 
 ## Memory between chats

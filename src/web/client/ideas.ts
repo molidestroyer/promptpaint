@@ -47,6 +47,10 @@ const COOKBOOK: Pair[] = [
     es: { title: 'Carrusel al móvil', when: 'Varias diapositivas que cuentan algo; luego un código QR para tenerlas en el móvil.', prompt: 'Hazme con promptpaint un carrusel de 5 diapositivas que explique [tema], y abre el editor para mandarlo a mi móvil.' },
   },
   {
+    en: { title: 'Show it to my client', when: 'A read-only link that works anywhere and stops by itself (no account).', prompt: 'Make an online link with promptpaint so my client can see the designs of [campaign] for [2 hours].' },
+    es: { title: 'Enseñárselo a mi cliente', when: 'Un enlace solo para ver que funciona en cualquier sitio y se apaga solo (sin cuenta).', prompt: 'Crea con promptpaint un enlace online para que mi cliente vea los diseños de [campaña] durante [2 horas].' },
+  },
+  {
     en: { title: 'Every format at once', when: 'The same design as a story, a post and a banner.', prompt: 'Make this same promptpaint design as a 9:16 story, a 1:1 post and a 16:9 banner.' },
     es: { title: 'Todos los formatos de una vez', when: 'El mismo diseño como historia, post y banner.', prompt: 'Haz este mismo diseño de promptpaint como historia 9:16, post 1:1 y banner 16:9.' },
   },
