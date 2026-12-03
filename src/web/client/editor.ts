@@ -13,7 +13,8 @@ import { snapAngle, snapMove, snapTargets, type Rect } from './snap.js';
 import { charsLeft, htmlToValue } from './rich.js';
 import { contentSummary, day, designTag, fieldLabel, formatName, layerLabel, clock } from './labels.js';
 import { LANG_NAMES, LANGS, pickLang, translate, type Lang } from './i18n.js';
-import { editorIdeas } from './ideas.js';
+import { describeChanges } from './diff.js';
+import { editorIdeas, ideasTarget, type IdeaContext } from './ideas.js';
 import type { DesignRow, LibraryRow as CampaignRow } from '../../library.js';
 
 /** A campaign as the editor server sends it: plus the slides whose PNG is out of date, per design. */
@@ -45,8 +46,14 @@ const $ = <T extends HTMLElement>(id: string): T => {
 const enc = encodeURIComponent;
 
 async function api<T>(url: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json', 'X-PP-Token': token, ...(init.headers ?? {}) } });
-  const data = (await res.json()) as T & { error?: string };
+  // The last AI change this view knows: the server refuses a change made on an older view (409).
+  const base = design()?.aiEditAt ?? '';
+  const res = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json', 'X-PP-Token': token, ...(designId ? { 'X-PP-Base': base } : {}), ...(init.headers ?? {}) } });
+  const data = (await res.json()) as T & { error?: string; conflict?: boolean };
+  if (res.status === 409 && data.conflict) {
+    showConflict(() => api<T>(url, init));
+    throw new Error(t('conflictShort'));
+  }
   if (!res.ok) throw new Error(data.error ?? res.statusText);
   return data;
 }
@@ -140,6 +147,41 @@ function range(value: number, min: number, max: number, step: number, onLive: (v
   r.oninput = () => onLive(Number(r.value));
   r.onchange = () => onCommit(Number(r.value));
   return r;
+}
+
+// ---------- the AI and the editor at the same time ----------
+/** A bar over the slide: what the AI changed, with a way back. Stays until closed or the next change. */
+function aiBar(text: string, details: string[], actions: [string, () => void, boolean?][]): void {
+  const bar = $('aiBar');
+  const close = button('✕', () => { bar.hidden = true; }, { className: 'icon', title: t('close') });
+  bar.replaceChildren(
+    el('span', { className: 'robot', textContent: '🤖' }),
+    el('div', { className: 'msg' }, [el('b', { textContent: text }), ...(details.length ? [el('small', { textContent: details.join(' · ') })] : [])]),
+    ...actions.map(([label, fn, primary]) => button(label, () => { bar.hidden = true; fn(); }, { className: primary ? 'primary' : '' })),
+    close,
+  );
+  bar.hidden = false;
+}
+
+/** The AI changed the open design: say what, and offer to go back (one undo step). */
+function showAiChange(before: Snapshot): void {
+  const after = snap();
+  const lines = describeChanges(before, after, lang, (component, key) => fieldLabel(key, comps[component]?.params.find((p) => p.key === key)?.label, lang));
+  aiBar(t('aiChangedTitle').replace('{d}', designId ?? ''), lines, [[`↶ ${t('aiBack')}`, () => undo()], [t('aiKeep'), () => {}, true]]);
+}
+
+/** A change made while the AI changed the design was refused: show the AI version, offer to apply the change on top. */
+let conflictShown = false;
+function showConflict(retry: () => Promise<unknown>): void {
+  if (conflictShown) return;
+  conflictShown = true;
+  void reopen().finally(() => {
+    conflictShown = false;
+    aiBar(t('conflictTitle'), [t('conflictHelp')], [
+      [t('conflictApply'), () => void send(retry).then(reopen).then(() => toast(t('saved'))).catch((e: Error) => toast(e.message)), true],
+      [t('aiKeep'), () => {}],
+    ]);
+  });
 }
 
 // ---------- saving ----------
@@ -631,7 +673,11 @@ function loadFrame(): void {
     frame = next;
     doc = next.contentDocument;
     applyLive();
-    void doc?.fonts.ready.then(() => { measure(); drawOverlay(); if (tab === 'layers') drawLayers(); });
+    void doc?.fonts.ready.then(() => {
+      measure(); drawOverlay();
+      if (tab === 'layers') drawLayers();
+      if (tab === 'edit' && selected && selected !== partShown && layers.some((x) => x.id === selected)) drawPanels();
+    });
     if (editAfterLoad) {
       const id = editAfterLoad;
       editAfterLoad = null;
@@ -967,8 +1013,10 @@ function addPicture(src: string, at?: { x: number; y: number }): void {
   const k = pageScale();
   const n = s.images?.length ?? 0;
   const logo = src.startsWith('brand:logo');
+  const icon = src.startsWith('icon:');
   const images = [...(s.images ?? []), logo
     ? { src, x: Math.round(64 * k), y: Math.round(64 * k), w: Math.round(260 * k), fit: 'contain' as const }
+    : icon ? { src, x: Math.round((at ? at.x * k : size[0] * k / 2) - 90 + (at ? 0 : n * 40)), y: Math.round((at ? at.y * k : size[1] * k / 2) - 90 + (at ? 0 : n * 40)), w: 180, fit: 'contain' as const }
     : at ? { src, x: Math.round(at.x * k - 150), y: Math.round(at.y * k - 150), w: 300, fit: 'contain' as const }
     : { src, x: Math.round(size[0] * k / 2 - 150 + n * 40), y: Math.round(size[1] * k / 2 - 150 + n * 40), w: 300, fit: 'contain' as const }];
   editAfterLoad = null;
@@ -1142,6 +1190,8 @@ function fontSelect(value: string | undefined, onChange: (v: string | null) => v
   return s;
 }
 
+/** The part the Edit panel shows now (a part added before the preview loads shows once it is measured). */
+let partShown: string | null = null;
 function drawEdit(): void {
   const pane = $('pane-edit');
   const s = slide();
@@ -1151,6 +1201,7 @@ function drawEdit(): void {
   const review = design()?.review?.[String(slideNo)];
   if (review) out.push(reviewCard(review));
   const l = layers.find((x) => x.id === selected);
+  partShown = l?.id ?? null;
   if (l) out.push(...partPanel(l));
   else out.push(el('p', { className: 'help', textContent: t('pickHint') }), ...slidePanel(s, c));
   pane.replaceChildren(...out);
@@ -1178,6 +1229,8 @@ function partPanel(l: Layer): Node[] {
     button(`↺ ${t('resetPart')}`, () => commit({ adjust: { [l.id]: null } }, { mutate: (s) => setAdjust(l.id, null, s) })),
     isExtra && extra ? button(`🗑 ${t('remove')}`, () => removeExtra(extra[1] as 'text' | 'image', Number(extra[2]) - 1)) : '',
   ]));
+  const img = extra?.[1] === 'image' ? slide()?.images?.[Number(extra[2]) - 1] : undefined;
+  if (img?.src.startsWith('icon:') && extra) out.push(iconCard(Number(extra[2]) - 1, img.src));
   for (const f of l.fields) {
     const xi = extraIndex(f);
     if (xi != null) { out.push(extraTextCard(xi, f)); continue; }
@@ -1186,6 +1239,70 @@ function partPanel(l: Layer): Node[] {
     out.push(isImageField(f) ? photoCard(key) : textCard(key, f));
   }
   return out;
+}
+
+// ---------- icons (Lucide) ----------
+/** "icon:star:accent" → name and color. */
+const iconRef = (src: string): { name: string; color: string } => {
+  const [, name = '', color = 'accent'] = src.split(':');
+  return { name, color };
+};
+
+/** Change the src of extra picture i (an icon in another color, another icon). */
+function setImageSrc(i: number, src: string): void {
+  const s = slide();
+  if (!s?.images?.[i]) return;
+  const images = s.images.map((x, k) => (k === i ? { ...x, src } : x));
+  commit({ images }, { reload: true, mutate: (x) => { x.images = images; } });
+}
+
+/** The panel of a chosen icon: its color (brand colors follow the brand) and another icon. */
+function iconCard(i: number, src: string): HTMLElement {
+  const r = iconRef(src);
+  return el('div', { className: 'card' }, [
+    el('h3', {}, [el('span', { textContent: `${t('iconTitle')}: ${r.name}` })]),
+    el('label', { className: 'f', textContent: t('iconColor') }),
+    colorPicker(r.color, () => {}, (v) => { setImageSrc(i, `icon:${r.name}:${v ?? 'accent'}`); setTimeout(drawPanels, 50); }, undefined, ['accent', 'primary', 'text', 'muted', 'bg', 'on-accent']),
+    el('div', { className: 'row' }, [button(`★ ${t('iconChange')}`, () => void showIcons((name) => setImageSrc(i, `icon:${name}:${r.color}`), r.color))]),
+  ]);
+}
+
+/** Icon picker: search in English or Spanish, pick a color, click an icon. */
+async function showIcons(onPick: (name: string, color: string) => void = (name, color) => addPicture(`icon:${name}:${color}`), color0 = 'accent'): Promise<void> {
+  let color = color0;
+  const q = el('input', { type: 'search', placeholder: t('iconSearch') });
+  const grid = el('div', { className: 'igrid' }, [el('p', { className: 'help', textContent: t('loading') })]);
+  const colors = el('div', { className: 'seg' });
+  const drawColors = (): void => {
+    colors.replaceChildren(...['accent', 'primary', 'text', 'muted'].map((tok) => {
+      const b = el('button', { className: `sw${tok === color ? ' on' : ''}`, title: tok });
+      b.style.background = tokenHex(tok) ?? '#888';
+      b.onclick = () => { color = tok; drawColors(); void load(); };
+      return b;
+    }));
+  };
+  const load = async (): Promise<void> => {
+    const r = await api<{ icons: { name: string; src: string }[] }>(`/api/icons?q=${enc(q.value)}&color=${enc(color)}`).catch((e: Error) => { grid.replaceChildren(el('p', { className: 'warn', textContent: e.message })); return null; });
+    if (!r) return;
+    if (!r.icons.length) { grid.replaceChildren(el('p', { className: 'help', textContent: t('iconNone') })); return; }
+    grid.replaceChildren(...r.icons.map((ic) => {
+      const b = el('button', { className: 'ic', title: ic.name }, [el('img', { src: ic.src, alt: ic.name })]);
+      b.onclick = () => { $('modal').classList.remove('show'); onPick(ic.name, color); };
+      return b;
+    }));
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  q.oninput = () => { clearTimeout(timer); timer = setTimeout(() => void load(), 200); };
+  drawColors();
+  modal([
+    el('h2', { textContent: `★ ${t('iconsTitle')}` }),
+    el('p', { className: 'help', textContent: t('iconsHelp') }),
+    el('div', { className: 'row' }, [q, colors]),
+    grid,
+    el('p', { className: 'help', textContent: t('iconsCredit') }),
+  ]);
+  q.focus();
+  await load();
 }
 
 function textCard(field: string, fieldEl: HTMLElement): HTMLElement {
@@ -1308,7 +1425,7 @@ function reviewCard(issues: { layer: string; kind: string; message: string }[]):
   for (const i of issues) {
     const ids = i.layer.split('+');
     const name = ids.map((id) => layers.find((x) => x.id === id)?.name ?? id).join(' + ');
-    const b = el('button', { className: 'item', textContent: `${name}: ${i.message}` });
+    const b = el('button', { className: 'item', textContent: i.layer === '-' || !i.layer ? i.message : `${name}: ${i.message}` });   // '-' = the whole slide
     b.onclick = () => { selected = layers.find((x) => ids.includes(x.id))?.id ?? null; drawOverlay(); drawPanels(); };
     card.append(b);
   }
@@ -1531,12 +1648,24 @@ function bestLogo(): string | null {
   return dark && kit.logoLight ? 'brand:logo-light' : kit.logo ? 'brand:logo' : 'brand:logo-light';
 }
 
+/** What the Ideas are about besides the design: the version name, the slide, the chosen part and its text. */
+function ideaFocus(): Pick<IdeaContext, 'label' | 'slide' | 'part'> {
+  const label = design()?.label;
+  const l = layers.find((x) => x.id === selected);
+  const text = l ? (l.el.textContent ?? '').trim().replace(/\s+/g, ' ') : '';
+  return {
+    ...(label ? { label } : {}),
+    slide: slideNo,
+    ...(l ? { part: { name: l.name, ...(text ? { text } : {}) } } : {}),
+  };
+}
+
 /** "Ideas": ready prompts about the open design, for the AI chat (the editor itself calls no AI). */
 async function showIdeas(): Promise<void> {
   if (!campaign || !designId) return;
   const d = design();
   const k = kit ?? (state?.skin ? await loadKit().catch(() => null) : null);
-  const ideas = editorIdeas({
+  const ctx: IdeaContext = {
     campaign: campaign.title || campaign.slug,
     design: designId,
     slides: d?.slides.length ?? 1,
@@ -1544,14 +1673,21 @@ async function showIdeas(): Promise<void> {
     hasLogo: !!(k?.logo || k?.logoLight),
     manual: Object.keys(d?.pendingManual ?? {}).length > 0,
     format: slide()?.format ?? comp()?.format,
-  }, lang);
+    ...ideaFocus(),
+  };
+  const ideas = editorIdeas(ctx, lang);
   const cards = ideas.map((r) => el('div', { className: 'card idea' }, [
     el('b', { textContent: r.title }),
     el('small', { className: 'muted', textContent: r.when }),
     el('div', { className: 'prompt', textContent: r.prompt }),
     el('div', { className: 'row' }, [button(`📋 ${t('copyIdea')}`, () => void navigator.clipboard.writeText(r.prompt).then(() => toast(t('promptCopied'))))]),
   ]));
-  modal([el('h2', { textContent: `💡 ${t('ideasTitle')}` }), el('p', { className: 'help', textContent: t('ideasHelp') }), el('div', { className: 'ideas' }, cards)]);
+  modal([
+    el('h2', { textContent: `💡 ${t('ideasTitle')}` }),
+    el('p', { className: 'target' }, [el('span', { className: 'muted', textContent: `${t('ideasFor')} ` }), el('b', { textContent: ideasTarget(ctx, lang) })]),
+    el('p', { className: 'help', textContent: t(ctx.part ? 'ideasHelpPart' : 'ideasHelp') }),
+    el('div', { className: 'ideas' }, cards),
+  ]);
 }
 
 async function showBrandHub(): Promise<void> {
@@ -1814,6 +1950,7 @@ $('galleryBtn').onclick = () => void showGallery();
 // The "add" rail next to the slide: always in sight (it was only in the Layers tab before).
 $('addTextBtn').onclick = () => addText();
 $('addImageBtn').onclick = () => void pickBrandPicture((ref) => addPicture(ref), () => pickPhoto({ kind: 'extra' }));
+$('addIconBtn').onclick = () => void showIcons();
 $('addLogoBtn').onclick = () => void loadKit().then(() => { const l = bestLogo(); if (l) addPicture(l); else { toast(t('noLogo')); void showBrandHub(); } });
 $('ideasBtn').onclick = () => void showIdeas();
 $('publishBtn').onclick = () => void showPublish();
@@ -1954,9 +2091,15 @@ setInterval(async () => {
   const before = snap();
   const newest = Object.keys(c.designs).pop() ?? null;
   const newDesign = newest !== designId && !!newest && !campaign.designs[newest];
+  const prev = designId;
   if (newDesign) { designId = newest; history.clear(); }
-  else if (JSON.stringify(c.designs[designId ?? '']?.slides) !== JSON.stringify(before.slides)) { history.push(before); toast(t('aiChanged')); }
+  const now = c.designs[designId ?? ''];
+  const changed = !newDesign && JSON.stringify({ s: now?.slides, t: now?.theme ?? null }) !== JSON.stringify({ s: before.slides, t: before.theme });
+  if (changed) history.push(before);
+  const from = designId;
   await openCampaign(c.slug, true);
+  if (newDesign) aiBar(t('aiNewVersion').replace('{d}', designId ?? ''), [], prev && campaign?.designs[prev] ? [[`← ${t('aiBackTo').replace('{d}', prev)}`, () => openDesign(prev)]] : []);
+  else if (changed && designId === from) { showAiChange(before); drawUndo(); }
 }, 2000);
 window.addEventListener('resize', () => loadFrame());
 

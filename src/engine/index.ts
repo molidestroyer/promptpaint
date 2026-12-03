@@ -7,6 +7,7 @@ export { FORMATS, adaptBox, formatSize, isFormat, composeSlide, LAYER_ID } from 
 export { listComponents, getComponent, fillTemplate, escapeHtml, BUILTIN_DIR } from './components.js';
 export { renderSlide, inspectLayers, type LayerReport } from './render.js';
 export { closeBrowser, findBrowser } from './browser.js';
+export { searchIcons, hasIcon, iconCount, iconSvg, iconColor, parseIconRef } from './icons.js';
 export { themeFromSkin, contrast, parseHex } from './theme.js';
 export { cleanExtraText, cleanFieldStyle, cleanTheme, mergeTheme, fieldStyleCss, annotateFields, COLOR_TOKENS, FONT_CHOICES } from './style.js';
 export type { ReviewIssue } from './review.js';

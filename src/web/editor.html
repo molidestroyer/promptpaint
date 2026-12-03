@@ -81,6 +81,16 @@
   .addslide { flex: none; height: 76px; min-width: 76px; border-style: dashed; justify-content: center; color: var(--muted); }
   .addslide:hover { color: var(--text); }
   .filmhelp { font-size: 12px; max-width: 260px; }
+  .aibar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #10243a; border-bottom: 1px solid #1e4a6e; }
+  .aibar .robot { font-size: 18px; }
+  .aibar .msg { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .aibar .msg small { color: #b9d3ea; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .target { margin: 0 0 6px; font-size: 13px; }
+  .igrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px; max-height: 52vh; overflow: auto; margin: 10px 0; }
+  .igrid .ic { padding: 8px; justify-content: center; background: #fff; border-color: transparent; }
+  .igrid .ic:hover { border-color: var(--accent); }
+  .igrid img { width: 36px; height: 36px; }
+  .igrid p { grid-column: 1 / -1; }
   .tabs { display: flex; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); z-index: 2; }
   .tabs button { flex: 1; border: 0; border-radius: 0; background: none; padding: 11px 4px; color: var(--muted); border-bottom: 2px solid transparent; justify-content: center; }
   .tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
@@ -250,11 +260,13 @@
       <div id="designs"></div>
       <button id="saveVersion" data-i18n="saveVersion" data-i18n-title="saveVersionHelp">+ Save version</button>
     </div>
+    <div class="aibar" id="aiBar" hidden></div>
     <div class="stagewrap">
       <div class="stage" id="stage"><div class="empty" id="empty" data-i18n="empty">Ask the AI for a design. It shows here.</div></div>
       <div class="rail" id="rail" hidden>
         <button id="addTextBtn" data-i18n-title="addTextHelp"><b>T</b><span data-i18n="railText">Text</span></button>
         <button id="addImageBtn" data-i18n-title="addImageHelp"><b>🖼</b><span data-i18n="railImage">Image</span></button>
+        <button id="addIconBtn" data-i18n-title="addIconHelp"><b>★</b><span data-i18n="railIcon">Icon</span></button>
         <button id="addLogoBtn" data-i18n-title="addLogoHelp"><b>◎</b><span data-i18n="railLogo">Logo</span></button>
       </div>
     </div>

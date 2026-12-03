@@ -89,6 +89,13 @@ export const TEXT = {
     slideGalleryHelp: 'Pick a {f} template for the new slide. It takes the texts and photos of the slide you see; then change them.',
     addAsSlide: 'Add as slide {n}', slideAdded: 'Slide {n} added', slideRemoved: 'Slide removed (Ctrl+Z puts it back)', removeSlide: 'Remove this slide',
     carouselHint: 'Add a slide to make a carousel.',
+    ideasFor: 'About:', ideasHelpPart: 'Ready messages about the part you chose. Copy one, paste it in your AI chat, fill in the [brackets].',
+    aiChangedTitle: 'The AI changed {d} while you had it open', aiBack: 'Back to my version', aiKeep: 'OK', aiNewVersion: 'The AI made a new version: {d}', aiBackTo: 'Back to {d}',
+    conflictTitle: 'The AI changed this design while you were editing', conflictHelp: 'Your last change was not saved, so nothing of the AI was lost. You see the AI version now.',
+    conflictApply: 'Apply my change on top', conflictShort: 'Not saved: the AI changed the design',
+    railIcon: 'Icon', addIconHelp: 'Add an icon in your brand colors', iconsTitle: 'Icons', iconsHelp: 'Line icons in your brand color. Search in English or Spanish; click one to add it.',
+    iconSearch: 'Search: truck, price, star…', iconNone: 'No icon for these words. Try other words, in English.', iconsCredit: 'Icons: Lucide (lucide.dev), free to use (ISC license).',
+    iconTitle: 'Icon', iconColor: 'Color (brand colors follow your brand)', iconChange: 'Another icon',
   },
   es: {
     campaigns: 'Campañas', archived: 'Archivadas', reset: 'Restablecer', download: 'Descargar PNG',
@@ -163,6 +170,13 @@ export const TEXT = {
     slideGalleryHelp: 'Elige una plantilla {f} para la diapositiva nueva. Toma los textos y fotos de la diapositiva que ves; luego cámbialos.',
     addAsSlide: 'Añadir como diapositiva {n}', slideAdded: 'Diapositiva {n} añadida', slideRemoved: 'Diapositiva quitada (Ctrl+Z la recupera)', removeSlide: 'Quitar esta diapositiva',
     carouselHint: 'Añade una diapositiva para hacer un carrusel.',
+    ideasFor: 'Sobre:', ideasHelpPart: 'Mensajes listos sobre la parte que has elegido. Copia uno, pégalo en el chat de tu IA y rellena los [corchetes].',
+    aiChangedTitle: 'La IA ha cambiado {d} mientras lo tenías abierto', aiBack: 'Volver a mi versión', aiKeep: 'Vale', aiNewVersion: 'La IA ha hecho una versión nueva: {d}', aiBackTo: 'Volver a {d}',
+    conflictTitle: 'La IA ha cambiado este diseño mientras editabas', conflictHelp: 'Tu último cambio no se guardó, así que no se ha perdido nada de la IA. Ahora ves la versión de la IA.',
+    conflictApply: 'Aplicar mi cambio encima', conflictShort: 'No guardado: la IA cambió el diseño',
+    railIcon: 'Icono', addIconHelp: 'Añadir un icono con los colores de tu marca', iconsTitle: 'Iconos', iconsHelp: 'Iconos de línea en el color de tu marca. Busca en español o en inglés; haz clic en uno para añadirlo.',
+    iconSearch: 'Buscar: camión, precio, estrella…', iconNone: 'No hay iconos con esas palabras. Prueba otras, también en inglés.', iconsCredit: 'Iconos: Lucide (lucide.dev), de uso libre (licencia ISC).',
+    iconTitle: 'Icono', iconColor: 'Color (los colores de marca siguen a tu marca)', iconChange: 'Otro icono',
   },
 } satisfies Record<Lang, Record<string, string>>;
 

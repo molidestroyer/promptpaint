@@ -39,6 +39,9 @@ After the interview, never ask these questions again. Use the active skin for ev
 - **Brand pictures:** `get_state` lists `brandPictures` (the logo, the white logo, photos of the shop, seals, QR codes that
   the user saved in "My brand" in the editor). Use them by name in any image field, background or extra picture:
   `brand:foto-tienda`. When the user says "put my seal" or "use the shop photo", pick the matching one.
+- **Icons:** `find_icons` finds free line icons (Lucide). Use them as `icon:<name>` or `icon:<name>:<color>` (a brand token
+  such as `accent`, `primary`, `text`, `on-accent`) in an extra picture (`images`: `{ src: "icon:truck", x, y, w: 160 }`) or an
+  image field. One to three small icons next to short facts (delivery, place, time) help; never an icon instead of a photo.
 - **Never use the logo as the photo.** If there is no photo, leave the image field empty: the components have a
   layout without photo. Ask the user for a photo of their work, or use a free stock photo (https URL) only if they agree.
 - Use `photoFit: "contain"` only for cut-out product photos on a plain background. Scenes and people fill the box.

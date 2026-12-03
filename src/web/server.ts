@@ -10,10 +10,10 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { CATEGORIES, composeSlide, FONT_CHOICES, FORMATS, getComponent, isFormat, listComponents, loadSkin } from '../engine/index.js';
+import { CATEGORIES, composeSlide, FONT_CHOICES, FORMATS, getComponent, iconColor, iconSvg, isFormat, listComponents, loadSkin, searchIcons } from '../engine/index.js';
 import { galleryData, installComponent, sanitizedSlide, saveComponent, searchEntries, shareComponent, templateFromSlide } from '../gallery.js';
 import {
-  addSlide, applyTemplate, duplicateSlide, removeSlide, type NewSlide, layersOf, makeVariant, patchSlide, renderDesign, reorderSlides, restoreDesign, setCaption, setDesignTheme, staleSlides, variantComponents,
+  addSlide, applyTemplate, checkEditorBase, duplicateSlide, EditConflict, removeSlide, type NewSlide, layersOf, makeVariant, patchSlide, renderDesign, reorderSlides, restoreDesign, setCaption, setDesignTheme, staleSlides, variantComponents,
   type DesignSnapshot, type SlidePatch,
 } from '../designs.js';
 import {
@@ -121,6 +121,10 @@ function handler(token: string, port: number) {
       const [api, what, c, d, n] = parts;
       if (api !== 'api') throw new HttpError(404, 'Not found');
       const slideNo = Number(n);
+      // A change of the editor says which AI change it was made on: refused (409) when the AI changed the design since.
+      const CHECKED = ['adjust', 'patch', 'design-theme', 'restore', 'order', 'duplicate', 'slide-add', 'slide-remove'];
+      const base = req.headers['x-pp-base'];
+      if (req.method === 'POST' && c && d && CHECKED.includes(what ?? '') && typeof base === 'string') checkEditorBase(c, d, base);
 
       if (what === 'campaigns' && req.method === 'GET' && !c) {
         const update = await checkForUpdate();
@@ -163,6 +167,12 @@ function handler(token: string, port: number) {
         return json(res, { campaigns: library(), campaign: campaignView(c), open });
       }
       // The community gallery: search, apply to a design (a new version), publish a slide as a template.
+      // Icons (Lucide): search in English or Spanish, drawn in a brand color for the picker.
+      if (what === 'icons' && req.method === 'GET') {
+        const color = iconColor(url.searchParams.get('color') ?? 'accent', activeSkin().skin);
+        const names = searchIcons(url.searchParams.get('q') ?? '', 96);
+        return json(res, { icons: names.map((name) => ({ name, src: `data:image/svg+xml;base64,${Buffer.from(iconSvg(name, color)).toString('base64')}` })) });
+      }
       if (what === 'gallery' && req.method === 'GET') {
         let data;
         try { data = await galleryData(); } catch { throw new HttpError(502, 'The gallery is not reachable (no internet?)'); }
@@ -360,8 +370,8 @@ function handler(token: string, port: number) {
       }
       throw new HttpError(404, 'Not found');
     } catch (e) {
-      const status = e instanceof HttpError ? e.status : 400;
-      json(res, { error: (e as Error).message }, status);
+      const status = e instanceof HttpError ? e.status : e instanceof EditConflict ? 409 : 400;
+      json(res, { error: (e as Error).message, ...(e instanceof EditConflict ? { conflict: true } : {}) }, status);
     }
   };
 }

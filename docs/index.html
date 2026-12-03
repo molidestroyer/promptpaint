@@ -65,6 +65,15 @@
   ul.ticks { list-style: none; display: grid; gap: 12px; }
   ul.ticks li { padding-left: 32px; position: relative; }
   ul.ticks li::before { content: '✓'; position: absolute; left: 0; color: var(--accent2); font-weight: 900; }
+  .tour { display: grid; grid-template-columns: 260px 1fr; gap: 28px; align-items: start; }
+  .tsteps { display: flex; flex-direction: column; gap: 8px; }
+  .tstep { display: flex; gap: 10px; align-items: center; text-align: left; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+  .tstep b { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--panel2); color: var(--muted); font-size: 13px; }
+  .tstep.on { border-color: var(--accent); background: rgba(255,87,34,.08); } .tstep.on b { background: var(--accent); color: #fff; }
+  .timg, .tcap { display: none; } .timg.on { display: block; } .tcap.on { display: block; }
+  .timg { width: 100%; border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+  .tcap { color: var(--muted); margin-top: 14px; font-size: 17px; }
+  @media (max-width: 900px) { .tour { grid-template-columns: 1fr; } .tsteps { flex-direction: row; overflow-x: auto; } .tstep { flex: none; } }
   .tag { display: inline-block; font-size: 13px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
   .gal-filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
   .chip { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; font: inherit; font-size: 14px; color: var(--text); }
@@ -205,6 +214,43 @@
     </ul>
   </div>
   <img src="img/editor.jpg" alt="The promptpaint editor: a title edited in place, with the text style panel">
+</div></section>
+
+<section id="tour"><div class="wrap">
+  <span class="tag" lang="en">Editor tour</span><span class="tag" lang="es">Tour del editor</span>
+  <h2 lang="en">A real editor, on your computer</h2><h2 lang="es">Un editor de verdad, en tu ordenador</h2>
+  <p class="sub" lang="en">Your AI designs; you finish it with the mouse. Everything you change by hand, your AI sees and keeps.</p>
+  <p class="sub" lang="es">Tu IA diseña; tú lo rematas con el ratón. Todo lo que cambias a mano, tu IA lo ve y lo respeta.</p>
+  <div class="tour">
+    <div class="tsteps">
+      <button class="tstep on" data-step="1"><b>1</b><span lang="en">Write on the slide</span><span lang="es">Escribe en la diapositiva</span></button>
+      <button class="tstep" data-step="2"><b>2</b><span lang="en">Add text, pictures, icons</span><span lang="es">Añade textos, imágenes e iconos</span></button>
+      <button class="tstep" data-step="3"><b>3</b><span lang="en">Grow a carousel</span><span lang="es">Haz crecer el carrusel</span></button>
+      <button class="tstep" data-step="4"><b>4</b><span lang="en">Brand colors</span><span lang="es">Colores de marca</span></button>
+      <button class="tstep" data-step="5"><b>5</b><span lang="en">Ideas for your AI</span><span lang="es">Ideas para tu IA</span></button>
+      <button class="tstep" data-step="6"><b>6</b><span lang="en">You and the AI, together</span><span lang="es">Tú y la IA, a la vez</span></button>
+    </div>
+    <div class="tview">
+      <img class="timg on" data-step="1" lang="en" loading="lazy" src="img/tour/en-1.jpg" alt="The title edited in place">
+      <img class="timg on" data-step="1" lang="es" loading="lazy" src="img/tour/es-1.jpg" alt="El título editado en el sitio">
+      <img class="timg" data-step="2" lang="en" loading="lazy" src="img/tour/en-2.jpg" alt="The icon picker with a search">
+      <img class="timg" data-step="2" lang="es" loading="lazy" src="img/tour/es-2.jpg" alt="El buscador de iconos">
+      <img class="timg" data-step="3" lang="en" loading="lazy" src="img/tour/en-3.jpg" alt="The new slide menu under the filmstrip">
+      <img class="timg" data-step="3" lang="es" loading="lazy" src="img/tour/es-3.jpg" alt="El menú de diapositiva nueva bajo la tira">
+      <img class="timg" data-step="4" lang="en" loading="lazy" src="img/tour/en-4.jpg" alt="The colors panel">
+      <img class="timg" data-step="4" lang="es" loading="lazy" src="img/tour/es-4.jpg" alt="El panel de colores">
+      <img class="timg" data-step="5" lang="en" loading="lazy" src="img/tour/en-5.jpg" alt="Ready prompts about the chosen part">
+      <img class="timg" data-step="5" lang="es" loading="lazy" src="img/tour/es-5.jpg" alt="Prompts listos sobre la parte elegida">
+      <img class="timg" data-step="6" lang="en" loading="lazy" src="img/tour/en-6.jpg" alt="The bar that says what the AI changed">
+      <img class="timg" data-step="6" lang="es" loading="lazy" src="img/tour/es-6.jpg" alt="La barra que dice qué cambió la IA">
+      <p class="tcap on" data-step="1"><span lang="en">Double click a text and type. Font, size and color in the panel.</span><span lang="es">Doble clic en un texto y escribe. Fuente, tamaño y color en el panel.</span></p>
+      <p class="tcap" data-step="2"><span lang="en">2,500 free icons in your brand colors. Drop a photo anywhere to add it.</span><span lang="es">2.500 iconos gratis en los colores de tu marca. Suelta una foto donde quieras.</span></p>
+      <p class="tcap" data-step="3"><span lang="en">+ Slide: the same layout with new texts, a copy, or a gallery template.</span><span lang="es">+ Diapositiva: el mismo diseño con textos nuevos, una copia o una plantilla de la galería.</span></p>
+      <p class="tcap" data-step="4"><span lang="en">For one slide, the whole design or your brand. Contrast is kept for you.</span><span lang="es">Para una diapositiva, todo el diseño o tu marca. El contraste se cuida solo.</span></p>
+      <p class="tcap" data-step="5"><span lang="en">Ready messages about the part you chose. Copy, paste in the chat, done.</span><span lang="es">Mensajes listos sobre la parte que elegiste. Copia, pega en el chat y listo.</span></p>
+      <p class="tcap" data-step="6"><span lang="en">When the AI changes your design, you see what changed, and one click takes you back.</span><span lang="es">Cuando la IA cambia tu diseño, ves qué cambió, y un clic te devuelve a tu versión.</span></p>
+    </div>
+  </div>
 </div></section>
 
 <section><div class="wrap split rev">
@@ -391,6 +437,11 @@ node bin/promptpaint.js uninstall     # remove promptpaint from every AI app
   const html = document.documentElement, btn = document.getElementById('lang');
   const set = (l) => { html.className = l; html.lang = l; btn.textContent = l === 'en' ? 'ES' : 'EN'; localStorage.setItem('pp-lang', l); drawGallery(); };
   btn.onclick = () => set(html.className === 'en' ? 'es' : 'en');
+  // Editor tour: one step at a time.
+  document.querySelectorAll('.tstep').forEach((b) => b.onclick = () => {
+    document.querySelectorAll('.tstep, .timg, .tcap').forEach((x) => x.classList.toggle('on', x.dataset.step === b.dataset.step));
+    b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  });
   document.querySelectorAll('.tab').forEach((t) => t.onclick = () => {
     document.querySelectorAll('.tab, .pane').forEach((x) => x.classList.remove('on'));
     t.classList.add('on'); document.getElementById(t.dataset.pane).classList.add('on');

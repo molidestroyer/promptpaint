@@ -217,6 +217,8 @@ export interface Design {
   updatedAt?: string;
   /** Set by the visual editor: the AI must keep these manual changes. */
   manualEditAt?: string;
+  /** Last change by the AI to this design (render_design over it, edit_slide, manage_slides…): the editor sends the one it knows with each change, so a change made on an old view is refused instead of overwriting the AI. */
+  aiEditAt?: string;
   /** Manual edits that the AI has not seen yet, keyed "<slide>:<layer>". Cleared when a tool shows them. */
   pendingManual?: Record<string, ManualEdit>;
 }

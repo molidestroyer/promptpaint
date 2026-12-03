@@ -6,9 +6,9 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import { CATEGORIES, closeBrowser, FORMATS, getComponent, listComponents } from '../engine/index.js';
+import { CATEGORIES, closeBrowser, FORMATS, getComponent, listComponents, searchIcons } from '../engine/index.js';
 import {
-  duplicateSlide, layersOf, makeVariant, patchSlide, setDesignTheme, renderDesign, reorderSlides, saveAndRender, setCaption, takeManualEdits, type RenderedSlide,
+  duplicateSlide, layersOf, makeVariant, markAiEdit, patchSlide, setDesignTheme, renderDesign, reorderSlides, saveAndRender, setCaption, takeManualEdits, type RenderedSlide,
 } from '../designs.js';
 import { exportPdf, exportToCloud, exportZip } from '../exporter.js';
 import { checkForUpdate } from '../update.js';
@@ -107,12 +107,12 @@ const themeSchema = z.object({
 }).describe('brand colors (hex) / Google fonts that replace the skin here; contrast is kept automatically');
 const slideSchema = z.object({
   component: z.string().describe('component id from list_components'),
-  props: z.record(z.string(), z.string()).optional().describe('field values; image fields take a local path or https URL'),
+  props: z.record(z.string(), z.string()).optional().describe('field values; image fields take a local path, an https URL, brand:<id> or icon:<name>[:<color>]'),
   format: formatEnum.optional(),
   background: z.string().optional().describe('CSS color/gradient, or a photo path/URL'),
   backgroundTint: z.string().optional().describe('e.g. rgba(0,0,0,.4) to darken a photo background'),
   adjust: z.record(z.string(), adjustSchema).optional().describe('by data-layer-id'),
-  images: z.array(imageSchema).optional().describe('extra pictures on top (logos, stickers)'),
+  images: z.array(imageSchema).optional().describe('extra pictures on top (logos, stickers, icons: src icon:<name>[:<color>])'),
   texts: z.array(textSchema).optional().describe('extra texts on top, only when the component has no field for it'),
   css: z.string().optional().describe('extra CSS rules, only if adjust, style and props are not enough'),
   style: z.record(z.string(), styleSchema).optional().describe('by field key: font, size, weight, align, color, fill, photo crop'),
@@ -205,6 +205,16 @@ export function createServer(): McpServer {
       .filter((c) => (!format || c.format === format) && (!category || c.category === category))
       .map((c) => `${c.id}\t${c.format}\t${c.category}\t${c.description}\n  fields: ${c.params.map((p) => `${p.key}${p.type === 'image' ? '(image)' : ''}${p.max ? `≤${p.max}` : ''}`).join(', ')}`);
     return text(rows.join('\n') || 'No components for this filter.');
+  });
+
+  server.registerTool('find_icons', {
+    title: 'Find icons',
+    description: 'Free line icons (Lucide, ISC license) for posts: search in English or Spanish. Use one as an image value "icon:<name>" or "icon:<name>:<color>" (a brand token like accent / primary / text / on-accent, or hex): in an extra picture (images, e.g. w 160), an image field or a background. It takes the brand color.',
+    inputSchema: { query: z.string().describe('words, e.g. "delivery truck", "precio", "star"') },
+    annotations: { readOnlyHint: true },
+  }, async ({ query }) => {
+    const names = searchIcons(query, 30);
+    return text(names.length ? `icon:${names.join('\nicon:')}` : 'No icon for these words. Try other words, in English.');
   });
 
   server.registerTool('get_component', {
@@ -317,6 +327,7 @@ export function createServer(): McpServer {
       if (!slide) throw new Error('Give the slide to duplicate');
       duplicateSlide(campaign, design, slide);
     }
+    markAiEdit(campaign, design);
     return await renderResult(campaign, design, await renderDesign(campaign, design));
   });
 
