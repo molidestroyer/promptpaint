@@ -119,10 +119,10 @@ export const TEXT = {
     onlineTitle: 'Share online', onlineIntro: 'A link that works anywhere: mobile data, another house, your client. Who opens it can only look at the images and download them, never change anything. Keep this computer on with promptpaint open.',
     onlineWhat: 'What', onlineThisDesign: 'This design', onlineCampaign: 'The whole campaign', onlineHours: 'For', onlineHoursN: '{n} h', onlineDevices: 'Devices at most',
     onlineFirst: 'The first time, promptpaint downloads the free Cloudflare tunnel tool (cloudflared, 20-40 MB). No account needed.', onlineStart: 'Turn on',
-    onlineStarting: 'Connecting… (up to 30 seconds)', onlineLive: 'Online: reachable from the internet', onlineUntil: 'Stops by itself at {t}.', onlineCount: '{n} of {max} devices opened it.',
+    onlineStarting: 'Connecting… (up to a minute)', onlineLive: 'Online: reachable from the internet', onlineUntil: 'Stops by itself at {t}.', onlineCount: '{n} of {max} devices opened it.',
     onlineSafe: 'Send it only to who should see it. If the link reached the wrong person, press New link: the old link and every device that used it stop at once.',
     onlineCopy: 'Copy link', onlineNew: 'New link', onlineNewDone: 'New link ready. The old one no longer works.', onlineStop: 'Turn off', onlineStopped: 'Online sharing is off.',
-    onlineLost: 'The last online share ended:', onlineDisabled: 'Online sharing is turned off on this computer.', onlineNoDesign: 'Open a design first.',
+    onlineLost: 'The last online share ended:', onlineDisabled: 'Online sharing is turned off on this computer.', onlineNoDesign: 'Open a design first.', onlineWait: 'The new address may take a minute to work. If a phone says the site cannot be reached, wait a minute and try again.', onlineCopyHint: 'Send it with Copy link: the whole link is needed.',
   },
   es: {
     campaigns: 'Campañas', archived: 'Archivadas', reset: 'Restablecer', download: 'Descargar PNG',
@@ -227,10 +227,10 @@ export const TEXT = {
     onlineTitle: 'Compartir online', onlineIntro: 'Un enlace que funciona en cualquier sitio: datos móviles, otra casa, tu cliente. Quien lo abre solo puede ver las imágenes y descargarlas, nunca cambiar nada. Deja este ordenador encendido con promptpaint abierto.',
     onlineWhat: 'Qué', onlineThisDesign: 'Este diseño', onlineCampaign: 'Toda la campaña', onlineHours: 'Durante', onlineHoursN: '{n} h', onlineDevices: 'Dispositivos como máximo',
     onlineFirst: 'La primera vez, promptpaint descarga la herramienta de túnel gratuita de Cloudflare (cloudflared, 20-40 MB). No hace falta cuenta.', onlineStart: 'Encender',
-    onlineStarting: 'Conectando… (hasta 30 segundos)', onlineLive: 'Online: accesible desde internet', onlineUntil: 'Se apaga solo a las {t}.', onlineCount: '{n} de {max} dispositivos lo han abierto.',
+    onlineStarting: 'Conectando… (hasta un minuto)', onlineLive: 'Online: accesible desde internet', onlineUntil: 'Se apaga solo a las {t}.', onlineCount: '{n} de {max} dispositivos lo han abierto.',
     onlineSafe: 'Envíalo solo a quien deba verlo. Si el enlace llegó a quien no debía, pulsa Enlace nuevo: el enlace viejo y todos los dispositivos que lo usaron dejan de funcionar al momento.',
     onlineCopy: 'Copiar enlace', onlineNew: 'Enlace nuevo', onlineNewDone: 'Enlace nuevo listo. El anterior ya no funciona.', onlineStop: 'Apagar', onlineStopped: 'Compartir online está apagado.',
-    onlineLost: 'El último enlace online terminó:', onlineDisabled: 'Compartir online está desactivado en este ordenador.', onlineNoDesign: 'Abre primero un diseño.',
+    onlineLost: 'El último enlace online terminó:', onlineDisabled: 'Compartir online está desactivado en este ordenador.', onlineNoDesign: 'Abre primero un diseño.', onlineWait: 'La dirección nueva puede tardar un minuto en funcionar. Si un móvil dice que no se puede acceder al sitio, espera un minuto y vuelve a probar.', onlineCopyHint: 'Envíalo con Copiar enlace: hace falta el enlace entero.',
   },
 } satisfies Record<Lang, Record<string, string>>;
 

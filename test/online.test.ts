@@ -13,12 +13,13 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { assetCandidates, downloadCloudflared, fileFromTgz, findCloudflared, localBinary } from '../src/web/cloudflared.js';
-import { COOKIE, newOnlineLink, onlineLocalPort, onlineStatus, parseCookies, RateLimiter, startOnlineShare, stopOnlineShare } from '../src/web/online.js';
+import { COOKIE, type OnlineDeps, newOnlineLink, onlineLocalPort, onlineStatus, parseCookies, RateLimiter, startOnlineShare, stopOnlineShare } from '../src/web/online.js';
 import { cleanStaleTunnel, TUNNEL_URL } from '../src/web/tunnel.js';
 import { createServer } from '../src/mcp/server.js';
 import * as store from '../src/store.js';
 
 process.env.PROMPTPAINT_NO_UPDATE_CHECK = '1';
+process.env.PROMPTPAINT_NO_DNS_WAIT = '1';   // the MCP test runs the real wait: never ask DNS for a fake name
 beforeEach(async () => { await stopOnlineShare(); process.env.PROMPTPAINT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'promptpaint-online-')); });
 after(() => stopOnlineShare());
 
@@ -26,16 +27,17 @@ const HOST = 'quiet-fox-test-words.trycloudflare.com';
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
 
 /** A fake cloudflared: prints the address like the real one (on stderr), then waits to be stopped. */
-function fakeCloudflared(): string {
+function fakeCloudflared(registerAfterMs = 60): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-fake-cf-'));
   const file = path.join(dir, 'fake-cloudflared.mjs');
   fs.writeFileSync(file, `#!/usr/bin/env node
 setTimeout(() => process.stderr.write('INF |  https://${HOST}  |\\n'), 50);
+setTimeout(() => process.stderr.write('INF Registered tunnel connection connIndex=0 location=mad06 protocol=quic\\n'), ${registerAfterMs});
 setInterval(() => {}, 1000);
 `, { mode: 0o755 });
   return file;
 }
-const deps = (): { command: string; args: string[] } => ({ command: process.execPath, args: [fakeCloudflared()] });
+const deps = (registerAfterMs = 60, dns = true): OnlineDeps => ({ command: process.execPath, args: [fakeCloudflared(registerAfterMs)], waitDns: async () => dns });
 
 /** A campaign with two designs whose PNGs exist (no browser needed). */
 function campaignWithPngs(): string {
@@ -219,6 +221,17 @@ test('share online: invite → HttpOnly cookie, read-only pages, headers, limits
   assert.equal(alive(pid), false, 'cloudflared stopped');
   await assert.rejects(get(guestPort, '/', { cookie: c2 }));
   await assert.rejects(newOnlineLink(), /off/);
+});
+
+test('share online: the link shows only after the tunnel is registered, and says when DNS is not confirmed', async () => {
+  const c = campaignWithPngs();
+  const t0 = Date.now();
+  const s = await startOnlineShare({ campaign: c, design: 'v1' }, deps(700, false));
+  assert.ok(Date.now() - t0 >= 600, 'waited for "Registered tunnel connection"');
+  assert.equal(s.dnsReady, false);
+  await stopOnlineShare();
+  const ok = await startOnlineShare({ campaign: c, design: 'v1' }, deps());
+  assert.equal(ok.dnsReady, true);
 });
 
 test('share online: the tunnel dying turns sharing off with a reason', async () => {

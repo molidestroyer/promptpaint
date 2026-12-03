@@ -2,7 +2,7 @@
   "manifest_version": "0.2",
   "name": "promptpaint",
   "display_name": "promptpaint",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "description": "Make social media images by chatting: offers, covers and carousels in your brand, made on your own computer.",
   "long_description": "promptpaint lets Claude make images for social media from HTML design components. The first chat asks about your brand (colors, fonts, logo, tone). Then you ask for posts, stories, covers or carousels in plain words. Images are made with the Chrome or Edge of your computer and saved in your promptpaint folder. A visual editor lets you move and scale parts with the mouse, reorder carousel slides and send the images to your phone with a QR code. Nothing goes to a server.",
   "author": {
