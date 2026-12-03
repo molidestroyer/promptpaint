@@ -6,7 +6,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import { CATEGORIES, closeBrowser, FORMATS, getComponent, listComponents, searchIcons } from '../engine/index.js';
+import { CATEGORIES, closeBrowser, FORMATS, getComponent, listComponents, makeTransparent, makeWhiteVersion, searchIcons, transparentPreview } from '../engine/index.js';
 import {
   duplicateSlide, layersOf, makeVariant, markAiEdit, patchSlide, setDesignTheme, renderDesign, reorderSlides, saveAndRender, setCaption, takeManualEdits, type RenderedSlide,
 } from '../designs.js';
@@ -17,7 +17,7 @@ import { galleryData, ghReady, installComponent, prepareGalleryUpload, saveCompo
 import { PKG_ROOT } from '../paths.js';
 import {
   activeSkin, addLearning, brandKit, campaignSummary, closeCampaign, componentDirs, createCampaign, getCampaign, getConfig, getDesign,
-  getPlaybook, home, listCampaigns, listPlaybooks, listSkins, markSupportShown, saveSkin, savePlaybook, setConfig, SUPPORT_URL, supportDue, useSkin,
+  getPlaybook, home, listCampaigns, listPlaybooks, listSkins, markSupportShown, saveSkin, savePlaybook, setBrandLogo, setConfig, slugify, SUPPORT_URL, supportDue, useSkin,
 } from '../store.js';
 import { editorLink, openInBrowser, startEditor } from '../web/server.js';
 import { takeArchivedInEditor } from '../library.js';
@@ -203,6 +203,44 @@ export function createServer(): McpServer {
   }, async ({ slug, skin, brand_md }) => {
     const dir = saveSkin(slug, skin, brand_md);
     return text(`Brand "${skin.name}" saved in ${dir} and active. Ask the user for the first image.`);
+  });
+
+  server.registerTool('transparent_logo', {
+    title: 'Transparent logo',
+    description: 'Take away the plain background of a logo (white or one flat color, e.g. a logo made with an image AI) and make its white version for dark backgrounds. '
+      + 'Runs on this computer, no AI model, no key. Without file it uses the brand\'s main logo. With a brand it saves both into the brand (brand:logo, brand:logo-light) unless set_brand_logo is false; '
+      + 'before save_skin it only writes the files: pass the transparent one as skin.logo. A busy background (photo, gradient) is refused: ask the user for the logo "on a plain pure white background".',
+    inputSchema: {
+      file: z.string().optional().describe('local path of the logo picture (PNG, JPEG, WebP, GIF or SVG); default: the brand main logo'),
+      holes: z.boolean().optional().describe('also clear the background inside letters (O, A, e); default true. false when white parts of the logo vanish'),
+      set_brand_logo: z.boolean().optional().describe('save as the brand main logo + white logo (default true when a brand exists)'),
+    },
+  }, async ({ file, holes, set_brand_logo }) => {
+    const hasBrand = !!activeSkin().slug;
+    const src = file ?? (hasBrand ? brandKit().logo : null);
+    if (!src) throw new Error('Give the path of the logo file (there is no brand logo yet).');
+    if (!fs.existsSync(src)) throw new Error(`File not found: ${src}`);
+    const data = fs.readFileSync(src);
+    const t = await makeTransparent(data, { holes: holes !== false });
+    const white = await makeWhiteVersion(data, { holes: holes !== false });
+    const dir = path.join(home(), 'logos');
+    fs.mkdirSync(dir, { recursive: true });
+    const base = (slugify(path.basename(src).replace(/\.[a-z0-9]+$/i, '')) || 'logo').slice(0, 40);
+    const out = path.join(dir, `${base}-transparent.png`), outWhite = path.join(dir, `${base}-white.png`);
+    fs.writeFileSync(out, t.png);
+    fs.writeFileSync(outWhite, white);
+    const saved = hasBrand && set_brand_logo !== false;
+    if (saved) { setBrandLogo('main', t.png); setBrandLogo('light', white); }
+    const thumb = await transparentPreview(t.png, path.join(dir, `${base}-preview.jpg`));
+    const lines = [
+      t.background ? `Background ${t.background} taken away (${Math.round(t.cleared * 100)}% of the picture is now transparent). ${t.width}x${t.height} px.` : 'The picture was already transparent: only the empty border was cut.',
+      `Transparent logo: ${out}`,
+      `White logo for dark backgrounds: ${outWhite}`,
+      saved ? 'Saved in the brand: designs use brand:logo, and brand:logo-light on dark backgrounds (brandLogo picks it by itself).'
+        : hasBrand ? 'Not saved in the brand (set_brand_logo false).' : 'No brand yet: pass the transparent file as skin.logo in save_skin.',
+      'LOOK at the preview below (white half, dark half). If white parts of the logo vanished, call again with holes false. In the editor: My brand → Remove background.',
+    ];
+    return { content: [{ type: 'text', text: lines.join('\n') }, { type: 'image', data: fs.readFileSync(thumb).toString('base64'), mimeType: 'image/jpeg' }] };
   });
 
   server.registerTool('use_skin', {
