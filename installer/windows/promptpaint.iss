@@ -134,7 +134,7 @@ begin
   if not FileExists(Node) then
     Exit;
   StopRunningCopies;
-  Old := Node + '.old-' + IntToStr(GetTickCount);
+  Old := Node + '.old-' + GetDateTimeString('yyyymmddhhnnsszzz', #0, #0);
   for I := 1 to 10 do
   begin
     if RenameFile(Node, Old) then
