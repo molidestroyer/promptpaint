@@ -15,7 +15,7 @@ node dist/scripts/build-installer.js --platform win|mac   # installer folder wit
 node bin/promptpaint.js setup [--close-apps] | install|uninstall [--client claude|claude-code|codex|antigravity|cursor|all] | skill [--zip <file>] [--zip-only] | update | version | mcp | editor | list | samples <dir> | render <slide.json> <out.png> | validate <dirs> | check <dirs> | index <dir> <rawBase> <out>
 ```
 
-Release: same version in `package.json` and `manifest.json`, then push tag `v<version>`. `.github/workflows/release.yml` tests, packs and publishes the `.mcpb`, then `installers.yml` adds `promptpaint-windows.exe` and `promptpaint-mac.pkg` (fixed names: the landing links `releases/latest/download/<name>`).
+Release: same version in `package.json` and `manifest.json`, update the "What's new" / "Novedades" lists at the top of `installer/RELEASE_NOTES.md` (the update bar and the AI show their first 3 points), then push tag `v<version>`. `.github/workflows/release.yml` tests, packs and publishes the `.mcpb`, then `installers.yml` adds `promptpaint-windows.exe` and `promptpaint-mac.pkg` (fixed names: the landing links `releases/latest/download/<name>`).
 
 ## Structure
 
@@ -42,7 +42,7 @@ Release: same version in `package.json` and `manifest.json`, then push tag `v<ve
 - `src/check.ts`: `promptpaint check` = rules + renders with a 2-word and a 10-word title on a light and a dark brand; layout problems fail. Gallery pull requests run it.
 - `src/exporter.ts`: own ZIP writer (deflate + CRC-32), PDF via Chromium print (one page per slide), cloud folder copy.
 - `src/web/share.ts`: QR "send to my phone": a SEPARATE server on the LAN address serves only `/m/<16-byte token>/…` for 15 min; the editor API stays on 127.0.0.1.
-- `src/update.ts`: daily GitHub release check (2 s timeout, cached in config), `update` = git pull + npm install for a git clone, or download + open the newest installer for an installer copy.
+- `src/update.ts`: daily GitHub release check (2 s timeout, cached in config with the "What's new" line per language, `whatsNew`). `runUpdate` by `installKind`: installer copy = download + open the newest installer (it installs over the old one; the Windows welcome page says "from X to Y"), git clone = pull + npm install, `.mcpb` = where to download. Used by the editor bar "Update now" (`/api/update`), the MCP tool `update_promptpaint` and `promptpaint update`.
 - `docs/`: landing page (EN/ES), published by `.github/workflows/pages.yml` to https://molidestroyer.github.io/promptpaint/. Images in `docs/img/`.
 - `src/engine/theme.ts`: skin → full `--pp-*` variable set with WCAG contrast guarantees (text, muted, on-accent, accent-text, soft tint, surface, shadows, light/dark). Components use only these variables, never fallbacks or `!important` patches.
 - `src/engine/review.ts` + `png.ts`: automatic design review after each render (cut text, outside canvas, 9:16 app-UI zones top 180 / bottom 250 px, overlaps, tiny text, empty bands, contrast on the real pixels with all text hidden). `data-layer-bleed` = part leaves the edge on purpose; `data-layer-decor` = decorative text, no text checks.

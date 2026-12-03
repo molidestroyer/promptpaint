@@ -11,7 +11,7 @@ import {
   duplicateSlide, layersOf, makeVariant, markAiEdit, patchSlide, setDesignTheme, renderDesign, reorderSlides, saveAndRender, setCaption, takeManualEdits, type RenderedSlide,
 } from '../designs.js';
 import { exportPdf, exportToCloud, exportZip } from '../exporter.js';
-import { checkForUpdate } from '../update.js';
+import { checkForUpdate, runUpdate } from '../update.js';
 import { shareToPhone } from '../web/share.js';
 import { galleryData, installComponent, saveComponent, searchEntries, shareComponent, templateFromSlide } from '../gallery.js';
 import { PKG_ROOT } from '../paths.js';
@@ -167,8 +167,23 @@ export function createServer(): McpServer {
       formats: Object.fromEntries(Object.entries(FORMATS).map(([k, v]) => [k, `${v.w}x${v.h} ${v.label}`])),
       dataFolder: home(),
       exportFolder: cfg.exportFolder ?? undefined,
-      ...(update.available ? { update: `promptpaint ${update.latest} is available (this is ${update.current}). Tell the user once: ${update.url}` } : {}),
+      ...(update.available ? {
+        update: `promptpaint ${update.latest} is available (this is ${update.current}).${update.notes.en ? ` New: ${update.notes.en}.` : ''} Tell the user once, and that they can say "update promptpaint" (update_promptpaint) or press "Update now" in the editor.`,
+      } : {}),
     });
+  });
+
+  server.registerTool('update_promptpaint', {
+    title: 'Update promptpaint',
+    description: 'Only when the user asks to update promptpaint. Installer copy: downloads the newest installer and opens it (the AI app closes and opens again; brands and campaigns stay). Git copy: pulls and builds. Claude Desktop extension: says where to download the new file.',
+    inputSchema: {},
+    annotations: { openWorldHint: true },
+  }, async () => {
+    const r = await runUpdate();
+    const after = r.kind === 'installer' && r.started
+      ? 'Tell the user: the installer window is open; click through it. The AI app closes and opens again by itself; then start a new chat.'
+      : r.kind === 'git' ? 'Tell the user to close the AI app completely and open it again.' : 'Tell the user these steps in one short message.';
+    return text(`${r.lines.join('\n')}\n${after}`);
   });
 
   server.registerTool('save_skin', {

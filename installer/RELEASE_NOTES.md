@@ -1,3 +1,17 @@
+## What's new
+
+- Add texts, pictures and 2,500 free icons in your brand colors from the editor
+- + Slide: grow a carousel from the editor
+- When the AI changes your design, you see what changed and can go back
+- Update now: one button in the editor (or ask your AI to "update promptpaint")
+
+## Novedades
+
+- Añade textos, imágenes y 2.500 iconos gratis en los colores de tu marca desde el editor
+- + Diapositiva: haz crecer un carrusel desde el editor
+- Cuando la IA cambia tu diseño, ves qué cambió y puedes volver atrás
+- Actualizar ahora: un botón en el editor (o pídele a tu IA «actualiza promptpaint»)
+
 ## Install / Instalar
 
 - **Windows:** download **promptpaint-windows.exe** and double-click it. / Descarga **promptpaint-windows.exe** y haz doble clic.

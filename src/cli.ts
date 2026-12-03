@@ -123,9 +123,9 @@ export async function cli(argv: string[]): Promise<number> {
       return 0;
     }
     case 'update': {
-      const { updateInstall, updateWithInstaller, installedByInstaller } = await import('./update.js');
+      const { runUpdate } = await import('./update.js');
       try {
-        await report(installedByInstaller() ? await updateWithInstaller() : updateInstall());
+        await report((await runUpdate()).lines);
       } catch (e) {
         await report([`Error: ${(e as Error).message}`]);
         return 1;

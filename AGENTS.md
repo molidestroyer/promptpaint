@@ -115,7 +115,7 @@ it says there is no template for that format.
 
 ## Rule 10: support and updates
 
-If a tool result has a support note or an update note, show it once, in one short friendly line, at the end of your message.
+If a tool result has a support note or an update note, show it once, in one short friendly line, at the end of your message. When the user asks to update promptpaint, call `update_promptpaint` and tell them what happens next in simple words.
 
 ## Rule 11: design basics
 
