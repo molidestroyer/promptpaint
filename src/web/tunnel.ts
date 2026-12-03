@@ -2,12 +2,43 @@
 // Started without a shell, pointed at 127.0.0.1 only. Stopped by stopTunnel(), when promptpaint exits
 // (exit / SIGINT / SIGTERM / SIGHUP), and on the next start if a crash left one behind (tunnel.json).
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import dns from 'node:dns';
 import fs from 'node:fs';
 import path from 'node:path';
 import { home } from '../store.js';
 
 export const TUNNEL_URL = /https:\/\/(?!api\.)[a-z0-9]+(?:-[a-z0-9]+)*\.trycloudflare\.com(?![\w.\/-])/;
 export const START_TIMEOUT_MS = 30_000;
+/** cloudflared prints this when the tunnel is connected to the Cloudflare edge (the address works only after it). */
+export const REGISTERED = /Registered tunnel connection/i;
+const REGISTER_WAIT_MS = 20_000;
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Wait until the new trycloudflare.com name exists in DNS, asking Cloudflare's own name servers.
+ * Why: a brand-new address takes a few seconds to exist. A phone (or the router, or 1.1.1.1) that asks too early
+ * remembers "no such site" for minutes ("This site can't be reached"). So the link is shown only once the name
+ * exists. Public resolvers are never asked here, so this wait cannot fill their caches with "no such site".
+ * False = could not confirm (e.g. a network that blocks direct DNS): the link is shown anyway, with a hint.
+ */
+export async function waitForDns(host: string, timeoutMs = 20_000): Promise<boolean> {
+  if (process.env.PROMPTPAINT_NO_DNS_WAIT === '1') return true;
+  const end = Date.now() + timeoutMs;
+  const zone = host.split('.').slice(-2).join('.');
+  let servers: string[] = [];
+  try {
+    const ns = await dns.promises.resolveNs(zone);
+    servers = (await Promise.all(ns.slice(0, 3).map((n) => dns.promises.resolve4(n).catch(() => [] as string[])))).flat();
+  } catch { /* no name servers: cannot check */ }
+  if (!servers.length) return false;
+  const r = new dns.promises.Resolver({ timeout: 2500, tries: 1 });
+  r.setServers(servers);
+  while (Date.now() < end) {
+    try { if ((await r.resolve4(host)).length) return true; } catch { /* not there yet */ }
+    await sleep(1000);
+  }
+  return false;
+}
 
 export interface Tunnel { url: string; host: string; pid: number; stop: () => Promise<void> }
 export interface TunnelOptions {
@@ -68,6 +99,9 @@ export function startTunnel(port: number, opts: TunnelOptions): Promise<Tunnel> 
   return new Promise<Tunnel>((resolve, reject) => {
     let done = false;
     let log = '';
+    let registerTimer: NodeJS.Timeout | null = null;
+    let firstUrlAt = 0;
+    const urlSeenAt = (_url: string): number => (firstUrlAt ||= Date.now());
     const exited = new Promise<void>((r) => child.once('exit', () => r()));
     const stop = async (): Promise<void> => {
       children.delete(child);
@@ -91,8 +125,14 @@ export function startTunnel(port: number, opts: TunnelOptions): Promise<Tunnel> 
       log = (log + chunk.toString('utf8')).slice(-8000);
       const m = TUNNEL_URL.exec(log);
       if (!m) return;
+      // The address comes first; it works once a connection to the edge is registered (soft wait: never blocks forever).
+      if (!REGISTERED.test(log) && Date.now() - urlSeenAt(m[0]) < REGISTER_WAIT_MS) {
+        if (!registerTimer) registerTimer = setTimeout(() => read(Buffer.alloc(0)), REGISTER_WAIT_MS + 50);
+        return;
+      }
       done = true;
       clearTimeout(timer);
+      if (registerTimer) clearTimeout(registerTimer);
       const url = m[0];
       try { fs.mkdirSync(home(), { recursive: true }); fs.writeFileSync(pidFile(), JSON.stringify({ pid: child.pid, startedAt: new Date().toISOString() })); } catch { /* only a crash helper */ }
       resolve({ url, host: new URL(url).host, pid: child.pid ?? 0, stop });

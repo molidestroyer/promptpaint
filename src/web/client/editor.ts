@@ -2153,7 +2153,7 @@ $<HTMLButtonElement>('phone').onclick = function () {
 // ---------- share online (a public link through the tunnel; read-only for who opens it) ----------
 interface OnlineView {
   online: boolean; campaign?: string; design?: string | null; link?: string; devices?: number; maxDevices?: number;
-  expiresAt?: string; qrSvg?: string; lastError?: string | null; disabled?: boolean;
+  expiresAt?: string; qrSvg?: string; lastError?: string | null; disabled?: boolean; dnsReady?: boolean;
 }
 let onlinePoll: number | null = null;
 function drawOnlinePill(on: boolean): void {
@@ -2211,7 +2211,8 @@ function onlineLive(s: OnlineView): void {
     qr,
     el('p', { className: 'online-link', textContent: s.link ?? '' }),
     el('p', { className: 'muted', textContent: `${t('onlineUntil').replace('{t}', until)} ${t('onlineCount').replace('{n}', String(s.devices ?? 0)).replace('{max}', String(s.maxDevices ?? 0))}` }),
-    el('p', { className: 'help', textContent: t('onlineSafe') }),
+    ...(s.dnsReady === false ? [el('p', { className: 'help', textContent: t('onlineWait') })] : []),
+    el('p', { className: 'help', textContent: `${t('onlineCopyHint')} ${t('onlineSafe')}` }),
     el('div', { className: 'row' }, [copy, again, off]),
   ]);
 }

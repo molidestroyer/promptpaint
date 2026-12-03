@@ -24,7 +24,7 @@ import { designFiles, makeZip } from '../exporter.js';
 import { designRows } from '../library.js';
 import { envValue, getCampaign } from '../store.js';
 import { ensureCloudflared } from './cloudflared.js';
-import { cleanStaleTunnel, startTunnel, type Tunnel } from './tunnel.js';
+import { cleanStaleTunnel, startTunnel, waitForDns, type Tunnel } from './tunnel.js';
 
 export const ONLINE_DEFAULTS = { hours: 2, maxDevices: 10 } as const;
 export const ONLINE_LIMITS = { hours: [0.25, 24], maxDevices: [1, 50] } as const;
@@ -79,14 +79,14 @@ const WORDS = {
     intro: 'Shared with you from promptpaint. Long-press an image to save it, or download.', until: 'This link stops at {t}.',
     all: 'Download all (.zip)', one: 'Download {n} / {total}', text: 'Text of the post', copy: 'Copy the text', copied: 'Copied ✓',
     notReady: 'This design is not ready yet.', nothing: 'Nothing to show yet.',
-    gone: 'This link does not work (any more). Ask the person who sent it for a new one.', full: 'This link was already opened on too many devices. Ask for a new one.',
+    gone: 'This link does not work (any more). Check that you opened the whole link, or ask the person who sent it for a new one.', full: 'This link was already opened on too many devices. Ask for a new one.',
     slow: 'Too many tries. Wait a few minutes.', closed: 'Sharing is off.',
   },
   es: {
     intro: 'Compartido contigo desde promptpaint. Mantén pulsada una imagen para guardarla, o descárgala.', until: 'Este enlace caduca a las {t}.',
     all: 'Descargar todo (.zip)', one: 'Descargar {n} / {total}', text: 'Texto de la publicación', copy: 'Copiar el texto', copied: 'Copiado ✓',
     notReady: 'Este diseño aún no está listo.', nothing: 'Todavía no hay nada que ver.',
-    gone: 'Este enlace no funciona (ya). Pide uno nuevo a quien te lo envió.', full: 'Este enlace ya se abrió en demasiados dispositivos. Pide uno nuevo.',
+    gone: 'Este enlace no funciona (ya). Comprueba que abriste el enlace entero, o pide uno nuevo a quien te lo envió.', full: 'Este enlace ya se abrió en demasiados dispositivos. Pide uno nuevo.',
     slow: 'Demasiados intentos. Espera unos minutos.', closed: 'Compartir está apagado.',
   },
 } as const;
@@ -97,7 +97,7 @@ const wordsFor = (req: http.IncomingMessage): Words => (/^\s*es\b/i.test(String(
 
 export interface OnlineOptions { campaign: string; design?: string | null; hours?: number; maxDevices?: number }
 /** Tests (and power users) can point at another cloudflared-like program. */
-export interface OnlineDeps { command?: string; args?: string[]; timeoutMs?: number }
+export interface OnlineDeps { command?: string; args?: string[]; timeoutMs?: number; waitDns?: (host: string) => Promise<boolean> }
 
 interface Session { createdAt: number }
 interface State {
@@ -127,7 +127,8 @@ export interface OnlineStatus {
   /** Why the last share ended by itself (tunnel lost), if it did. */
   lastError?: string | null;
 }
-export interface OnlineShare extends OnlineStatus { online: true; link: string; qrSvg: string; qrPng: Buffer; downloaded: boolean }
+/** dnsReady false = the new address could not be confirmed yet: a phone may need a minute before it opens. */
+export interface OnlineShare extends OnlineStatus { online: true; link: string; qrSvg: string; qrPng: Buffer; downloaded: boolean; dnsReady: boolean }
 
 let state: State | null = null;
 let starting: Promise<OnlineShare> | null = null;
@@ -149,10 +150,10 @@ export function onlineStatus(): OnlineStatus {
   };
 }
 
-async function shareOf(s: State, downloaded: boolean): Promise<OnlineShare> {
+async function shareOf(s: State, downloaded: boolean, dnsReady = true): Promise<OnlineShare> {
   const link = linkOf(s);
   return {
-    ...(onlineStatus() as OnlineStatus), online: true, link, downloaded,
+    ...(onlineStatus() as OnlineStatus), online: true, link, downloaded, dnsReady,
     qrSvg: await QRCode.toString(link, { type: 'svg', margin: 2 }), qrPng: await QRCode.toBuffer(link, { margin: 2, width: 360 }),
   };
 }
@@ -221,6 +222,8 @@ export async function startOnlineShare(opts: OnlineOptions, deps: OnlineDeps = {
       server.close();
       throw e;
     }
+    // Show the link only once the new address exists, so nobody's phone remembers "site can't be reached".
+    const dnsReady = await (deps.waitDns ?? waitForDns)(tunnel.host).catch(() => false);
     const s: State = {
       campaign: opts.campaign, design, invite: crypto.randomBytes(16).toString('base64url'), sessions: new Map(),
       maxDevices, startedAt: Date.now(), expiresAt: 0, server, port, tunnel, timer: setTimeout(() => {}, 0),
@@ -228,7 +231,7 @@ export async function startOnlineShare(opts: OnlineOptions, deps: OnlineDeps = {
     setExpiry(s, Date.now() + hours * 3600_000);
     server.on('request', (req, res) => handle(req, res, s));
     state = s;
-    return shareOf(s, downloaded);
+    return shareOf(s, downloaded, dnsReady);
   })();
   try { return await starting; } finally { starting = null; }
 }

@@ -452,7 +452,7 @@ export function createServer(): McpServer {
   // Online sharing: a public link through a Cloudflare Quick Tunnel. Off by default; only when the user asks.
   const onlineText = (s: OnlineShare, intro: string): CallToolResult => ({
     content: [
-      { type: 'text', text: `${intro}\nLink (send it, or scan the QR): ${s.link}\nShows: ${s.design ? `design ${s.design}` : 'every rendered design'} of ${s.campaign}, read-only. Up to ${s.maxDevices} devices. Stops by itself at ${s.expiresAt}.${s.downloaded ? '\nThe tunnel tool (cloudflared) was downloaded once.' : ''}\nWARNING: anyone who has this link can see these images until it stops. Tell the user. If it reached the wrong person: share_online new_link=true. To stop now: stop_sharing_online.` },
+      { type: 'text', text: `${intro}\nLink (send it, or scan the QR): ${s.link}\nShows: ${s.design ? `design ${s.design}` : 'every rendered design'} of ${s.campaign}, read-only. Up to ${s.maxDevices} devices. Stops by itself at ${s.expiresAt}.${s.downloaded ? '\nThe tunnel tool (cloudflared) was downloaded once.' : ''}${s.dnsReady ? '' : '\nThe new address may need up to a minute to work everywhere: if a phone says the site cannot be reached, wait a minute and try again.'}\nWARNING: anyone who has this link can see these images until it stops. Tell the user. If it reached the wrong person: share_online new_link=true. To stop now: stop_sharing_online.` },
       { type: 'image', data: s.qrPng.toString('base64'), mimeType: 'image/png' },
     ],
   });

@@ -1,5 +1,6 @@
 ## What's new
 
+- Share online: the link shows only when it already works, so phones no longer say "This site can't be reached"
 - Windows: updating from Claude no longer stops halfway
 - Windows: updating no longer fails with "Access denied" when an AI app has promptpaint open
 - Windows: the start guide opens at the end even if connecting the AI apps had a problem
@@ -16,6 +17,7 @@
 
 ## Novedades
 
+- Compartir online: el enlace sale solo cuando ya funciona, así los móviles ya no dicen «No se puede acceder a este sitio»
 - Windows: actualizar desde Claude ya no se queda a medias
 - Windows: actualizar ya no falla con "Acceso denegado" si una app de IA tiene promptpaint abierto
 - Windows: la guía de inicio se abre al final aunque haya fallado la conexión con las apps de IA
