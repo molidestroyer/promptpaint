@@ -7,7 +7,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { CATEGORIES, closeBrowser } from '../src/engine/index.js';
 import { applyTemplate, mapFields } from '../src/designs.js';
-import { sanitizedSlide, shareableStyle, templateFromSlide } from '../src/gallery.js';
+import { sanitizedSlide, shareableStyle, templateFromSlide, uploadSteps } from '../src/gallery.js';
+import { CATEGORY_CODES } from '../src/engine/validate.js';
 import { TEXT } from '../src/web/client/i18n.js';
 import { startEditor } from '../src/web/server.js';
 import * as store from '../src/store.js';
@@ -91,7 +92,38 @@ test('editor server: gallery search from the cached index, apply, sanitized prev
     const man = JSON.parse(fs.readFileSync(path.join(store.userComponentsDir(), 'my-offer-9x16', 'manifest.json'), 'utf8')) as { tags: string[]; category: string };
     assert.deepEqual([man.category, man.tags], ['offer', ['sale']]);
     assert.equal((await post(`publish/${slug}/v1/1`, { name: 'My offer', category: 'offer', share: true, sectors: [] })).status, 400, 'sharing needs a sector');
+    await uploadChecks(slug, post);
   } finally {
     await ed.close();
   }
 });
+
+/** Publish with the browser: a checked folder to drag onto the GitHub upload page, no GitHub CLI. */
+async function uploadChecks(slug: string, post: (p: string, body: unknown) => Promise<Response>): Promise<void> {
+  const taxonomy = {
+    categories: Object.fromEntries(CATEGORIES.map((c) => [c, { code: CATEGORY_CODES[c], label: c, description: c }])),
+    sectors: { general: { label: 'General' }, food: { label: 'Food' } }, tags: ['sale'], retiredCodes: ['OFR-003'],
+  };
+  const other = { id: 'old-offer-4x5', code: 'OFR-002', category: 'offer', format: '4:5', name: 'Old', description: '', tags: [], sectors: [], version: '1.0.0', author: 'x', path: '', thumbnail: '', manifestUrl: '', templateUrl: '' };
+  fs.writeFileSync(path.join(store.home(), 'cache', 'gallery-index.json'), JSON.stringify({ components: [other], collections: [], sectors: ['general', 'food'], taxonomy }));
+  process.env.PROMPTPAINT_GALLERY_INDEX = 'http://127.0.0.1:9/index.json';   // offline: the cached index is enough
+  try {
+    const base = { name: 'Big sale', category: 'offer', tags: ['Sale', 'Shiny'], sectors: ['food'], upload: true };
+    assert.equal((await post(`publish/${slug}/v1/1`, { ...base, author: 'bad name!' })).status, 400, 'a GitHub user name is needed');
+    assert.equal((await post(`publish/${slug}/v1/1`, { ...base, author: 'someone', sectors: ['space'] })).status, 400, 'only sectors of the gallery');
+    const r = (await (await post(`publish/${slug}/v1/1`, { ...base, author: '@someone' })).json()) as { id: string; code: string; folder: string; uploadUrl: string; dropped: string[]; error?: string };
+    assert.equal(r.code, 'OFR-004', r.error ?? 'next free code, never a retired one');
+    assert.equal(r.uploadUrl, 'https://github.com/molidestroyer/promptpaint-gallery/upload/main/components/offer');
+    assert.deepEqual(r.dropped, ['shiny']);
+    assert.equal(path.basename(r.folder), 'big-sale-9x16');
+    assert.deepEqual(fs.readdirSync(r.folder).sort(), ['manifest.json', 'template.html', 'thumb.jpg']);
+    const m = JSON.parse(fs.readFileSync(path.join(r.folder, 'manifest.json'), 'utf8')) as Record<string, unknown>;
+    assert.deepEqual([m.code, m.author, m.version, m.license, m.sectors, m.tags], ['OFR-004', 'someone', '1.0.0', 'MIT', ['food'], ['sale']]);
+    assert.ok(!fs.readFileSync(path.join(r.folder, 'template.html'), 'utf8').includes(SECRET));
+    assert.deepEqual(fs.readdirSync(path.dirname(r.folder)), ['big-sale-9x16'], 'only this template waits in the upload folder');
+    const steps = uploadSteps({ id: r.id, code: r.code, dir: r.folder, parent: path.dirname(r.folder), uploadUrl: r.uploadUrl, dropped: [] });
+    assert.ok(steps.some((x) => x.includes(r.uploadUrl)) && steps.some((x) => x.includes('Create pull request')));
+  } finally {
+    delete process.env.PROMPTPAINT_GALLERY_INDEX;
+  }
+}

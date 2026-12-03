@@ -13,7 +13,7 @@ import {
 import { exportPdf, exportToCloud, exportZip } from '../exporter.js';
 import { checkForUpdate } from '../update.js';
 import { shareToPhone } from '../web/share.js';
-import { galleryData, installComponent, saveComponent, searchEntries, shareComponent, templateFromSlide } from '../gallery.js';
+import { galleryData, ghReady, installComponent, prepareGalleryUpload, saveComponent, searchEntries, shareComponent, templateFromSlide, uploadSteps } from '../gallery.js';
 import { PKG_ROOT } from '../paths.js';
 import {
   activeSkin, addLearning, brandKit, campaignSummary, closeCampaign, componentDirs, createCampaign, getCampaign, getConfig, getDesign,
@@ -464,17 +464,33 @@ export function createServer(): McpServer {
   });
 
   server.registerTool('share_component', {
-    title: 'Share a component', description: 'Open a pull request to the community gallery with the GitHub account of the user. Only after a clear yes from the user.',
+    title: 'Share a component',
+    description: 'Share a saved template in the community gallery, only after a clear yes from the user. With the GitHub CLI signed in it opens the pull request '
+      + 'from the account of the user. Without it (most people) it prepares a ready folder and opens it, and you guide the user step by step through the GitHub '
+      + 'upload page (no tools to install): for that it needs their GitHub user name (github_user).',
     inputSchema: {
       id: z.string(),
       sectors: z.array(z.string()).min(1).max(5).describe('business sectors from the gallery taxonomy, e.g. ["real-estate"] or ["general"]'),
       slideRole: z.enum(['cover', 'body', 'cta']).optional().describe('only for carousel slides'),
+      github_user: z.string().max(40).optional().describe('GitHub user name of the user (the author of the template); needed when the GitHub CLI is not ready'),
+      method: z.enum(['auto', 'browser']).optional().describe('auto (default): GitHub CLI when it is signed in, else the browser upload; browser: always the upload page'),
       user_confirmed: z.literal(true).describe('the user said yes to sharing in this chat'),
     },
     annotations: { openWorldHint: true },
-  }, async ({ id, sectors, slideRole }) => {
-    const r = await shareComponent(id, { sectors, slideRole });
-    return text(`Pull request open: ${r.url}\nCode ${r.code}, folder ${r.path}. The gallery checks it automatically; the maintainer merges it. Thank the user.`);
+  }, async ({ id, sectors, slideRole, github_user, method }) => {
+    if (method !== 'browser' && await ghReady()) {
+      const r = await shareComponent(id, { sectors, slideRole });
+      return text(`Pull request open: ${r.url}\nCode ${r.code}, folder ${r.path}. The gallery checks it automatically; the maintainer merges it. Thank the user.`);
+    }
+    if (!github_user) {
+      return text('The GitHub CLI is not ready here, so the user uploads the template with the browser (nothing to install). Ask for their GitHub user name '
+        + '(if they have no account: free at https://github.com/signup, then come back). Then call share_component again with github_user.');
+    }
+    const p = await prepareGalleryUpload(id, { sectors, slideRole, author: github_user });
+    openInBrowser(p.parent);
+    const steps = uploadSteps(p).map((x, i) => `${i + 1}. ${x}`).join('\n');
+    return text(`Ready: folder ${p.dir} (code ${p.code}), checked like the gallery does. I opened its folder on the computer.${p.dropped.length ? ` Tags left out (not in the gallery): ${p.dropped.join(', ')}.` : ''}\n`
+      + `Guide the user ONE step at a time in their language, wait for "done" after each, and help if something looks different:\n${steps}`);
   });
 
   for (const p of listPlaybooks()) registerPlaybookPrompt(server, p.id);

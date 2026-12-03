@@ -160,7 +160,17 @@
   .pubgrid .shot img { width: 100%; display: block; }
   .pubgrid .shot iframe { border: 0; transform-origin: 0 0; position: absolute; left: 0; top: 0; pointer-events: none; }
   .pubgrid h3 { margin-top: 0; }
-  .card.pub { margin-top: 4px; }
+  .card.pub { margin-top: 4px; border: 2px solid var(--accent); }
+  .help a { color: var(--accent); font-weight: 600; }
+  .card.pub button.big { width: 100%; padding: 10px; font-size: 14px; }
+  .pubways { display: grid; grid-template-columns: 3fr 2fr; gap: 20px; width: min(900px, 88vw); margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+  .psteps { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .pstep { display: flex; gap: 10px; align-items: flex-start; }
+  .pstep p { margin: 0 0 6px; }
+  .pnum { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+  .btn.off { opacity: .4; pointer-events: none; }
+  .ok { color: var(--ok); margin: 6px 0 2px; }
+  code.path { display: block; font-size: 11px; word-break: break-all; opacity: .8; margin-bottom: 6px; }
   .langsel { display: flex; align-items: center; gap: 6px; margin-top: 18px; color: var(--muted); font-size: 12px; }
   .langsel select { width: auto; padding: 3px 6px; font-size: 12px; }
   .brandbox { cursor: pointer; } .brandbox:hover { border-color: var(--accent); }
@@ -283,7 +293,7 @@
     <div class="pane" id="pane-brand" hidden></div>
     <div class="pane" id="pane-layers" hidden></div>
     <div class="pane" id="pane-share" hidden>
-      <div class="card pub"><h3>🧩 <span data-i18n="publishTitle">Share in the public gallery</span></h3><p class="help" data-i18n="publishHelp"></p><button id="publishBtn" class="primary" data-i18n="publishBtn">Publish as template</button></div>
+      <div class="card pub"><h3>🧩 <span data-i18n="publishTitle">Publish to the gallery</span></h3><p class="help" data-i18n="publishCard"></p><button id="publishBtn" class="primary big" data-i18n="publishBtn">Publish to the gallery</button></div>
       <h2 data-i18n="share">Share</h2>
       <div class="row">
         <button id="copyImg" data-i18n="copyImg">Copy image</button>

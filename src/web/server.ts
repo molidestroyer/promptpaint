@@ -11,7 +11,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { CATEGORIES, composeSlide, FONT_CHOICES, FORMATS, getComponent, iconColor, iconSvg, isFormat, listComponents, loadSkin, searchIcons } from '../engine/index.js';
-import { galleryData, installComponent, sanitizedSlide, saveComponent, searchEntries, shareComponent, templateFromSlide } from '../gallery.js';
+import { galleryData, ghReady, installComponent, prepareGalleryUpload, sanitizedSlide, saveComponent, searchEntries, shareComponent, templateFromSlide, uploadRoot } from '../gallery.js';
 import {
   addSlide, applyTemplate, checkEditorBase, duplicateSlide, EditConflict, removeSlide, type NewSlide, layersOf, makeVariant, patchSlide, renderDesign, reorderSlides, restoreDesign, setCaption, setDesignTheme, staleSlides, variantComponents,
   type DesignSnapshot, type SlidePatch,
@@ -201,7 +201,7 @@ function handler(token: string, port: number) {
         return send(res, 200, doc.html, 'text/html; charset=utf-8', { 'Content-Security-Policy': PREVIEW_CSP, 'Referrer-Policy': 'no-referrer' });
       }
       if (what === 'publish' && c && d && n && req.method === 'POST') {
-        const b = (await readBody(req)) as { name?: string; description?: string; category?: string; sectors?: string[]; tags?: string[]; share?: boolean };
+        const b = (await readBody(req)) as { name?: string; description?: string; category?: string; sectors?: string[]; tags?: string[]; share?: boolean; upload?: boolean; author?: string; open?: boolean };
         const slide = getDesign(c, d).design.slides[slideNo - 1];
         if (!slide) throw new HttpError(404, 'No such slide');
         const base = getComponent(slide.component, componentDirs());
@@ -215,10 +215,24 @@ function handler(token: string, port: number) {
           category: String(b.category), tags: (b.tags ?? []).map((x) => String(x).trim().toLowerCase()).filter(Boolean).slice(0, 10), params: base.params,
         };
         saveComponent(id, manifest, templateFromSlide(slide));
+        // upload: a ready folder to drag onto the GitHub page (no tools needed); share: the GitHub CLI opens the pull request.
+        if (b.upload) {
+          let p;
+          try { p = await prepareGalleryUpload(id, { sectors, author: String(b.author ?? '') }); } catch (e) { throw new HttpError(400, (e as Error).message); }
+          if (b.open) openInBrowser(p.parent);
+          return json(res, { id, code: p.code, folder: p.dir, parent: p.parent, uploadUrl: p.uploadUrl, dropped: p.dropped });
+        }
         if (!b.share) return json(res, { id, url: null });
         if (!sectors.length) throw new HttpError(400, 'Choose at least one sector');
         const r = await shareComponent(id, { sectors });
         return json(res, { id, url: r.url, code: r.code });
+      }
+      // Is the GitHub CLI ready? Then the editor also offers "open the pull request for me".
+      if (what === 'publish-status' && req.method === 'GET') return json(res, { gh: await ghReady() });
+      if (what === 'upload-folder' && req.method === 'POST') {
+        if (!fs.existsSync(uploadRoot())) throw new HttpError(404, 'Prepare the template first');
+        openInBrowser(uploadRoot());
+        return json(res, { ok: true });
       }
       if (what === 'components' && req.method === 'GET') {
         return json(res, Object.fromEntries(listComponents(componentDirs()).map((x) => [x.id, { name: x.name, format: x.format, params: x.params }])));
@@ -406,13 +420,14 @@ export async function startEditor({ keepAlive = false }: { keepAlive?: boolean }
   running = {
     url: `http://127.0.0.1:${port}/`,
     port,
-    close: () => new Promise<void>((r) => { running = null; server.close(() => r()); }),
+    close: () => new Promise<void>((r) => { running = null; server.close(() => r()); server.closeAllConnections(); }),
   };
   return running;
 }
 
 /** Open a URL in the default browser of the user. */
 export function openInBrowser(url: string): void {
+  if (process.env.PROMPTPAINT_NO_OPEN === '1') return;   // tests and CI: nothing opens on the screen
   const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '""', url.replace(/&/g, '^&')]]
     : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
   spawn(cmd as string, args as string[], { detached: true, stdio: 'ignore', windowsHide: true }).on('error', () => {}).unref();
