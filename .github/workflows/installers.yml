@@ -33,10 +33,10 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -79,7 +79,7 @@ jobs:
           Start-Sleep -Seconds 3
           $cfg = Get-Content "$env:APPDATA\Claude\claude_desktop_config.json" -Raw | ConvertFrom-Json
           if ($cfg.mcpServers.promptpaint) { throw 'promptpaint is still in the Claude Desktop config' }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: promptpaint-windows
           path: release/promptpaint-windows.exe
@@ -90,10 +90,10 @@ jobs:
     # cancels the job. The build makes a universal Node.js (arm64 + x64) on either kind.
     runs-on: macos-15-intel
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -114,7 +114,7 @@ jobs:
           pkgutil --expand release/promptpaint-mac.pkg /tmp/pp-expanded
           ls /tmp/pp-expanded
           test -x /tmp/pp-expanded/promptpaint-component.pkg/Scripts/postinstall
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: promptpaint-mac
           path: release/promptpaint-mac.pkg
@@ -127,7 +127,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: files
           merge-multiple: true
