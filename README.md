@@ -19,7 +19,7 @@ You tell Claude what you want. promptpaint makes the image on your own computer,
 - **Ready from the first chat.** No Claude Project to set up: the **+** menu of Claude has *Make a post*, *Brand interview*, *New campaign*, *Carousel* and *Search the gallery*, and you can attach the design guide, your brand and the gallery catalog. Nothing to upload. Advanced users can also add the optional **promptpaint skill** ([see below](#the-promptpaint-skill)).
 - **Recurring campaigns.** Save the posts that you make every week as a *playbook* and start them with one click.
 - **Community gallery.** [Search it](https://molidestroyer.github.io/promptpaint-gallery/) by sector, category, format or pack. Each template has a short code (`OFR-009`): say *"install OFR-009"*. Share yours with one pull request.
-- **Private.** Images are made with the Chrome or Edge of your computer. Nothing goes to a server.
+- **Private.** Images are made with the Chrome or Edge of your computer. Your texts and photos are not uploaded anywhere unless you share them. [How promptpaint protects you](SECURITY.md).
 
 ## Install: download, double-click, done
 
@@ -56,7 +56,7 @@ promptpaint brings its know-how to every new chat in two ways:
 
 ## Install from the source on Windows (developers)
 
-You need [Node.js](https://nodejs.org) 20 or newer, [Git](https://git-scm.com), and Google Chrome or Microsoft Edge.
+You need [Node.js](https://nodejs.org) 22.12 or newer, [Git](https://git-scm.com), and Google Chrome or Microsoft Edge.
 
 1. **Quit Claude Desktop completely.** Right-click the Claude icon near the clock and click **Quit**.
    If Claude Desktop is open during step 3, it can write its settings file again and remove the change.
@@ -91,7 +91,7 @@ The editor shows a banner when a new version is out. `node bin\promptpaint.js ve
 
 ## Install: people who use a terminal
 
-You need [Node.js](https://nodejs.org) 20 or newer, and Google Chrome or Microsoft Edge.
+You need [Node.js](https://nodejs.org) 22.12 or newer, and Google Chrome or Microsoft Edge.
 
 ```bash
 git clone https://github.com/molidestroyer/promptpaint.git

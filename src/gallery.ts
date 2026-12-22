@@ -43,8 +43,9 @@ export interface GalleryData {
 export async function galleryData({ refresh = false } = {}): Promise<GalleryData> {
   const cache = path.join(home(), 'cache', 'gallery-index.json');
   if (!refresh && fs.existsSync(cache) && Date.now() - fs.statSync(cache).mtimeMs < CACHE_MS) {
-    const c = JSON.parse(fs.readFileSync(cache, 'utf8')) as Partial<GalleryData> | GalleryEntry[];
-    if (!Array.isArray(c) && Array.isArray(c.components)) return { components: c.components, collections: c.collections ?? [], sectors: c.sectors ?? [], taxonomy: c.taxonomy };
+    let c: Partial<GalleryData> = {};
+    try { c = JSON.parse(fs.readFileSync(cache, 'utf8')) as Partial<GalleryData>; } catch { /* a broken cache: download it again */ }
+    if (Array.isArray(c.components)) return { components: c.components, collections: c.collections ?? [], sectors: c.sectors ?? [], taxonomy: c.taxonomy };
   }
   const data = JSON.parse(await fetchText(INDEX_URL(), 5 * 1024 * 1024)) as Partial<GalleryData>;
   const out: GalleryData = {
@@ -125,7 +126,8 @@ export async function installComponent(ref: string): Promise<{ id: string; code:
   }
   const manifest = JSON.parse(await fetchText(entry.manifestUrl)) as ComponentManifest;
   const html = await fetchText(entry.templateUrl);
-  const errs = validateComponent(manifest, html, { id });
+  // The full gallery rules: also no web server except Google Fonts (the template is written by other people).
+  const errs = validateComponent(manifest, html, { id, gallery: true });
   if (errs.length) throw new Error(`The gallery component "${id}" does not pass the checks:\n- ${errs.join('\n- ')}`);
   return { id, code: entry.code, dir: writeComponent(id, manifest, html) };
 }

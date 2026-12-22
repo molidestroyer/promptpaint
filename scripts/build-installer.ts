@@ -14,7 +14,7 @@ import { PKG_ROOT } from '../src/paths.js';
 import { readPackage, stageApp } from './stage-app.js';
 
 /** The Node.js that the installers ship. An LTS line; update it with the releases. */
-export const NODE_VERSION = '24.23.0';
+export const NODE_VERSION = '24.24.0';
 const DIST = `https://nodejs.org/dist/v${NODE_VERSION}`;
 
 export type Target = 'win' | 'mac';

@@ -43,7 +43,7 @@ test('the plain background and the holes of the letters go, the logo stays', () 
   // A soft edge pixel: partly transparent, and black (not a gray halo).
   const edge = Array.from({ length: 50 * 50 }, (_, i) => at(r.pixels, i % 50, Math.floor(i / 50))).find((p) => (p[3] ?? 0) > 0 && (p[3] ?? 0) < 255);
   assert.ok(edge, 'the ring has soft edges');
-  assert.ok((edge[0] ?? 255) < 40, `edge color stays dark: ${edge}`);
+  assert.ok((edge[0] ?? 255) < 40, `edge color stays dark: ${edge.join(',')}`);
   assert.ok(r.cleared > 0.5 && r.cleared < 0.95);
 });
 

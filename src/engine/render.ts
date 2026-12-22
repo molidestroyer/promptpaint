@@ -10,14 +10,19 @@ import { composeSlide, type ComposeOptions, type ComposedSlide } from './compose
 import { reviewPage } from './review.js';
 import type { FormatId, LayerInfo, RenderResult, Slide } from '../types.js';
 
-const ALLOWED = /^(data:|https:)/i;
+/** May the page load this address? data: always; https: only from `hosts` when there is a list (gallery templates). */
+export function allowedRequest(url: string, hosts: string[] | null = null): boolean {
+  if (/^data:/i.test(url)) return true;
+  if (!/^https:/i.test(url)) return false;
+  try { return !hosts || hosts.includes(new URL(url).host); } catch { return false; }
+}
 
-async function loadSlide(page: Page, doc: Pick<ComposedSlide, 'html' | 'width' | 'height'>): Promise<void> {
+async function loadSlide(page: Page, doc: Pick<ComposedSlide, 'html' | 'width' | 'height'> & { hosts?: string[] | null }): Promise<void> {
   await page.setJavaScriptEnabled(false);
   await page.setRequestInterception(true);
   page.on('request', (req) => {
     const url = req.url();
-    if (url === 'about:blank' || ALLOWED.test(url)) void req.continue();
+    if (url === 'about:blank' || allowedRequest(url, doc.hosts)) void req.continue();
     else void req.abort('blockedbyclient');
   });
   await page.setViewport({ width: doc.width, height: doc.height, deviceScaleFactor: 1 });

@@ -154,6 +154,8 @@ export interface Component extends ComponentManifest {
   id: string;
   html: string;
   dir: string;
+  /** Installed from the gallery (written by other people): its page may load only from the servers of the slide. */
+  community?: boolean;
 }
 
 export interface LayerInfo {

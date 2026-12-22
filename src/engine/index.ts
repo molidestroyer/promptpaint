@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Component, Skin } from '../types.js';
 
-export { FORMATS, adaptBox, formatSize, isFormat, composeSlide, LAYER_ID, resolveBrandRef, imageToDataUri, darkBrand } from './compose.js';
+export { FORMATS, adaptBox, formatSize, isFormat, composeSlide, cspHosts, LAYER_ID, resolveBrandRef, imageToDataUri, darkBrand } from './compose.js';
 export { listComponents, getComponent, fillTemplate, escapeHtml, BUILTIN_DIR } from './components.js';
 export { renderSlide, inspectLayers, type LayerReport } from './render.js';
 export { closeBrowser, findBrowser } from './browser.js';
@@ -33,5 +33,5 @@ export function exampleProps(component: Component): Record<string, string> {
   return out;
 }
 export { makeTransparent, makeWhiteVersion, cutoutPixels, recolorPixels, trimTransparent, CutoutError, type CutoutOptions } from './cutout.js';
-export { imageToPng, imageMime, transparentPreview } from './render.js';
+export { allowedRequest, imageToPng, imageMime, transparentPreview } from './render.js';
 export { decodePng, encodePng } from './png.js';

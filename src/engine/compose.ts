@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { escapeHtml, fillTemplate, getComponent, BUILTIN_DIR } from './components.js';
 import { luminance, parseHex, themeCss } from './theme.js';
 import { resolveIconRef } from './icons.js';
+import { FONT_HOSTS } from './hosts.js';
 import { adjustCss, annotateFields, extraTextStyle, fieldStyleCss, fontImportCss, mergeTheme, textFonts, usedFonts } from './style.js';
 import type { Component, ExtraImage, ExtraText, FormatId, Skin, Slide, ThemeOverride } from '../types.js';
 
@@ -172,7 +173,21 @@ export interface ComposedSlide {
   height: number;
   format: FormatId;
   component: Component;
+  /** Web servers this page may load from; null = any https server (a template of the user or a built-in one). */
+  hosts: string[] | null;
 }
+
+/** The servers of the https addresses in the data of the user (photos, background, logo…). */
+function hostsIn(...data: unknown[]): string[] {
+  const out = new Set<string>();
+  for (const m of JSON.stringify(data).matchAll(/https:\/\/[^\s"'()<>\\]+/gi)) {
+    try { out.add(new URL(m[0]).host); } catch { /* not an address */ }
+  }
+  return [...out];
+}
+
+/** Content-Security-Policy sources for the servers of a slide. */
+export const cspHosts = (hosts: string[] | null): string => (hosts ? hosts.map((h) => `https://${h}`).join(' ') : 'https:');
 
 export function composeSlide(slide: Slide, { skin: baseSkin, componentDirs = [BUILTIN_DIR], position, theme, live }: ComposeOptions = {}): ComposedSlide {
   if (!slide || !slide.component) throw new Error('The slide needs a "component" id');
@@ -211,5 +226,8 @@ ${safeCss(slide.css)}
   html = html.includes('</head>') ? html.replace('</head>', `${style}\n</head>`) : style + html;
   const extra = [imagesHtml(slide.images, baseSkin, skin), textsHtml(slide.texts)].filter(Boolean).join('\n');
   if (extra) html = html.includes('</body>') ? html.replace(/<\/body>(?![\s\S]*<\/body>)/, `${extra}\n</body>`) : html + extra;
-  return { html, width: w, height: h, format, component: comp };
+  // A gallery template comes from other people: its page reaches only Google Fonts and the servers that the
+  // slide or the brand name, so it cannot send the texts of the user anywhere.
+  const hosts = comp.community ? [...new Set([...FONT_HOSTS, ...hostsIn(slide, baseSkin)])] : null;
+  return { html, width: w, height: h, format, component: comp, hosts };
 }

@@ -83,8 +83,9 @@ function handle(req: http.IncomingMessage, res: http.ServerResponse): void {
     const p = pngs[parseInt(file, 10) - 1];
     if (!p) return send(404, 'No such slide', 'text/plain; charset=utf-8');
     return send(200, fs.readFileSync(p.file), 'image/png');
-  } catch (e) {
-    send(400, (e as Error).message, 'text/plain; charset=utf-8');
+  } catch {
+    // Never show local paths or error details to the network.
+    send(404, 'Not found or expired', 'text/plain; charset=utf-8');
   }
 }
 

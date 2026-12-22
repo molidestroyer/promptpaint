@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { FORMATS } from './compose.js';
+import { FONT_HOSTS } from './hosts.js';
 
 export const CATEGORIES = ['offer', 'cover', 'carousel', 'announcement', 'event', 'quote', 'real-estate', 'food', 'education', 'other'] as const;
 export type Category = (typeof CATEGORIES)[number];
@@ -42,12 +43,50 @@ export function findLeaks(text: string): string[] {
 
 const FORBIDDEN: ReadonlyArray<readonly [RegExp, string]> = [
   [/<script\b/i, 'no <script> (components have no JavaScript)'],
-  [/\son[a-z]+\s*=/i, 'no event attributes such as onclick='],
+  [/[\s"'/]on[a-z]+\s*=/i, 'no event attributes such as onclick='],
   [/javascript:/i, 'no javascript: links'],
   [/<(iframe|object|embed|frame|base|form|input)\b/i, 'no iframe, object, embed, base or form tags'],
   [/<meta[^>]+http-equiv/i, 'no <meta http-equiv>'],
   [/data:(?!image\/)[a-z]+\//i, 'data: URIs only for images'],
 ];
+
+// The XML namespace of an inline <svg>: a name, never downloaded.
+const NAMESPACE_HOST = 'www.w3.org';
+
+const ENTITIES: Record<string, string> = { colon: ':', sol: '/', bsol: '\\', period: '.', Tab: '\t', NewLine: '\n', amp: '&' };
+const char = (code: number): string => (code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '');
+const decodeHtml = (s: string): string => s
+  .replace(/&#x([0-9a-f]{1,6});?/gi, (_m, h: string) => char(parseInt(h, 16)))
+  .replace(/&#(\d{1,7});?/g, (_m, d: string) => char(Number(d)))
+  .replace(/&(colon|sol|bsol|period|Tab|NewLine|amp);/g, (_m, n: string) => ENTITIES[n] ?? '');
+const decodeCss = (s: string): string => s
+  .replace(/\\([0-9a-f]{1,6})[ \t\r\n\f]?/gi, (_m, h: string) => char(parseInt(h, 16)))
+  .replace(/\\([^0-9a-f\r\n])/gi, '$1');
+
+/**
+ * The template as a browser reads its addresses: without inline picture bytes, with HTML entities and CSS
+ * escapes decoded, and without the tabs and line breaks that a browser ignores inside an address.
+ */
+function addressViews(html: string): string[] {
+  const text = decodeHtml(html.replace(/data:image\/[a-z+.-]+;base64,[A-Za-z0-9+/=]+/gi, 'data:'));
+  const views = [text, decodeCss(text)];
+  return [...views, ...views.map((v) => v.replace(/[\t\r\n]/g, ''))];
+}
+
+/** Web servers that the template itself names (https://host, //host…), without Google Fonts. */
+export function remoteHosts(html: string): string[] {
+  const out = new Set<string>();
+  for (const view of addressViews(html)) {
+    for (const m of view.matchAll(/(?:https?:[\\/]*|[\\/]{2,})([^\s\\/"'()<>?#;,]+)/gi)) {
+      const host = (m[1] ?? '').toLowerCase();
+      if (host !== NAMESPACE_HOST && !FONT_HOSTS.includes(host)) out.add(host);
+    }
+  }
+  return [...out];
+}
+
+/** A {{field}} inside a web address would send the text of the user to that server. */
+const fieldInAddress = (html: string): boolean => addressViews(html).some((v) => /(?:https?:|[\\/]{2})[^\s"'()<>]*\{\{/i.test(v));
 
 interface ManifestLike {
   name?: unknown;
@@ -66,7 +105,7 @@ interface ManifestLike {
 
 export interface ValidateOptions {
   id?: string;
-  /** Gallery mode: code, author, version, license and sectors are required, the id ends with the format. */
+  /** Gallery mode: code, author, version, license and sectors are required, the id ends with the format, and the template names no web server except Google Fonts. */
   gallery?: boolean;
 }
 
@@ -121,6 +160,8 @@ export function validateComponent(manifest: unknown, html: string, { id, gallery
   for (const u of html.matchAll(/url\(\s*["']?\s*([a-z][a-z0-9+.-]*:|\/\/)/gi)) {
     if (!/^(https:|data:)$/i.test(u[1] ?? '')) errs.push(`template.html: only https: and data: in url() (found "${u[1]}")`);
   }
+  if (fieldInAddress(html)) errs.push('template.html: no {{field}} inside a web address (it would send the text of the user to that server)');
+  if (gallery) for (const h of remoteHosts(html)) errs.push(`template.html: only Google Fonts can load from the internet (found "${h.slice(0, 60)}"); pictures go in image fields`);
   if (!/data-layer-id\s*=/.test(html)) errs.push('template.html: give the movable parts a data-layer-id');
   for (const f of html.matchAll(/\{\{\s*([\w.-]+)/g)) {
     const k = f[1] ?? '';

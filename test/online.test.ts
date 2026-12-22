@@ -246,7 +246,7 @@ test('share online: the tunnel dying turns sharing off with a reason', async () 
 
 test('MCP: online tools (status, share with a fake cloudflared, stop)', { skip: process.platform === 'win32' && 'the fake cloudflared is a script' }, async () => {
   const c = campaignWithPngs();
-  const server = await createServer();
+  const server = createServer();
   const client = new Client({ name: 't', version: '1' });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(a), client.connect(b)]);

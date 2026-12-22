@@ -90,7 +90,7 @@ export function updateCampaignInfo(slug: string, info: { title?: string | undefi
 /** Every string value that starts with `from` starts with `to` instead (paths of uploaded photos). */
 function rewritePaths<T>(value: T, from: string, to: string): T {
   if (typeof value === 'string') return (value.startsWith(from) ? to + value.slice(from.length) : value) as T;
-  if (Array.isArray(value)) return value.map((v) => rewritePaths(v, from, to)) as T;
+  if (Array.isArray(value)) return value.map((v: unknown) => rewritePaths(v, from, to)) as T;
   if (value && typeof value === 'object') {
     return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, rewritePaths(v, from, to)])) as T;
   }

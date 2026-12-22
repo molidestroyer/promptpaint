@@ -270,8 +270,6 @@ export async function stopOnlineShare(reason: string | null = null): Promise<Onl
 
 // ---------- the guest server ----------
 
-const MAX_DESIGN_ID = /^[A-Za-z0-9][\w-]{0,63}$/;
-
 function handle(req: http.IncomingMessage, res: http.ServerResponse, s: State): void {
   const w = wordsFor(req);
   const nonce = crypto.randomBytes(12).toString('base64');
@@ -302,6 +300,8 @@ function handle(req: http.IncomingMessage, res: http.ServerResponse, s: State): 
     if (parts[0] === 'j' && parts.length === 2) {
       if (session) return send(302, '', 'text/plain', { Location: '/' });
       if (!sameSecret(parts[1] ?? '', s.invite)) return failures.hit(ip) ? page(404, w.gone) : page(429, w.slow);
+      // A HEAD request only looks (link checkers): it does not use up one of the devices.
+      if (req.method === 'HEAD') return send(200, '', 'text/html; charset=utf-8');
       if (s.sessions.size >= s.maxDevices) return page(403, w.full);
       const id = crypto.randomBytes(24).toString('base64url');
       s.sessions.set(id, { createdAt: Date.now() });
@@ -316,7 +316,7 @@ function handle(req: http.IncomingMessage, res: http.ServerResponse, s: State): 
     if (!parts.length) return send(200, viewer(s, designs, w, nonce), 'text/html; charset=utf-8');
     // /f/<design>/<n>.png  ·  /f/<design>/pack.zip
     const [f, d, file] = parts;
-    if (f !== 'f' || !d || !file || parts.length !== 3 || !MAX_DESIGN_ID.test(d) || !designs.includes(d)) return send(404, 'Not found', 'text/plain; charset=utf-8');
+    if (f !== 'f' || !d || !file || parts.length !== 3 || !designs.includes(d)) return send(404, 'Not found', 'text/plain; charset=utf-8');
     const { pngs, caption } = designFiles(s.campaign, d);
     if (file === 'pack.zip') {
       if (!zips.hit(session)) return page(429, w.slow);

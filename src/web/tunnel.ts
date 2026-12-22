@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { home } from '../store.js';
 
-export const TUNNEL_URL = /https:\/\/(?!api\.)[a-z0-9]+(?:-[a-z0-9]+)*\.trycloudflare\.com(?![\w.\/-])/;
+export const TUNNEL_URL = /https:\/\/(?!api\.)[a-z0-9]+(?:-[a-z0-9]+)*\.trycloudflare\.com(?![\w./-])/;
 export const START_TIMEOUT_MS = 30_000;
 /** cloudflared prints this when the tunnel is connected to the Cloudflare edge (the address works only after it). */
 export const REGISTERED = /Registered tunnel connection/i;
