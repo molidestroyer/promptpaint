@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { BUILTIN_DIR, isFormat, loadSkin, makeTransparent, makeWhiteVersion, type CutoutOptions } from './engine/index.js';
+import { BUILTIN_DIR, imageMime, isFormat, loadSkin, makeTransparent, makeWhiteVersion, type CutoutOptions } from './engine/index.js';
 import { DEFAULT_SKIN_DIR } from './paths.js';
 import type { Campaign, Config, Design, Playbook, Skin } from './types.js';
 
@@ -36,6 +36,21 @@ export function slugify(s: unknown): string {
 export function checkSlug(s: unknown, what = 'name'): string {
   if (typeof s !== 'string' || !SLUG.test(s)) throw new Error(`Bad ${what} "${String(s)}": use lowercase letters, numbers and "-"`);
   return s;
+}
+
+/** Design ids are part of file names: letters, numbers, "-" and "_" only, so an id can never leave the campaign folder. */
+const DESIGN_ID = /^[A-Za-z0-9][\w-]{0,63}$/;
+export function checkDesignId(id: unknown): string {
+  if (typeof id !== 'string' || !DESIGN_ID.test(id)) throw new Error(`Bad design id "${String(id).slice(0, 80)}": use letters, numbers, "-" and "_" (v1, v2…)`);
+  return id;
+}
+
+/** For lists: a broken file is skipped with a warning, so it cannot hide everything else. */
+function readJsonOrSkip<T>(f: string): T | null {
+  try { return readJson<T | null>(f, null); } catch (e) {
+    process.emitWarning(`promptpaint: ${f} skipped: ${(e as Error).message}`);
+    return null;
+  }
 }
 
 function readJson<T>(f: string, d: T): T {
@@ -94,6 +109,8 @@ export function saveSkin(slug: string, skinIn: unknown, brandMd: string): string
   if (skin.logo && !/^(https:|data:)/i.test(skin.logo)) {
     // Copy the logo into the skin folder: the skin then works on any computer.
     if (!fs.existsSync(skin.logo)) throw new Error(`Logo not found: ${skin.logo}`);
+    // Only a real picture gets in (checked by its bytes; AVIF by its name).
+    if (path.extname(skin.logo).toLowerCase() !== '.avif' && !imageMime(fs.readFileSync(skin.logo))) throw new Error('The logo must be a picture: PNG, JPEG, WebP, GIF, AVIF or SVG');
     const name = `logo${path.extname(skin.logo).toLowerCase()}`;
     if (path.resolve(skin.logo) !== path.join(dir, name)) fs.copyFileSync(skin.logo, path.join(dir, name));
     skin = { ...skin, logo: name };
@@ -389,7 +406,7 @@ export function listPlaybooks(): Playbook[] {
   const { slug, dir } = activeSkin();
   const pdir = path.join(dir, 'playbooks');
   if (!slug || !fs.existsSync(pdir)) return [];
-  return fs.readdirSync(pdir).filter((f) => f.endsWith('.json')).map((f) => readJson<Playbook | null>(path.join(pdir, f), null))
+  return fs.readdirSync(pdir).filter((f) => f.endsWith('.json')).map((f) => readJsonOrSkip<Playbook>(path.join(pdir, f)))
     .filter((p): p is Playbook => !!p);
 }
 
@@ -446,7 +463,7 @@ export interface CampaignRow {
 export function listCampaigns(): CampaignRow[] {
   const dir = path.join(home(), 'campaigns');
   if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir).map((s) => readJson<Campaign | null>(path.join(dir, s, 'campaign.json'), null))
+  return fs.readdirSync(dir).map((s) => readJsonOrSkip<Campaign>(path.join(dir, s, 'campaign.json')))
     .filter((c): c is Campaign => !!c)
     .map((c) => ({
       slug: c.slug, title: c.title, description: c.description ?? '', skin: c.skin ?? null, archived: c.archived, trashedAt: c.trashedAt ?? null,
@@ -457,7 +474,7 @@ export function listCampaigns(): CampaignRow[] {
 
 export function getDesign(campaign: string, design: string): { campaign: Campaign; design: Design } {
   const c = getCampaign(campaign);
-  const d = c.designs[design];
+  const d = Object.hasOwn(c.designs, design) ? c.designs[design] : undefined;
   if (!d) throw new Error(`Design "${design}" not found in campaign "${campaign}". Designs: ${Object.keys(c.designs).join(', ') || 'none'}`);
   return { campaign: c, design: d };
 }
@@ -468,8 +485,8 @@ export function nextDesignId(c: Campaign): string {
   while (c.designs[`v${n}`]) n++;
   return `v${n}`;
 }
-export const renderFile = (campaign: string, design: string, n: number): string => path.join(campaignDir(campaign), 'renders', `${design}-${n}.png`);
-export const thumbFile = (campaign: string, design: string, n: number): string => path.join(campaignDir(campaign), 'renders', `${design}-${n}.thumb.jpg`);
+export const renderFile = (campaign: string, design: string, n: number): string => path.join(campaignDir(campaign), 'renders', `${checkDesignId(design)}-${n}.png`);
+export const thumbFile = (campaign: string, design: string, n: number): string => path.join(campaignDir(campaign), 'renders', `${checkDesignId(design)}-${n}.thumb.jpg`);
 
 export function closeCampaign(slug: string, summary: string): { summaryFile: string } {
   const c = getCampaign(slug);

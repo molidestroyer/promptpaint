@@ -6,7 +6,7 @@ import {
   adaptBox, darkBrand, imageToDataUri, resolveBrandRef, inspectLayers, renderSlide, getComponent, isFormat, FORMATS, listComponents, LAYER_ID, cleanExtraText, cleanFieldStyle, cleanTheme, type LayerReport,
 } from './engine/index.js';
 import {
-  activeSkin, campaignSkin, componentDirs, countRender, getCampaign, getDesign, nextDesignId, renderFile, saveCampaign, thumbFile,
+  activeSkin, campaignSkin, checkDesignId, componentDirs, countRender, getCampaign, getDesign, nextDesignId, renderFile, saveCampaign, thumbFile,
 } from './store.js';
 import crypto from 'node:crypto';
 import type { Design, ExtraText, FieldStyle, FormatId, LayerAdjust, RenderResult, Slide, ThemeOverride } from './types.js';
@@ -115,9 +115,9 @@ export async function saveAndRender(campaign: string, slides: unknown[], { desig
   const clean = slides.map(checkSlide);
   const c = getCampaign(campaign);
   if (c.archived) throw new Error(`Campaign "${campaign}" is closed. Make a new campaign and reference this one.`);
-  const id = design || nextDesignId(c);
+  const id = checkDesignId(design || nextDesignId(c));
   const now = new Date().toISOString();
-  const old = c.designs[id];
+  const old = Object.hasOwn(c.designs, id) ? c.designs[id] : undefined;
   c.designs[id] = {
     slides: clean, createdAt: old?.createdAt ?? now, updatedAt: now, origin: old?.origin ?? 'ai',
     ...(old?.label ? { label: old.label } : {}),

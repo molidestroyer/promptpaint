@@ -1,13 +1,14 @@
 # promptpaint
 
 MCP server + local visual editor + image engine: HTML/CSS components → PNG with the Chrome or Edge of the computer.
-Public repository. TypeScript (strict, `noUncheckedIndexedAccess`), Node.js 20+, ESM. Runtime packages: `puppeteer-core`, `@modelcontextprotocol/sdk`, `zod`.
+Public repository. TypeScript (strict, `noUncheckedIndexedAccess`), Node.js 22.12+ (`puppeteer-core` needs it), ESM. Runtime packages: `puppeteer-core`, `@modelcontextprotocol/sdk`, `zod`.
 
 ## Commands
 
 ```bash
 npm install                 # installs and builds (prepare = tsc) to dist/
 npm run typecheck
+npm run lint                # ESLint with types (eslint.config.js): promises nobody waits for, unused code
 npm test                    # tsc + node --test dist/test/*.test.js: engine, MCP via in-memory client, editor server, gallery (~15 s, real renders)
 npm run scan                # secrets and personal data in the files that git tracks; must give 0 findings
 npm run pack:mcpb           # release/promptpaint-<version>.mcpb (Claude Desktop installer)
@@ -58,6 +59,9 @@ Release: same version in `package.json` and `manifest.json`, update the "What's 
 - **English is the main language of the app**; the UI is multilingual. Editor words live in `src/web/client/i18n.ts` (`TEXT.en` is the default and the fallback, `TEXT.es` a translation; `pickLang`: saved choice, then the browser languages, else English; a selector in the side bar). `test/i18n.test.ts` fails when a key or a `{placeholder}` is missing in any language, or when the editor uses a key that does not exist. Server and MCP texts are English.
 
 - **Components have no JavaScript.** Render pages run with JavaScript off and load only `https:` and `data:`. `validateComponent` refuses scripts, event attributes, other URL schemes, unknown fields and personal data.
+- **Gallery templates are written by other people.** `validateComponent({ gallery: true })` (gallery CI and `installComponent`) allows no web server except Google Fonts (`engine/hosts.ts`), also when the address is hidden with entities or CSS escapes; no template may put a `{{field}}` inside an address. Second layer: `readComponent` marks them `community`, and `composeSlide` gives `hosts` (Google Fonts + the servers named by the slide and the brand), which limits the render page (`allowedRequest`) and the editor preview (`previewCsp`).
+- **Ids in file names:** design ids go through `checkDesignId`, slugs through `checkSlug`. Never join an unchecked id into a path.
+- **Downloads that are opened or run** (update installer, cloudflared) need the SHA-256 that GitHub publishes for the file.
 - **No raw HTML field.** Every value is escaped; `rich` and `list` add only `<em>`, `<br>`, `<span>`. A missing field is empty, never the manifest example.
 - Values that go into CSS are cleaned so that they cannot close a rule or the `<style>` tag. Layer ids: `^[A-Za-z][\w-]{0,63}$`.
 - **Editor safety:** 127.0.0.1 only, Host header check (DNS rebinding), random token on every `/api` call, `frame-ancestors 'none'`, slide preview with CSP `sandbox allow-same-origin` and NEVER `allow-scripts` (the editor page reaches into the preview to measure parts, draw changes live and edit text in place; the preview itself runs no code). Photo uploads: real PNG/JPEG/WebP/GIF by their first bytes, max 20 MB, saved in `campaigns/<c>/uploads/`.

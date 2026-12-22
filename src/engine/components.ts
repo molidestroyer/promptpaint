@@ -52,6 +52,9 @@ function readComponent(dir: string, id: string): Component | null {
     category: m.category || 'other',
     tags: Array.isArray(m.tags) ? m.tags : [],
     params: Array.isArray(m.params) ? m.params : [],
+    ...(m.code ? { code: m.code } : {}),
+    // Installed from the gallery (its manifests always have both): written by other people.
+    ...(m.code && m.author ? { community: true } : {}),
     html: fs.readFileSync(templateFile, 'utf8'),
     dir: folder,
   };

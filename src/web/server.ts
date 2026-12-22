@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { CATEGORIES, composeSlide, FONT_CHOICES, FORMATS, getComponent, iconColor, iconSvg, isFormat, listComponents, loadSkin, searchIcons } from '../engine/index.js';
+import { CATEGORIES, composeSlide, cspHosts, FONT_CHOICES, FORMATS, getComponent, iconColor, iconSvg, isFormat, listComponents, loadSkin, searchIcons } from '../engine/index.js';
 import { galleryData, ghReady, installComponent, prepareGalleryUpload, sanitizedSlide, saveComponent, searchEntries, shareComponent, templateFromSlide, uploadRoot } from '../gallery.js';
 import {
   addSlide, applyTemplate, checkEditorBase, duplicateSlide, EditConflict, removeSlide, type NewSlide, layersOf, makeVariant, patchSlide, renderDesign, reorderSlides, restoreDesign, setCaption, setDesignTheme, slidePicture, staleSlides, variantComponents,
@@ -88,12 +88,15 @@ async function readBody(req: http.IncomingMessage): Promise<unknown> {
 
 // frame-ancestors 'none': no other web site can show the editor (and read the token) in a frame.
 // Gallery thumbnails come from the gallery repository (raw files pinned to a commit).
-const PAGE_CSP = "default-src 'self'; img-src 'self' data: blob: https://raw.githubusercontent.com; style-src 'self' 'unsafe-inline'; frame-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'";
+const PAGE_CSP = "default-src 'self'; img-src 'self' data: blob: https://raw.githubusercontent.com; style-src 'self' 'unsafe-inline'; frame-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 // The preview: NO scripts (sandbox without allow-scripts), only https/data for fonts and images.
 // allow-same-origin lets the EDITOR page reach into the preview (measure the parts, draw moves and
 // colors live, edit a text in place) without a slow headless-browser round trip. The preview itself
-// can run no code, so it cannot use that origin.
-const PREVIEW_CSP = "sandbox allow-same-origin; default-src 'none'; img-src data: https:; style-src 'unsafe-inline' https:; font-src https: data:; form-action 'none'";
+// can run no code, so it cannot use that origin. A gallery template loads only from the servers of the slide.
+const previewCsp = (hosts: string[] | null): string => {
+  const web = cspHosts(hosts);
+  return `sandbox allow-same-origin; default-src 'none'; img-src data: ${web}; style-src 'unsafe-inline' ${web}; font-src ${web} data:; base-uri 'none'; form-action 'none'`;
+};
 
 function handler(token: string, port: number) {
   const okHosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
@@ -221,7 +224,7 @@ function handler(token: string, port: number) {
         const slide = getDesign(c, d).design.slides[slideNo - 1];
         if (!slide) throw new HttpError(404, 'No such slide');
         const doc = composeSlide(sanitizedSlide(slide), { skin: loadSkin(DEFAULT_SKIN_DIR), componentDirs: componentDirs() });
-        return send(res, 200, doc.html, 'text/html; charset=utf-8', { 'Content-Security-Policy': PREVIEW_CSP, 'Referrer-Policy': 'no-referrer' });
+        return send(res, 200, doc.html, 'text/html; charset=utf-8', { 'Content-Security-Policy': previewCsp(doc.hosts), 'Referrer-Policy': 'no-referrer' });
       }
       if (what === 'publish' && c && d && n && req.method === 'POST') {
         const b = (await readBody(req)) as { name?: string; description?: string; category?: string; sectors?: string[]; tags?: string[]; share?: boolean; upload?: boolean; author?: string; open?: boolean };
@@ -273,7 +276,7 @@ function handler(token: string, port: number) {
         const position = design.slides.length > 1 ? { index: slideNo, total: design.slides.length, seamless: !!design.seamless } : undefined;
         const live = url.searchParams.has('live');
         const doc = composeSlide(slide, { skin: campaignSkin(c).skin, componentDirs: componentDirs(), position, theme: design.theme, live });
-        return send(res, 200, doc.html, 'text/html; charset=utf-8', { 'Content-Security-Policy': PREVIEW_CSP, 'Referrer-Policy': 'no-referrer' });
+        return send(res, 200, doc.html, 'text/html; charset=utf-8', { 'Content-Security-Policy': previewCsp(doc.hosts), 'Referrer-Policy': 'no-referrer' });
       }
       if (what === 'layers' && c && d && n && req.method === 'GET') return json(res, await layersOf(c, d, slideNo));
       if (what === 'adjust' && c && d && n && req.method === 'POST') {
@@ -451,8 +454,15 @@ function listen(server: http.Server, port: number): Promise<number> {
 
 /** Start the editor once per process. A second call gives the same URL. */
 /** keepAlive=false (MCP server, tests): the editor does not keep the process running by itself. */
-export async function startEditor({ keepAlive = false }: { keepAlive?: boolean } = {}): Promise<EditorServer> {
+export async function startEditor(opts: { keepAlive?: boolean } = {}): Promise<EditorServer> {
   if (running) return running;
+  // Two calls at the same moment share one start (and one server).
+  starting ??= launchEditor(opts).finally(() => { starting = null; });
+  return starting;
+}
+let starting: Promise<EditorServer> | null = null;
+
+async function launchEditor({ keepAlive = false }: { keepAlive?: boolean }): Promise<EditorServer> {
   const token = crypto.randomBytes(18).toString('base64url');
   let port = PREFERRED_PORT;
   let server = http.createServer();
@@ -462,7 +472,9 @@ export async function startEditor({ keepAlive = false }: { keepAlive?: boolean }
     server = http.createServer();
     port = await listen(server, 0);   // 4747 is in use: any free port
   }
-  server.on('request', handler(token, port));
+  const handle = handler(token, port);
+  // An answer that fails halfway (the browser went away) ends that request, never the whole program.
+  server.on('request', (req, res) => { handle(req, res).catch(() => res.destroy()); });
   try { emptyOldBin(); } catch { /* the bin is emptied next time */ }
   if (!keepAlive) server.unref();
   running = {
@@ -473,12 +485,18 @@ export async function startEditor({ keepAlive = false }: { keepAlive?: boolean }
   return running;
 }
 
-/** Open a URL in the default browser of the user. */
+/** The program that opens a web address or a folder. A folder never goes through cmd: its name can have & or %. */
+export function openCommand(target: string, platform: NodeJS.Platform = process.platform): [string, string[]] {
+  if (platform === 'darwin') return ['open', [target]];
+  if (platform !== 'win32') return ['xdg-open', [target]];
+  return /^https?:/i.test(target) ? ['cmd', ['/c', 'start', '""', target.replace(/&/g, '^&')]] : ['explorer.exe', [target]];
+}
+
+/** Open a web address in the default browser, or a folder in the file explorer. */
 export function openInBrowser(url: string): void {
   if (process.env.PROMPTPAINT_NO_OPEN === '1') return;   // tests and CI: nothing opens on the screen
-  const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '""', url.replace(/&/g, '^&')]]
-    : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
-  spawn(cmd as string, args as string[], { detached: true, stdio: 'ignore', windowsHide: true }).on('error', () => {}).unref();
+  const [cmd, args] = openCommand(url);
+  spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true }).on('error', () => {}).unref();
 }
 
 export const editorLink = (e: EditorServer, campaign?: string): string => (campaign ? `${e.url}#c=${encodeURIComponent(campaign)}` : e.url);

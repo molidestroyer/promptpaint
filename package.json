@@ -1,6 +1,6 @@
 {
   "name": "promptpaint",
-  "version": "0.9.5",
+  "version": "0.9.6",
   "description": "Make social media images by chatting with Claude or any MCP client. HTML components rendered to PNG on your own computer.",
   "type": "module",
   "license": "MIT",
@@ -11,7 +11,7 @@
   },
   "funding": "https://buymeacoffee.com/molidestroyer",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.12"
   },
   "bin": {
     "promptpaint": "bin/promptpaint.js"
@@ -31,19 +31,23 @@
     "prepare": "tsc -p .",
     "typecheck": "tsc -p . --noEmit",
     "test": "tsc -p . && node --test \"dist/test/*.test.js\"",
+    "lint": "eslint .",
     "scan": "tsc -p . && node dist/scripts/scan-secrets.js",
     "pack:mcpb": "tsc -p . && node dist/scripts/pack-mcpb.js"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "puppeteer-core": "^25.3.0",
     "qrcode": "^1.5.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@anthropic-ai/mcpb": "^2.1.2",
+    "@eslint/js": "^9.39.5",
     "@types/node": "^24.19.4",
     "@types/qrcode": "^1.5.6",
-    "typescript": "^5.9.3"
+    "eslint": "^9.39.5",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.77.0"
   }
 }

@@ -1,5 +1,8 @@
 ## What's new
 
+- Safer gallery templates: a template can no longer send your texts to another website
+- Safer updates: the installer is checked with its SHA-256 before it opens
+- More solid: one damaged campaign file no longer hides all the others in the editor
 - Crop pictures in the editor: drag a box (free, the shape of its frame, 1:1, 4:5, 16:9 or 9:16) on any photo, background, added picture or logo; in My brand too
 - Share online: the link shows only when it already works, so phones no longer say "This site can't be reached"
 - Windows: updating from Claude no longer stops halfway
@@ -18,6 +21,9 @@
 
 ## Novedades
 
+- Plantillas de la galería más seguras: una plantilla ya no puede enviar tus textos a otra web
+- Actualizaciones más seguras: el instalador se comprueba con su SHA-256 antes de abrirse
+- Más sólido: un archivo de campaña dañado ya no oculta todas las demás en el editor
 - Recorta imágenes en el editor: arrastra un recuadro (libre, la forma de su marco, 1:1, 4:5, 16:9 o 9:16) sobre cualquier foto, fondo, imagen añadida o logo; también en Mi marca
 - Compartir online: el enlace sale solo cuando ya funciona, así los móviles ya no dicen «No se puede acceder a este sitio»
 - Windows: actualizar desde Claude ya no se queda a medias

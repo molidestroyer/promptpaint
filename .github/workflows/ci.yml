@@ -7,20 +7,51 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  test:
+  # Lint, types, leaks, known vulnerabilities of the packages that reach the user, and the .mcpb.
+  check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run lint
       - run: npm run scan
-      # The runner has Google Chrome. Its sandbox needs kernel options that the runner does not give.
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run pack:mcpb
+
+  # Most people use Windows, so the tests run there too. Node.js 22 is the oldest version supported.
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, node: 24 }
+          - { os: ubuntu-latest, node: 22 }
+          - { os: windows-latest, node: 24 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      # The runners have Google Chrome. On Linux its sandbox needs kernel options that the runner does not give.
       - run: npm test
         env:
-          PROMPTPAINT_NO_SANDBOX: '1'
-      - run: npm run pack:mcpb
+          PROMPTPAINT_NO_SANDBOX: ${{ runner.os == 'Linux' && '1' || '' }}

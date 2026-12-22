@@ -99,6 +99,9 @@ export function lintGalleryRepo(root: string, only?: string[]): string[] {
       hashes.set(h, where);
     }
     if (!deep) continue;
+    // A link could make the checks (and the published page) read a file from outside the template.
+    const links = [c.dir, ...fs.readdirSync(c.dir).map((f) => path.join(c.dir, f))].filter((f) => fs.lstatSync(f).isSymbolicLink());
+    if (links.length) { errs.push(`${where}: symbolic links are not allowed`); continue; }
     for (const e of validateComponentDir(c.dir, { gallery: true })) errs.push(`${where}: ${e}`);
     if (m.category && m.category !== c.category) errs.push(`${where}: manifest.category is "${m.category}" but the folder is "${c.category}"`);
     for (const t of m.tags ?? []) if (!tax.tags.includes(t)) errs.push(`${where}: tag "${t}" is not in taxonomy.json (add it there in a separate pull request)`);

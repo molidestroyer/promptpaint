@@ -24,6 +24,7 @@ jobs:
           v="${GITHUB_REF_NAME#v}"
           test "$v" = "$(node -p "require('./package.json').version")"
           test "$v" = "$(node -p "require('./manifest.json').version")"
+      - run: npm run lint
       - run: npm run scan
       - run: npm test
         env:

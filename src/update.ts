@@ -5,6 +5,7 @@
 //   installers (Windows .exe, macOS .pkg), it downloads the newest installer and opens it. For the .mcpb
 //   install, it tells the user to download the new .mcpb. User data live in PROMPTPAINT_HOME, so nothing is lost.
 import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,6 +14,7 @@ import { getConfig, setConfig } from './store.js';
 
 export const RELEASES_URL = 'https://github.com/molidestroyer/promptpaint/releases/latest';
 const API = 'https://api.github.com/repos/molidestroyer/promptpaint/releases/latest';
+const DOWNLOAD_PREFIX = 'https://github.com/molidestroyer/promptpaint/releases/download/';
 const DAY = 86400e3;
 
 export const currentVersion = (): string => (JSON.parse(fs.readFileSync(path.join(PKG_ROOT, 'package.json'), 'utf8')) as { version: string }).version;
@@ -97,21 +99,40 @@ export function installedByInstaller(root: string = PKG_ROOT): boolean {
   return fs.existsSync(path.join(root, 'installer.json'));
 }
 
+interface Release { tag_name?: string; assets?: { name: string; browser_download_url: string; digest?: string | null }[] }
+
+/** Download the newest installer, checked with the SHA-256 that GitHub publishes for that file. */
+export async function downloadInstaller(platform: InstallerPlatform, fetchFn: typeof fetch = fetch): Promise<{ data: Buffer; version: string }> {
+  const headers = { 'User-Agent': 'promptpaint' };
+  const rel = await fetchFn(API, { signal: AbortSignal.timeout(20e3), headers: { ...headers, Accept: 'application/vnd.github+json' } });
+  if (!rel.ok) throw new Error(`Could not reach GitHub (${rel.status}). Get the update from ${RELEASES_URL}`);
+  const release = (await rel.json()) as Release;
+  const asset = release.assets?.find((a) => a.name === INSTALLER_ASSETS[platform]);
+  if (!asset) throw new Error(`The newest release has no installer for this computer yet. Try again in a few minutes, or see ${RELEASES_URL}`);
+  if (!asset.browser_download_url.startsWith(DOWNLOAD_PREFIX)) throw new Error('Unexpected download address for the update.');
+  const sha = /^sha256:([a-f0-9]{64})$/.exec(asset.digest ?? '')?.[1];
+  if (!sha) throw new Error(`GitHub gave no checksum for the update, so it was not opened. Get it from ${RELEASES_URL}`);
+  const res = await fetchFn(asset.browser_download_url, { signal: AbortSignal.timeout(10 * 60e3), headers });
+  if (!res.ok) throw new Error(`Download failed (${res.status}). Get it from ${RELEASES_URL}`);
+  const data = Buffer.from(await res.arrayBuffer());
+  if (createHash('sha256').update(data).digest('hex') !== sha) throw new Error(`The update download is damaged (checksum mismatch), so it was not opened. Try again, or get it from ${RELEASES_URL}`);
+  return { data, version: String(release.tag_name ?? '').replace(/^v/, '') };
+}
+
 /** Download the newest installer for this computer and open it. Returns the lines to show. */
 export async function updateWithInstaller(platform: NodeJS.Platform = process.platform): Promise<string[]> {
   if (platform !== 'win32' && platform !== 'darwin') return [`Download the newest version from ${RELEASES_URL}.`];
   const u = await checkForUpdate({ force: true });
   if (u.latest && !u.available) return [`promptpaint ${u.current} is the newest version.`];
-  const res = await fetch(installerUrl(platform), { signal: AbortSignal.timeout(10 * 60e3), headers: { 'User-Agent': 'promptpaint' } });
-  if (!res.ok) throw new Error(`Download failed (${res.status}). Get it from ${RELEASES_URL}`);
+  const { data, version } = await downloadInstaller(platform);
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'promptpaint-update-')), INSTALLER_ASSETS[platform]);
-  fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+  fs.writeFileSync(file, data);
   // The installer replaces these files, so this process must not wait for it. On Windows, Explorer
   // starts it: then it is not a child of this process nor of the AI app that started it, and closing
   // that app during the update (setup closes Claude Desktop) cannot end the installer.
   const [cmd, args] = platform === 'win32' ? ['explorer.exe', [file]] : ['open', [file]];
   spawn(cmd, args, { detached: true, stdio: 'ignore' }).unref();
-  return [`Opening the installer of promptpaint ${u.latest ?? ''}`.trim() + '.'];
+  return [`Opening the installer of promptpaint ${version}`.trim() + '.'];
 }
 
 /**

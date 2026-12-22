@@ -2458,7 +2458,7 @@ document.addEventListener('keydown', (e) => {
 
 // The AI can change the campaign while the editor is open: check every 2 s.
 // Its change becomes one undo step, so the user can go back to their version.
-setInterval(async () => {
+async function pollChanges(): Promise<void> {
   if (!campaign) return void loadState().catch(() => {});
   if (pending > 0 || editing || base) return;
   const c = await api<Campaign>(`/api/campaigns/${enc(campaign.slug)}`).catch(() => null);
@@ -2475,7 +2475,8 @@ setInterval(async () => {
   await openCampaign(c.slug, true);
   if (newDesign) aiBar(t('aiNewVersion').replace('{d}', designId ?? ''), [], prev && campaign?.designs[prev] ? [[`← ${t('aiBackTo').replace('{d}', prev)}`, () => openDesign(prev)]] : []);
   else if (changed && designId === from) { showAiChange(before); drawUndo(); }
-}, 2000);
+}
+setInterval(() => void pollChanges().catch(() => {}), 2000);
 window.addEventListener('resize', () => loadFrame());
 
 document.querySelectorAll<HTMLElement>('[data-i18n]').forEach((n) => { n.textContent = t(n.dataset.i18n ?? ''); });
